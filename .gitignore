@@ -1,0 +1,89 @@
+# ============================================================
+# MindFlow .gitignore
+# 原则：构建产物、本地配置、密钥和用户数据一律不入库。
+# 新增忽略规则前，确认不会掩盖需要版本管理的手写文件。
+# ============================================================
+
+# ---------- 密钥与本地配置（最高优先级）----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+signing.properties
+secrets/
+credentials.json
+service-account*.json
+
+# ---------- Python / Django ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+backend/staticfiles/
+backend/media/
+backend/.env
+local_settings.py
+db.sqlite3
+*.sqlite3
+celerybeat-schedule*
+
+# ---------- Android / Gradle ----------
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/**/build/
+android/captures/
+android/.cxx/
+android/.externalNativeBuild/
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+.idea/
+*.iml
+.kotlin/
+
+# 例外：Gradle Wrapper 必须入库
+!android/gradle/wrapper/gradle-wrapper.jar
+!android/gradle/wrapper/gradle-wrapper.properties
+!android/gradlew
+!android/gradlew.bat
+
+# ---------- IDE / 编辑器 ----------
+.vscode/
+*.swp
+*.swo
+*~
+*.orig
+
+# ---------- 操作系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 日志与临时文件 ----------
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# ---------- 测试与覆盖率产物 ----------
+coverage.xml
+jacoco.exec
+test-results/
+plays/

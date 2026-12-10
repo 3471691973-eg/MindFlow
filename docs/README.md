@@ -1,0 +1,78 @@
+# MindFlow 文档索引
+
+本目录是 MindFlow 的唯一文档中心。任何新文档都必须能从本页或上下游文档到达。
+
+## 阅读路径
+
+### 新加入的工程师 / AI Agent
+
+1. [README.md](../README.md) — 项目定位与技术栈
+2. [AGENTS.md](../AGENTS.md) / [CLAUDE.md](../CLAUDE.md) — 工作规则
+3. [architecture/OVERVIEW.md](architecture/OVERVIEW.md) — 系统架构与职责边界
+4. [api/API_CONVENTIONS.md](api/API_CONVENTIONS.md) — 接口契约
+5. [database/DATABASE.md](database/DATABASE.md) — 数据模型
+6. [MVP_ROADMAP.md](MVP_ROADMAP.md) — 当前范围与优先级
+7. [modules/INDEX.md](modules/INDEX.md) — 模块状态
+
+### 按角色
+
+| 角色 | 必读 |
+| --- | --- |
+| Android 开发 | 架构、API、Android 规范、安全、AI 规范（客户端部分） |
+| 后端开发 | 架构、API、数据库、Django 规范、安全、AI 规范 |
+| 平台接入 | 架构、INTEGRATIONS、安全、API |
+| 测试 / 验收 | MVP_ROADMAP、WORKFLOW、模块文档 |
+| AI Agent | AGENTS、CLAUDE、本页、任务相关模块文档 |
+
+## 文档地图
+
+| 路径 | 内容 | 状态 |
+| --- | --- | --- |
+| `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计 |
+| `architecture/INTEGRATIONS.md` | 钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（能力待验证） |
+| `api/API_CONVENTIONS.md` | 认证、响应、错误码、分页、全部核心接口与示例 | 已设计（契约基线） |
+| `database/DATABASE.md` | 数据库规范、ER、表结构、索引、去重、隔离 | 已设计 |
+| `ai/AI_GUIDELINES.md` | DeepSeek 封装、Prompt、结构化输出、成本、安全 | 已设计 |
+| `security/SECURITY.md` | 认证、密钥、日志脱敏、限流、隐私、审计 | 已设计 |
+| `development/ANDROID.md` | 包结构、MVVM、网络、Room、权限、通知、测试 | 已设计 |
+| `development/BACKEND.md` | Django 分层、路由、事务、配置、测试 | 已设计 |
+| `development/WORKFLOW.md` | 契约先行、联调、Mock、环境、交付、部署 | 已设计 |
+| `development/GIT.md` | 分支、提交、PR、标签、敏感文件 | 已设计 |
+| `modules/INDEX.md` | 模块清单、状态、负责人、文档链接 | 维护中 |
+| `modules/_TEMPLATE.md` | 模块开发记录模板 | 已设计 |
+| `MVP_ROADMAP.md` | P0/P1/P2 范围、依赖、验收 | 已设计 |
+| `decisions/` | ADR 技术决策记录 | 已设计 |
+
+## 状态定义
+
+文档与模块统一使用：
+
+| 状态 | 含义 |
+| --- | --- |
+| 未开始 | 只有规划 |
+| 已设计 | 方案、契约、验收标准完成，没有可运行实现 |
+| 开发中 | 有部分代码，未完成 |
+| 已实现 | 代码完成，测试未全部通过 |
+| 已测试 | 自动化测试与必要人工测试通过 |
+| 已验收 | 用户确认真机/真实场景可用 |
+
+> 文档状态为“已设计”**不代表功能已存在**。以模块文档和代码为准。
+
+## 决策状态
+
+| 状态 | 含义 |
+| --- | --- |
+| 已确定 | 作为项目基线执行 |
+| 待确认 | 已有推荐方案，但需要用户最终确认 |
+| 待验证 | 依赖外部平台/环境，必须实测 |
+
+所有“待确认/待验证”项记录在 [MVP_ROADMAP.md](MVP_ROADMAP.md#9-待确认与待验证事项) 和对应 ADR 中。
+
+## 文档维护规则
+
+- 一个主题只有一个事实来源，其他文档用链接引用，不复制全文。
+- API 契约更新后，必须同步 Android DTO、后端 Serializer 和测试。
+- 数据模型更新后，必须同步 ER 图、表说明和 migration。
+- 新增技术决策写 ADR；不把决策散落在聊天记录里。
+- 删除文档前确认没有链接引用，并更新本页。
+- 避免为同一内容创建多个近义文件。

@@ -1,0 +1,24 @@
+---
+description: MindFlow 项目通用规则入口（所有任务必读）
+alwaysApply: true
+---
+
+# MindFlow 项目规则
+
+开始任何任务前：
+
+1. 阅读仓库根目录 `AGENTS.md` 和 `CLAUDE.md`。
+2. 阅读 `docs/README.md`，再读与任务相关的架构、接口、数据、模块文档。
+3. 检查实际代码与 `git status`，不要凭假设工作。
+
+硬性约束：
+
+- 不安装依赖、不执行数据库迁移、不 commit、不 push、不修改生产配置，除非用户明确授权。
+- API 契约以 `docs/api/API_CONVENTIONS.md` 为准；数据库以 `docs/database/DATABASE.md` + migrations 为准。
+- 不虚构钉钉/飞书/Android 平台能力；未验证的一律标注“待验证”。
+- 不伪造测试结果；未验证的功能不得标记为完成。
+- 不在 Android 中持有 DeepSeek Key 或第三方平台 Secret。
+- 不把第三方平台逻辑写入消息核心业务模块。
+- 只改任务范围内的文件，不顺手重构。
+
+复杂任务（跨模块、改契约、改数据模型、接入平台）先输出只读审计与实施计划，等待用户确认后再编码。
