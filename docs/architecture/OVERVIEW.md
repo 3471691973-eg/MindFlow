@@ -273,40 +273,41 @@ flowchart LR
 flowchart TD
   common[apps.common]
   users[apps.users]
-  messages[apps.messages]
+  external_messages[apps.external_messages]
   tasks[apps.tasks]
   memory[apps.memory]
   ai[apps.ai]
   integrations[apps.integrations]
 
   users --> common
-  messages --> common
-  messages --> users
+  external_messages --> common
+  external_messages --> users
   tasks --> common
   tasks --> users
   memory --> common
   memory --> users
   ai --> common
   ai --> users
-  ai --> messages
+  ai --> external_messages
   ai --> tasks
   ai --> memory
   integrations --> common
   integrations --> users
-  integrations --> messages
+  integrations --> external_messages
 
-  messages -.->|Celery 任务名，运行时解耦| ai
-  tasks -.->|数据库外键 source_message_id| messages
+  external_messages -.->|Celery 任务名，运行时解耦| ai
+  tasks -.->|数据库外键 source_message_id| external_messages
 ```
 
 规则：
 
 - `common` 不依赖任何业务 app。
-- 领域 app 之间优先单向依赖；跨域异步协作通过 Celery 任务名发布（`apps/common/celery_names.py`），避免 `messages` import `ai` 造成循环。
-- `tasks` 通过字符串外键引用消息，不 import `messages` 的代码。
-- `integrations` 调用 `messages` 的入库服务；`messages` 不 import `integrations`。
-- `ai` 可以读取消息、检索记忆、创建建议任务；`messages` / `memory` 不反向依赖 `ai`。
-- `messages` 不直接依赖 `ai` 的代码。
+- 消息域的后端 app 名为 `apps.external_messages`（避免与 `django.contrib.messages` 标签冲突）；对外 API 路径仍是 `/messages`。
+- 领域 app 之间优先单向依赖；跨域异步协作通过 Celery 任务名发布（`apps/common/celery_names.py`），避免 `external_messages` import `ai` 造成循环。
+- `tasks` 通过字符串外键引用消息，不 import `external_messages` 的代码。
+- `integrations` 调用 `external_messages` 的入库服务；`external_messages` 不 import `integrations`。
+- `ai` 可以读取消息、检索记忆、创建建议任务；`external_messages` / `memory` 不反向依赖 `ai`。
+- `external_messages` 不直接依赖 `ai` 的代码。
 - 共享工具放 `common`，但不得变成“什么都往里塞”的垃圾桶。
 
 ---

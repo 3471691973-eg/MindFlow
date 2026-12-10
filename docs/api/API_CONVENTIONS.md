@@ -4,7 +4,7 @@
 > 版本：`v1`
 > 适用：Android 客户端 ↔ Django 后端。两端必须以此为准，不得各自定义数据结构。
 >
-> 机器可读规范：后端骨架建立后由 `drf-spectacular` 生成 `docs/api/openapi.yaml`。
+> 机器可读规范：由 `drf-spectacular` 生成的 [openapi.yaml](openapi.yaml)（2026-12-10 快照）。
 > 生成文件禁止手改；Markdown 契约与生成结果冲突时，先修正代码/文档并重新生成，不允许长期不一致。
 
 ---
@@ -1249,7 +1249,7 @@ MVP 只支持文本分享。引入图片/文件时遵循：
 
 1. **契约先行**：先改本文件，再实现后端、Android、测试。
 2. **Mock**：Android 可用 Fake Repository 返回本文件示例 JSON，不必等待后端；后端用同一示例做接口测试。
-3. **OpenAPI**：后端骨架建立后，`drf-spectacular` 生成 `docs/api/openapi.yaml`，CI 校验“代码与生成文件无差异”。
+3. **OpenAPI**：`drf-spectacular` 生成 `docs/api/openapi.yaml`（已生成）；后续接入 CI 校验“代码与生成文件无差异”。
 4. **变更通知**：契约 PR 必须标记 `api`，描述兼容性影响，并同步模块文档。
 5. **契约测试**：后端对每个示例响应做序列化断言；Android 对 DTO 做反序列化测试，使用同一份 fixture。
 

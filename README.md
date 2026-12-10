@@ -2,9 +2,9 @@
 
 MindFlow 是一款面向个人用户的私人 AI 助手。它通过用户授权的信息来源理解其工作与生活上下文，完成信息收集、消息统一管理、AI 理解与总结、任务提取、长期记忆和主动提醒。
 
-> **当前阶段（2026-12-10）：工程规范与文档骨架。**
-> 仓库中还没有 Android / Backend 业务代码，`android/` 与 `backend/` 的可执行骨架尚未创建。
-> 本文档描述的是**目标状态**，所有“启动方式”在对应模块创建后才生效。
+> **当前阶段（2026-12-10）：工程规范 + 可构建骨架。**
+> `android/` 与 `backend/` 已建立基础工程；目前只实现健康检查联调，不含登录、消息、任务等业务功能。
+> Android 构建与单元测试已通过；模拟器/真机启动尚未验证。结果以本文件“已验证状态”和 [模块记录](docs/modules/project-scaffold.md) 为准。
 
 ## 产品链路
 
@@ -23,7 +23,9 @@ MindFlow 不是聊天机器人，也不是消息聚合器。核心价值在于�
 | Android 本地存储 | Room + DataStore | 已确定 |
 | Android 异步/后台 | Coroutines + Flow + WorkManager | 已确定 |
 | Android 依赖注入 | Hilt | 已确定（ADR-0005） |
-| 后端 | Python 3.12 + Django 5.2 LTS | 已确定 |
+| 后端 | Python 3.11.9 + Django 5.2.20 | 已确定（当前环境） |
+| Android 工具链 | AGP 8.13.2 + Gradle 8.14.5 + Kotlin 2.2.21 + Compose BOM 2026.06.01 | 已确定 |
+| Android SDK | compileSdk / targetSdk 36，minSdk 26，JDK 21 | 已确定 |
 | 后端 API | Django REST Framework | 已确定 |
 | 数据库 | **PostgreSQL 16** | 已确定（ADR-0001） |
 | 缓存 / 消息代理 | Redis 7 | 已确定 |
@@ -34,7 +36,7 @@ MindFlow 不是聊天机器人，也不是消息聚合器。核心价值在于�
 | 接口文档 | Markdown 契约 + drf-spectacular 生成 OpenAPI | 已确定 |
 | 后端部署 | Linux + Nginx + Gunicorn + systemd + HTTPS | 已确定 |
 
-具体版本在创建骨架时锁定并写入依赖清单；未验证的版本号不作为事实。
+版本已锁定在 `android/gradle/libs.versions.toml` 与 `backend/requirements/*.txt`。升级时必须重新验证构建与测试。
 
 ## 仓库结构（目标）
 
@@ -86,7 +88,7 @@ MindFlow/
 
 文档总索引见 [docs/README.md](docs/README.md)。
 
-## 快速开始（骨架建立后才生效）
+## 快速开始
 
 ### 后端
 
@@ -98,6 +100,7 @@ pip install -r requirements/dev.txt
 cp .env.example .env        # 填入本地值，禁止提交
 python manage.py migrate
 python manage.py runserver
+pytest
 ```
 
 ### Android
@@ -105,10 +108,38 @@ python manage.py runserver
 ```bash
 cd android
 ./gradlew assembleDebug
+./gradlew testDebugUnitTest
 # 真机安装：adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> 上述命令是目标形态，**当前尚不可执行**。不要用模板命令冒充已验证结果。
+可选的真实后端 JVM 集成测试（需先启动后端）：
+
+```bash
+./gradlew :app:testDebugUnitTest -PmindflowIntegration=1 \
+  --tests "com.mindflow.app.core.network.HealthApiIntegrationTest"
+```
+
+开发环境默认 API 地址：Android 模拟器使用 `http://10.0.2.2:8000/api/v1/`；真机使用 `adb reverse tcp:8000 tcp:8000` 或局域网地址。该地址在首页明确展示，避免把模拟器地址误认为真实服务器。
+
+## 已验证状态（2026-12-10）
+
+| 验证项 | 结果 |
+| --- | --- |
+| 后端依赖安装（独立 venv） | 完成（Django 5.2.20 / DRF 3.18.3 等） |
+| `manage.py check` / `migrate` | 通过 |
+| 后端测试 `pytest` | **6 passed**（含统一错误响应） |
+| `GET /api/v1/health/` | **200**，`status=ok`、`database=ok`、`version=0.1.0` |
+| OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200 |
+| Android `assembleDebug` | 成功；APK 约 13 MB |
+| Android 单元 + JVM 集成测试 | **8 passed**（4 ViewModel + 3 错误映射 + 1 真实后端） |
+| APK 静态验收 | 包名 `com.mindflow.app`、`INTERNET`、启动 Activity `MainActivity` |
+| 模拟器/真机启动、五页面展示、App 内健康检查 | **未验证**：模拟器镜像约 1.3 GB，本机下载实测约 150 KB/s，未在合理时间完成 |
+
+说明：
+
+- 本地验证使用**便携版 PostgreSQL 16.16**（仓库外），因为 Docker Desktop 服务启动需要管理员权限。生产仍使用 PostgreSQL 16。
+- JVM 集成测试使用 Android 客户端的 Retrofit/Json 栈请求真实后端，但**不等于模拟器/真机联调**。
+- 不在报告或文档中把未验证的启动/联调写成已完成。
 
 ## 第一阶段 MVP
 

@@ -7,11 +7,13 @@
 
 ## 当前项目状态（2026-12-10）
 
-- 阶段：**工程规范与文档骨架**。
-- 已存在：`docs/` 规范文档、根级规则文件、`.gitignore`、`.env.example` 模板。
-- **不存在**：`android/` 工程、`backend/` 业务代码、数据库迁移、CI 工作流。
-- 因此：不要假设任何构建命令、测试命令、API 已经可用。
+- 阶段：**工程骨架（M0）已实现**，尚未开始认证、消息、AI、任务、记忆等业务功能。
+- 已存在：`android/` Gradle 工程、`backend/` Django 工程、数据库迁移、健康检查、OpenAPI、规范文档。
+- 已验证：后端 `pytest` 6 passed、健康接口 200、OpenAPI/Swagger 200；Android `assembleDebug` 成功、8 个测试通过、APK 静态验收通过。
+- **未验证**：模拟器/真机启动、五个页面的运行时展示、App 内健康检查（模拟器镜像下载受本机带宽限制）。
+- **不存在**：CI 工作流、业务 API、真实 DeepSeek/钉钉/飞书调用。
 - 当前 Git 仓库**没有提交**；未经用户明确授权，不要创建提交或推送。
+- 不要把“构建通过”写成“App 已在设备上运行”。
 
 ---
 
@@ -49,6 +51,7 @@
 | 分页 | `page` / `page_size`，响应 `count/next/previous/results` |
 | 用户隔离 | 所有查询按当前用户过滤；跨用户返回 404 |
 | 消息去重 | 服务端唯一约束 + 客户端 `client_message_id` 幂等 |
+| 消息域 app | 代码名 `apps.external_messages`（避免与 `django.contrib.messages` 冲突）；API 路径仍为 `/messages` |
 | 平台接入 | 必须走适配器，不得写入消息核心业务 |
 | 任务提取 | AI 结果默认 `suggested`，用户确认后才 `todo` |
 | 文档状态 | 只用“未开始/已设计/开发中/已实现/已测试/已验收” |
@@ -57,7 +60,7 @@
 
 ---
 
-## 命令（骨架建立后生效，当前不可执行）
+## 命令（当前可执行；设备验证需先安装镜像或连接真机）
 
 ```bash
 # ---- Backend ----
@@ -67,13 +70,15 @@ python -m venv .venv
 pip install -r requirements/dev.txt
 python manage.py migrate
 python manage.py runserver
-pytest                            # 计划中的测试入口
+pytest
 
 # ---- Android ----
 cd android
 ./gradlew assembleDebug
-./gradlew test
-./gradlew connectedAndroidTest    # 需连接真机/模拟器
+./gradlew testDebugUnitTest
+# 可选：请求本地真实后端（需先 runserver）
+./gradlew :app:testDebugUnitTest -PmindflowIntegration=1
+./gradlew connectedAndroidTest    # 需连接真机/模拟器；当前环境未验证
 
 # ---- 文档检查（计划中）----
 # 暂无自动化脚本；人工检查链接与一致性

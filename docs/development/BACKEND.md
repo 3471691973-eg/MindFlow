@@ -1,7 +1,7 @@
 # Django 后端开发规范
 
 > 状态：已设计（2026-12-10）
-> 基线：Python 3.12 + Django 5.2 LTS + Django REST Framework + PostgreSQL 16 + Redis 7 + Celery
+> 基线：Python 3.11.9（当前环境；Django 5.2 支持 3.11+）+ Django 5.2 LTS + Django REST Framework + PostgreSQL 16 + Redis 7 + Celery（骨架未启用）
 > 相关：[API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [安全规范](../security/SECURITY.md)
 >
 > **当前仓库只存在 `backend/.env.example`，没有 Django 业务代码**。以下结构是骨架建立后的目标形态。
@@ -33,7 +33,7 @@ backend/
 ├── apps/
 │   ├── common/                    # 抽象模型、异常、分页、权限、中间件、任务名常量
 │   ├── users/
-│   ├── messages/
+│   ├── external_messages/         # 消息域；避免与 django.contrib.messages 标签冲突
 │   ├── tasks/
 │   ├── memory/
 │   ├── ai/
@@ -48,7 +48,7 @@ backend/
 | --- | --- | --- |
 | `common` | 基类、异常、异常处理器、分页、权限、request_id、Celery 任务名常量 | 业务逻辑 |
 | `users` | 用户模型与资料、认证的领域入口、用户隔离基础 | 平台凭证、AI |
-| `messages` | 消息来源、外部消息、同步记录、入库去重、消息 API | 调用 LLM、平台 SDK |
+| `external_messages` | 消息来源、外部消息、同步记录、入库去重、消息 API | 调用 LLM、平台 SDK |
 | `tasks` | 任务模型、状态机、任务 API | AI 提取实现 |
 | `memory` | 用户记忆模型、去重、记忆 API | 向量检索（P2） |
 | `ai` | 会话、AI 消息、DeepSeek 客户端、Prompt、上下文、记忆检索注入、提取服务、用量 | 平台消息采集 |
@@ -188,7 +188,7 @@ config/urls.py
         ├── auth/
         ├── ai/conversations/
         ├── ai/extractions/
-        ├── messages/
+        ├── external_messages/
         ├── tasks/
         ├── memories/
         └── integrations/connections/
@@ -331,20 +331,20 @@ def analyze_message(message_id: int) -> None:
 
 ### 9.3 跨域协作
 
-`messages` 入库后需要触发 `ai` 分析，但 `messages` 不 import `ai`：
+`external_messages` 入库后需要触发 `ai` 分析，但 `external_messages` 不 import `ai`：
 
 ```python
 # apps/common/celery_names.py
 ANALYZE_MESSAGE = "apps.ai.tasks.analyze_message"
 
-# apps/messages/services.py（拆分后可移到 services/ingest.py）
+# apps/external_messages/services.py（拆分后可移到 services/ingest.py）
 from apps.common.celery_names import ANALYZE_MESSAGE
 from config.celery import app
 
 app.send_task(ANALYZE_MESSAGE, args=[message.id])
 ```
 
-这样依赖方向保持 `ai → messages`，避免循环。
+这样依赖方向保持 `ai → external_messages`，避免循环。
 
 ---
 

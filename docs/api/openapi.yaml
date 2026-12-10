@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: MindFlow API
+  version: 0.1.0
+  description: MindFlow 个人 AI 助手后端 API
+paths:
+  /api/v1/health/:
+    get:
+      operationId: v1_health_retrieve
+      description: Liveness/readiness endpoint used by the Android smoke test.
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          description: ''
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        environment:
+          type: string
+        timestamp:
+          type: string
+        database:
+          type: string
+      required:
+      - database
+      - environment
+      - service
+      - status
+      - timestamp
+      - version

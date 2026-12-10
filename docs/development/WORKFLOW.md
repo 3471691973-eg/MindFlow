@@ -142,10 +142,10 @@ flowchart LR
 
 | 组件 | 用途 | 说明 |
 | --- | --- | --- |
-| Python 3.12 | 后端 | 虚拟环境隔离 |
+| Python 3.11.9 | 后端 | 虚拟环境隔离；Django 5.2 支持 3.11+ |
 | PostgreSQL 16 | 数据库 | 测试也使用 PostgreSQL |
 | Redis 7 | Celery broker + 缓存 | 本地可 Docker 启动 |
-| JDK 17 + Android Studio | Android | SDK 36、真机/模拟器 |
+| JDK 17+（当前 21） | Android | SDK 36、真机/模拟器 |
 | DeepSeek Key（可选） | 真实 AI 调用 | 未配置时使用 mock |
 
 > 建议后续提供 `docker-compose.yml` 启动 PostgreSQL/Redis；当前**尚未创建**。

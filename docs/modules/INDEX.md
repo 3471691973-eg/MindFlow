@@ -10,7 +10,7 @@
 
 | 模块 | 状态 | 优先级 | 依赖 | 设计与契约 | 模块文档 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 工程骨架（M0） | 未开始 | P0 | — | [架构](../architecture/OVERVIEW.md) | 待创建 | 两端可启动 |
+| 工程骨架（M0） | 已实现 | P0 | — | [架构](../architecture/OVERVIEW.md) | [project-scaffold.md](project-scaffold.md) | 后端 6 测试、Android 构建 + 8 测试通过；模拟器启动未验证 |
 | 用户与认证（M1） | 未开始 | P0 | M0 | [API §8](../api/API_CONVENTIONS.md#8-认证接口) | 待创建 | JWT + 刷新 |
 | AI 对话（M2） | 未开始 | P0 | M1 | [API §9](../api/API_CONVENTIONS.md#9-ai-对话接口) · [AI 规范](../ai/AI_GUIDELINES.md) | 待创建 | 同步回复 |
 | 通知采集 + 消息中心（M3） | 未开始 | P0 | M1 | [API §10](../api/API_CONVENTIONS.md#10-消息接口) · [平台接入](../architecture/INTEGRATIONS.md) | 待创建 | 真机验证 |

@@ -44,10 +44,13 @@ android/
 
 | 项 | 基线 |
 | --- | --- |
-| 语言 | Kotlin 2.x |
-| JDK | 17 |
+| 语言 | Kotlin 2.2.21 |
+| Android Gradle Plugin | 8.13.2 |
+| Gradle | 8.14.5 |
+| JDK | 17+（当前环境 JDK 21） |
 | minSdk | 26 |
-| compileSdk / targetSdk | 36（以创建时的稳定版为准） |
+| compileSdk / targetSdk | 36 |
+| Compose | BOM 2026.06.01（Compose 1.11.4 / Material3 1.4.0） |
 | UI | Jetpack Compose + Material 3 |
 | 架构 | MVVM + Repository |
 | DI | Hilt |
