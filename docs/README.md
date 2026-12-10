@@ -30,10 +30,10 @@
 | --- | --- | --- |
 | `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计 |
 | `architecture/INTEGRATIONS.md` | 钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（能力待验证） |
-| `api/API_CONVENTIONS.md` | 认证、响应、错误码、分页、全部核心接口与示例 | 已设计（契约基线） |
+| `api/API_CONVENTIONS.md` | 认证、响应、错误码、分页、全部核心接口与示例 | 已设计（M1 已实现） |
 | `api/openapi.yaml` | drf-spectacular 生成的机器可读快照 | 已生成（2026-12-10） |
-| `database/DATABASE.md` | 数据库规范、ER、表结构、索引、去重、隔离 | 已设计 |
-| `ai/AI_GUIDELINES.md` | DeepSeek 封装、Prompt、结构化输出、成本、安全 | 已设计 |
+| `database/DATABASE.md` | 数据库规范、ER、表结构、索引、去重、隔离 | 已设计（M1 表已实现，迁移待执行） |
+| `ai/AI_GUIDELINES.md` | DeepSeek 封装、Prompt、结构化输出、成本、安全 | 已设计（M1 已实现，真实模型未验证） |
 | `security/SECURITY.md` | 认证、密钥、日志脱敏、限流、隐私、审计 | 已设计 |
 | `development/ANDROID.md` | 包结构、MVVM、网络、Room、权限、通知、测试 | 已设计 |
 | `development/BACKEND.md` | Django 分层、路由、事务、配置、测试 | 已设计 |
@@ -41,7 +41,11 @@
 | `development/GIT.md` | 分支、提交、PR、标签、敏感文件 | 已设计 |
 | `modules/INDEX.md` | 模块清单、状态、负责人、文档链接 | 维护中 |
 | `modules/_TEMPLATE.md` | 模块开发记录模板 | 已设计 |
-| `modules/project-scaffold.md` | M0 工程骨架实现与验证记录 | 已实现（启动验证未完成） |
+| `modules/project-scaffold.md` | M0 工程骨架实现与验证记录 | 已测试（真机通过） |
+| `modules/auth.md` | M1 用户认证实现记录 | 已测试（后端） |
+| `modules/ai-chat.md` | M1 AI 对话实现记录 | 已测试（后端 Mock） |
+| `modules/memory.md` | M1 长期记忆实现记录 | 已测试（后端） |
+| `screenshots/preview/index.html` | 五页面 Robolectric JVM 渲染预览（非模拟器截图） | 已生成 |
 | `MVP_ROADMAP.md` | P0/P1/P2 范围、依赖、验收 | 已设计 |
 | `decisions/` | ADR 技术决策记录 | 已设计 |
 

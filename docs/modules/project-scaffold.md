@@ -1,6 +1,6 @@
 # 模块：工程骨架（M0）
 
-> 状态：已实现（构建与单元测试通过；模拟器启动未验证：环境带宽受限）
+> 状态：已测试（后端 6 测试 + Android 13 测试；iQOO Neo6 真机启动、五页面、健康检查通过；等待用户验收）
 > 优先级：P0
 > 负责人：项目所有者 + AI Agent
 > 最后更新：2026-12-10
@@ -104,12 +104,14 @@ Android 映射：
 | TC-07 | Android 单元 | degraded → ServiceUnavailable | 通过 |
 | TC-08 | Android 单元 | 网络失败 → ConnectionFailed | 通过 |
 | TC-09 | Android 构建 | `assembleDebug` | 通过（app-debug.apk，约 13 MB） |
-| TC-10 | Android 启动 | 五个页面 + 健康检查 | **未验证**：模拟器镜像下载受限 |
-| TC-11 | 模拟器联调 | Android App → 后端健康接口 | **未验证**：同上 |
+| TC-10 | 真机启动 | iQOO Neo6（Android 15）安装、启动、五页面切换 | 通过 |
+| TC-11 | 真机联调 | USB `adb reverse` + App 内健康检查 | 通过（连接成功 / 数据库 ok） |
 | TC-12 | JVM 集成 | Android Retrofit/Json 栈请求真实后端健康接口 | 通过（非模拟器） |
+| TC-14 | JVM 渲染 | 五页面 Compose 渲染截图 | 通过（Robolectric，非模拟器） |
 
 后端实际执行：`.venv/Scripts/python.exe -m pytest` → **6 passed**。
-Android 实际执行：`./gradlew :app:testDebugUnitTest -PmindflowIntegration=1` → **8 passed**（HomeViewModel 4 + ApiErrorMapper 3 + 真实后端集成 1）。
+Android 实际执行：`./gradlew :app:testDebugUnitTest -PmindflowIntegration=1` → **13 passed**（HomeViewModel 4 + ApiErrorMapper 3 + 真实后端集成 1 + 页面渲染 5）。
+页面预览：[docs/screenshots/preview/index.html](../screenshots/preview/index.html)。
 APK：`aapt2 dump badging` 确认包名 `com.mindflow.app`、`INTERNET` 权限、启动 Activity `com.mindflow.app.MainActivity`。
 
 ## 10. 实际实现情况
@@ -118,13 +120,17 @@ APK：`aapt2 dump badging` 确认包名 `com.mindflow.app`、`INTERNET` 权限�
 - 后端：Python 3.11.9、Django 5.2.20、DRF 3.18.3、simplejwt 5.5.1、drf-spectacular 0.30.0、psycopg 3.3.10。
 - 本地数据库：由于 Docker Desktop 服务需要管理员权限且无法启动，验证时改用**便携版 PostgreSQL 16.16 二进制**（放在仓库外，不随代码分发）；生产仍以 PostgreSQL 16 为准。
 - 本地 `.env` 使用随机开发密钥，已 gitignore；不包含真实第三方凭证。
+- 五页面 JVM 预览：[docs/screenshots/preview/index.html](../screenshots/preview/index.html)（Robolectric 渲染）。
+- 真机截图：[docs/screenshots/device/contact-sheet.png](../screenshots/device/contact-sheet.png)（iQOO Neo6 / Android 15；部分帧可能处于切换动画）。
+- 截图对应测试：`app/src/test/java/com/mindflow/app/screenshot/ScreenshotTest.kt`。
+- 真机验证使用 `app-debug-usb.apk`（`API_BASE_URL=http://127.0.0.1:8000/api/v1/`）+ `adb reverse tcp:8000 tcp:8000`。
 
 ## 11. 已知问题
 
 | 问题 | 影响 | 临时处理 | 计划 |
 | --- | --- | --- | --- |
 | Docker 服务无法启动 | 无法用容器跑 PostgreSQL | 使用便携版 PostgreSQL 16.16 完成验证 | 部署阶段改用 Linux/容器 |
-| Android 模拟器镜像未完成安装 | 启动/五页面/模拟器联调未验证 | 构建、8 个测试（含 JVM 集成）通过；APK 静态验收通过 | 网络恢复后安装 API 36 镜像，或连接真机执行 `adb install` |
+| Android 模拟器镜像未安装 | 模拟器路径未验证 | 已用 iQOO Neo6 真机完成启动/五页面/健康检查；构建与 13 个测试通过 | 需要模拟器时再安装 API 36 镜像 |
 | Release 未开启 R8 | 发布包未加固 | 骨架阶段关闭 | 发布前开启并验证 |
 | Gradle distribution 使用华为镜像 | 海外环境可能不适用 | 当前网络环境使用镜像 | 可改回官方地址并预置缓存 |
 | 平台能力未验证 | 钉钉/飞书消息读取未知 | 不在本模块范围 | M7 单独验证 |
@@ -144,4 +150,4 @@ APK：`aapt2 dump badging` 确认包名 `com.mindflow.app`、`INTERNET` 权限�
 
 | 日期 | 变更 | 作者 | 验证 |
 | --- | --- | --- | --- |
-| 2026-12-10 | 初始化 Android/Django 骨架与健康联调 | AI Agent | 后端 6 测试、Android 构建 + 8 测试（含 JVM 集成）通过；模拟器启动未验证 |
+| 2026-12-10 | 初始化 Android/Django 骨架与健康联调 | AI Agent | 后端 6 测试、Android 构建 + 13 测试通过；iQOO Neo6 真机启动/五页面/健康检查通过 |

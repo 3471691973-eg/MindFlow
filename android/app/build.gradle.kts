@@ -9,6 +9,13 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Override for a physical device, e.g.:
+// ./gradlew assembleDebug -PapiBaseUrl=http://127.0.0.1:8000/api/v1/
+// with `adb reverse tcp:8000 tcp:8000`.
+val devApiBaseUrl = providers.gradleProperty("apiBaseUrl")
+    .orElse("http://10.0.2.2:8000/api/v1/")
+    .get()
+
 android {
     namespace = "com.mindflow.app"
     compileSdk = 36
@@ -24,7 +31,7 @@ android {
         // Development default: Android emulator reaches the host via 10.0.2.2.
         // A physical device needs `adb reverse tcp:8000 tcp:8000` and 127.0.0.1,
         // or a LAN address. This is a development placeholder, not production.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
+        buildConfigField("String", "API_BASE_URL", "\"$devApiBaseUrl\"")
         buildConfigField("String", "BUILD_ENV", "\"dev\"")
     }
 
@@ -62,6 +69,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty(
                 "mindflow.integration",
@@ -118,4 +126,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
 }

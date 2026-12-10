@@ -248,22 +248,26 @@ sequenceDiagram
 
 ### 5.5 长期记忆
 
-MVP 采用“显式记忆 + 规则检索”，不引入向量数据库：
+M1 采用三层记忆：常驻 Profile、结构化 MemoryEntry、原始 Conversation/Message；不引入向量数据库。
 
 ```mermaid
 flowchart LR
-  User[用户手动添加/编辑] --> Mem[user_memories]
-  AI[AI 提取候选（P1）] -->|用户确认| Mem
-  Mem -->|按类型/活跃度/最近使用| Retrieve[检索]
-  Retrieve --> Context[对话上下文]
-  Msg[消息/任务] -. 来源引用 .-> Mem
+  User[用户手动添加/编辑] --> Mem[memory_entries]
+  AI[AI 对话后提取候选] -->|pending| Cand[memory_candidates]
+  Cand -->|用户确认| Mem
+  Mem -->|active/重要性/关键词| Profile[memory_profiles]
+  Profile --> Context[对话上下文]
+  Mem -->|关键词/bigram Top-K| Context
+  Msg[Conversation / Message] -. 来源引用 .-> Mem
 ```
 
-- 记忆类型：`profile` / `preference` / `fact` / `relationship`。
-- 去重：内容规范化后计算 `memory_hash`，同一用户唯一。
-- 用户可查看、编辑、归档、删除；删除后不再进入上下文。
-- 向量检索（pgvector）列入 P2，不在 MVP 引入。
-- 不自动推断敏感属性（健康、宗教、政治、精确位置等）。
+- Profile 由 active、未过期、未 `never_mention` 的条目生成，≤1200 字符；客户端只读。
+- 分类固定 8 种；状态 active/archived/superseded/expired。
+- 候选必须用户确认；确认前不进入 Profile/检索。
+- 去重：规范化 hash + 关键词近似；冲突返回 409，保留 superseded/conflict 扩展位。
+- 用户可归档、设置 never_mention、关闭记忆；原话与派生记忆分开处理。
+- 检索使用 PostgreSQL + 关键词/bigram；向量检索（pgvector/Qdrant）列入后续版本。
+- 敏感信息第一层检测；不自动推断健康、宗教、政治、性取向等敏感属性。
 
 ---
 

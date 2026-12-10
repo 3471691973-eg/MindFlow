@@ -44,12 +44,13 @@ def _error_response(
     details=None,
     request_id: str,
     headers: dict | None = None,
+    normalize_details: bool = True,
 ) -> Response:
     payload = {
         "error": {
             "code": code,
             "message": message,
-            "details": _normalize_details(details),
+            "details": _normalize_details(details) if normalize_details else details,
             "request_id": request_id,
         }
     }
@@ -67,6 +68,7 @@ def api_exception_handler(exc, context):
             message=exc.message,
             details=exc.details,
             request_id=request_id,
+            normalize_details=False,
         )
 
     response = drf_exception_handler(exc, context)

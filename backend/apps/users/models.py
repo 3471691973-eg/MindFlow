@@ -5,6 +5,7 @@ expensive. Business profile fields will be added with dedicated migrations.
 """
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 from django.utils import timezone as django_timezone
 
@@ -12,7 +13,12 @@ from .managers import UserManager
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    email = models.EmailField(max_length=254, unique=True)
+    username = models.CharField(
+        max_length=30,
+        unique=True,
+        validators=[UnicodeUsernameValidator()],
+    )
+    email = models.EmailField(max_length=254, unique=True, null=True, blank=True)
     display_name = models.CharField(max_length=50, blank=True, default="")
     timezone = models.CharField(max_length=64, default="Asia/Shanghai")
     is_active = models.BooleanField(default=True)
@@ -24,7 +30,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     objects = UserManager()
 
-    USERNAME_FIELD = "email"
+    USERNAME_FIELD = "username"
     EMAIL_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []
 
@@ -35,10 +41,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return self.email
+        return self.username
 
     def get_full_name(self) -> str:
-        return self.display_name or self.email
+        return self.display_name or self.username
 
     def get_short_name(self) -> str:
-        return self.display_name or self.email.split("@", 1)[0]
+        return self.display_name or self.username

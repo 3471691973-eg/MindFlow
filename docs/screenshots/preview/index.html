@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindFlow 五页面预览</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #eef1f6;
+      color: #111827;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    .note { margin: 0 0 24px; color: #6b7280; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(180px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    figure {
+      margin: 0;
+      background: #fff;
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, .08);
+    }
+    figure img {
+      width: 100%;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+    }
+    figcaption { margin-top: 10px; text-align: center; font-size: 14px; color: #374151; }
+    .contact { margin-top: 28px; }
+    .contact img { width: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(15, 23, 42, .08); }
+  </style>
+</head>
+<body>
+  <h1>MindFlow 五页面预览</h1>
+  <p class="note">由 Robolectric 在 JVM 上渲染真实 Compose 代码生成，用于查看 UI 效果；不是模拟器/真机运行截图。</p>
+  <div class="grid">
+    <figure><img src="01-home.png" alt="首页"><figcaption>首页（健康检查成功态）</figcaption></figure>
+    <figure><img src="02-messages.png" alt="消息"><figcaption>消息</figcaption></figure>
+    <figure><img src="03-chat.png" alt="AI 对话"><figcaption>AI 对话</figcaption></figure>
+    <figure><img src="04-tasks.png" alt="任务"><figcaption>任务</figcaption></figure>
+    <figure><img src="05-profile.png" alt="我的"><figcaption>我的</figcaption></figure>
+  </div>
+  <div class="contact">
+    <img src="contact-sheet.png" alt="五页面拼图">
+  </div>
+</body>
+</html>

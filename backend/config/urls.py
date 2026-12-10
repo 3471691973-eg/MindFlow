@@ -8,6 +8,9 @@ from rest_framework.permissions import AllowAny
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.common.urls")),
+    path("api/v1/auth/", include("apps.users.urls")),
+    path("api/v1/ai/", include("apps.ai.api.urls")),
+    path("api/v1/memory/", include("apps.memory.api.urls")),
     path(
         "api/schema/",
         SpectacularAPIView.as_view(permission_classes=[AllowAny]),

@@ -348,6 +348,20 @@ app.send_task(ANALYZE_MESSAGE, args=[message.id])
 
 ---
 
+## 9.4 记忆候选提取 Worker（M1 无 Celery 方案）
+
+M1 的候选提取不占用聊天请求线程，而是写入 `memory_extraction_jobs`，由独立管理命令处理：
+
+```bash
+python manage.py process_memory_extraction_jobs --once
+python manage.py process_memory_extraction_jobs --loop --limit 20 --sleep 5
+```
+
+- 多 Worker 通过 `select_for_update(skip_locked=True)` 领取任务；PostgreSQL 9.5+ 支持。
+- `processing` 超时由 `MEMORY_EXTRACTION_STALE_MINUTES` 回收为 `failed`。
+- 失败记录在 job 的 `attempts/error_code`，受 `MEMORY_EXTRACTION_MAX_ATTEMPTS` 限制。
+- 不引入 Celery/Redis 队列；未来替换 Worker 时保留 job 表与 enqueue 接口。
+
 ## 10. 日志
 
 - 生产使用 JSON 结构化日志，至少包含：时间、级别、logger、message、request_id、user_id（哈希或内部 ID）、路径、状态码、耗时。

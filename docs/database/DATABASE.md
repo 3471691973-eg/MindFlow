@@ -132,7 +132,8 @@ erDiagram
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `id` | bigint | PK | |
-| `email` | varchar(254) | NOT NULL, UNIQUE | 保存前统一小写 |
+| `username` | varchar(30) | NOT NULL, UNIQUE | 登录标识；保存前转小写 |
+| `email` | varchar(254) | NULL, UNIQUE | 可选；提供时转小写 |
 | `password` | varchar(128) | NOT NULL | Django 哈希，不存明文 |
 | `display_name` | varchar(50) | NOT NULL, default '' | |
 | `timezone` | varchar(64) | NOT NULL, default 'Asia/Shanghai' | IANA 时区 |
@@ -141,11 +142,13 @@ erDiagram
 | `is_superuser` | boolean | NOT NULL, default false | |
 | `date_joined` | timestamptz | NOT NULL | |
 | `last_login` | timestamptz | NULL | |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
 | `deleted_at` | timestamptz | NULL | 账号注销标记 |
 
-自定义用户模型：`AbstractBaseUser + PermissionsMixin`，`USERNAME_FIELD = "email"`，不保留 `username`。必须在首次 migration 前确定，后续更换成本极高。
+自定义用户模型：`AbstractBaseUser + PermissionsMixin`，`USERNAME_FIELD = "username"`。
+迁移 `users.0002` 增加 username（可空→回填→唯一非空），并将 email 改为可空唯一；当前开发库 0 用户。
 
-索引：`UNIQUE (email)`；`(is_active)` 可选。
+索引：`UNIQUE (username)`；`UNIQUE (email)`。
 
 ### 5.2 `platform_connections` — 平台连接
 
@@ -271,36 +274,36 @@ CHECK：`content_type IN ('text')`（P1 扩展时用新 migration）；`ai_statu
 | --- | --- | --- | --- |
 | `id` | bigint | PK | |
 | `user_id` | bigint | FK users, NOT NULL | |
-| `title` | varchar(200) | NOT NULL | |
+| `title` | varchar(200) | NOT NULL, default '新对话' | |
 | `model` | varchar(64) | NOT NULL | 服务端配置 |
 | `status` | varchar(20) | NOT NULL, default 'active' | `active/archived` |
 | `last_message_at` | timestamptz | NULL | |
-| `deleted_at` | timestamptz | NULL | |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
+| `deleted_at` | timestamptz | NULL | 软删除 |
 
-索引：`(user_id, last_message_at DESC)`；`(user_id, deleted_at)`。
+索引：`(user_id, last_message_at DESC)`；`(user_id, status)`。
 
 ### 5.7 `ai_messages` — AI 对话消息
 
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `id` | bigint | PK | |
-| `conversation_id` | bigint | FK ai_conversations, NOT NULL, RESTRICT | |
+| `conversation_id` | bigint | FK ai_conversations, NOT NULL, CASCADE | |
 | `user_id` | bigint | FK users, NOT NULL | 冗余隔离字段 |
-| `role` | varchar(20) | NOT NULL | `user/assistant/system` |
-| `content` | text | NOT NULL, CHECK ≤ 32000 | |
-| `status` | varchar(20) | NOT NULL, default 'completed' | `completed/failed` |
+| `role` | varchar(20) | NOT NULL | `system/user/assistant` |
+| `content` | text | NOT NULL | 失败 assistant 允许空字符串 |
+| `status` | varchar(20) | NOT NULL, default 'completed' | `pending/completed/failed` |
 | `client_message_id` | uuid | NULL | 客户端幂等 |
-| `model` | varchar(64) | NULL | assistant 消息记录 |
-| `prompt_tokens` | int | NULL | |
-| `completion_tokens` | int | NULL | |
+| `model` | varchar(64) | NULL | |
+| `prompt_tokens` / `completion_tokens` / `total_tokens` | int | NULL | |
 | `error_code` | varchar(50) | NULL | |
-| `metadata` | jsonb | NOT NULL, default '{}' | 不存敏感内容 |
+| `metadata` | jsonb | NOT NULL, default '{}' | reply_to、prompt_version、memory ids |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
 
 约束/索引：
 
 - 部分唯一：`(conversation_id, client_message_id) WHERE client_message_id IS NOT NULL`
-- `(conversation_id, created_at)`
-- `(user_id, created_at DESC)`
+- `(conversation_id, created_at)`；`(user_id, created_at DESC)`
 - CHECK：`role`、`status` 枚举
 
 ### 5.8 `ai_usage_logs` — AI 用量
@@ -362,39 +365,101 @@ CREATE INDEX idx_tasks_source_message
 
 CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='done'` 的一致性由服务层保证（MVP 不加复杂 CHECK，避免迁移困难）。
 
-### 5.10 `user_memories` — 用户记忆
+### 5.10 `memory_entries` — 长期记忆条目
 
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `id` | bigint | PK | |
 | `user_id` | bigint | FK users, NOT NULL | |
-| `type` | varchar(20) | NOT NULL | `profile/preference/fact/relationship` |
-| `content` | text | NOT NULL, CHECK 1–1000 | |
-| `status` | varchar(20) | NOT NULL, default 'active' | `active/archived` |
-| `confidence` | numeric(3,2) | NOT NULL, default 1.00 | |
-| `source_message_id` | bigint | FK external_messages, NULL, SET NULL | |
-| `memory_hash` | char(64) | NOT NULL | 内容规范化哈希 |
-| `last_used_at` | timestamptz | NULL | 被注入上下文的时间 |
+| `category` | varchar(20) | NOT NULL | 8 类：identity/study/goals/preference/people/constraint/stack/project |
+| `text` | text | NOT NULL | 目标 40 汉字，服务层硬上限 120 字符 |
+| `keywords` | varchar(50)[] | NOT NULL, default '{}' | 2–5 个关键词 |
+| `importance` | smallint | NOT NULL, default 5, CHECK 1–10 | |
+| `status` | varchar(20) | NOT NULL, default 'active' | active/archived/superseded/expired |
+| `source_type` | varchar(30) | NOT NULL, default 'user_stated' | user_stated/system_record/ai_inferred/history/pending_verification |
+| `source_conversation_id` | bigint | FK ai_conversations, NULL, SET NULL | |
+| `source_message_id` | bigint | FK ai_messages, NULL, SET NULL | |
+| `evidence` | varchar(120) | NOT NULL, default '' | 服务层截断 60 字符 |
+| `never_mention` | boolean | NOT NULL, default false | |
+| `expires_at` | timestamptz | NULL | |
+| `content_hash` | char(64) | NOT NULL | 规范化文本 SHA-256 |
+| `superseded_by_id` | bigint | FK self, NULL, SET NULL | |
+| `conflict_group` | uuid | NULL | 冲突分组扩展位 |
 | `metadata` | jsonb | NOT NULL, default '{}' | |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
 | `deleted_at` | timestamptz | NULL | |
 
 约束/索引：
 
-```sql
-CREATE UNIQUE INDEX uq_user_memories_user_hash
-  ON user_memories (user_id, memory_hash)
-  WHERE deleted_at IS NULL;
+- 部分唯一：`(user_id, content_hash) WHERE status='active' AND deleted_at IS NULL`
+- `(user_id, status, category, importance)`
+- `(user_id, updated_at DESC)`；`(source_message_id)`
+- GIN `keywords`
+- CHECK importance 1–10
 
-CREATE INDEX idx_user_memories_user_status_type
-  ON user_memories (user_id, status, type)
-  WHERE deleted_at IS NULL;
+### 5.11 `memory_profiles` — 常驻 Profile
 
-CREATE INDEX idx_user_memories_last_used
-  ON user_memories (user_id, last_used_at DESC NULLS LAST)
-  WHERE deleted_at IS NULL;
-```
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `user_id` | bigint | OneToOne users, NOT NULL | 每用户一个当前 Profile |
+| `content` | text | NOT NULL, default '' | 由 active 条目生成，≤1200 字符 |
+| `version` | int | NOT NULL, default 0 | |
+| `source_entry_ids` | jsonb | NOT NULL, default '[]' | 生成来源 |
+| `generated_at` | timestamptz | NULL | |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
+
+### 5.12 `memory_profile_snapshots` — Profile 版本
+
+`user_id`、`version`、`content`、`source_entry_ids`、`reason`、`created_at`；保留最近 20 份。
+
+### 5.13 `memory_settings` — 记忆设置
+
+`user_id` OneToOne；`mode`（normal/readonly/off）；`created_at/updated_at`。默认 normal。
+
+### 5.14 `memory_candidates` — 待确认候选
+
+`user_id`、`category`、`text`、`keywords`、`importance`、`evidence`、`source_type`、`source_conversation_id`、`source_message_id`、`status`（pending/confirmed/rejected）、`content_hash`、`metadata`、`reviewed_at`、`created_at/updated_at`。
+部分唯一：`(user_id, content_hash) WHERE status='pending'`。
+
+### 5.15 `memory_never_mention` — 不要主动提起
+
+`user_id`、`topic`、`topic_hash`、`source_entry_id`、`created_at`；唯一 `(user_id, topic_hash)`。
+
+### 5.16 `memory_audit_logs` — 记忆审计
+
+`user_id`、`action`、`target_type`、`target_id`、`details jsonb`、`created_at`。
+只记录动作、ID、哈希/字段名，不记录完整敏感正文；追加写。
 
 ---
+
+### 5.17 `memory_extraction_jobs` — 记忆候选提取任务（M1 修复新增）
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `id` | bigint | PK | |
+| `user_id` | bigint | FK users, NOT NULL, CASCADE | |
+| `user_message_id` | bigint | OneToOne ai_messages, NOT NULL, CASCADE | 同一消息只允许一个任务 |
+| `status` | varchar(20) | NOT NULL, default 'pending' | pending/processing/succeeded/failed |
+| `attempts` | smallint | NOT NULL, default 0 | 已领取次数 |
+| `error_code` | varchar(50) | NOT NULL, default '' | 失败码 |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | updated_at 用于 processing 超时回收 |
+
+索引：`(user_id, status)`、`(status, updated_at)`。
+任务由独立 management command Worker 使用 `select_for_update(skip_locked=True)` 领取；
+崩溃留下的 processing 任务超过 `MEMORY_EXTRACTION_STALE_MINUTES` 后转为 failed 并可重试。
+
+### 5.18 M1 修复枚举 CHECK（0002 迁移）
+
+- `memory_entries.category`：identity/study/goals/preference/people/constraint/stack/project
+- `memory_entries.status`：active/archived/superseded/expired
+- `memory_entries.source_type`：user_stated/system_record/ai_inferred/history/pending_verification
+- `memory_settings.mode`：normal/readonly/off
+- `ai_messages.role`：system/user/assistant
+- `ai_messages.status`：pending/completed/failed
+- `memory_extraction_jobs.status`：pending/processing/succeeded/failed
+
+迁移文件：`ai.0002_message_ck_ai_messages_role_and_more`、`memory.0002_memoryextractionjob_and_more`。
+**尚未执行 migrate**；若目标库已有数据，先检查非法枚举值，否则 CheckConstraint 会拒绝迁移。
 
 ## 6. 去重机制
 
@@ -405,7 +470,7 @@ CREATE INDEX idx_user_memories_last_used
 | 平台消息 | `(source_id, external_id)` | 平台消息 ID 优先 |
 | 无稳定 ID | `(user_id, dedup_hash)` 索引 + 服务层判重 | 内容 + 发送者 + 时间窗 |
 | 任务创建 | `(user_id, client_request_id)` | 重试幂等 |
-| 记忆 | `(user_id, memory_hash)` 部分唯一 | 内容规范化后哈希 |
+| 记忆 | `(user_id, content_hash) WHERE status=active` 部分唯一 | 规范化文本 SHA-256；近似内容由服务层判重 |
 
 实现要求：
 
@@ -423,7 +488,7 @@ CREATE INDEX idx_user_memories_last_used
 | users | 是 | 注销后保留最小审计信息，30 天后清理 |
 | external_messages | 是 | 用户删除消息 |
 | tasks | 是 | 用户删除任务 |
-| user_memories | 是 | 用户删除记忆 |
+| memory_entries | 是 | 归档/软删除；原话保留 |
 | ai_conversations | 是 | 删除会话隐藏其消息 |
 | platform_connections | 是 | 吊销连接，保留历史 |
 | message_sources | 是 | 停用来源 |

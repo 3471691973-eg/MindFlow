@@ -291,6 +291,19 @@ Internet
 
 ---
 
+### 7.6 记忆候选提取 Worker
+
+M1 的 AI 候选提取不是同步请求的一部分。部署时必须单独运行管理命令 Worker：
+
+```bash
+cd /srv/mindflow/backend
+.venv/bin/python manage.py process_memory_extraction_jobs --loop
+```
+
+- 使用 systemd 管理，停止发送 SIGTERM；崩溃留下的 processing 任务会超时恢复。
+- 可用 `--once` 配合 systemd timer/cron；多 Worker 可并行。
+- 未运行 Worker 时 job 保持 pending，不会丢失；不会导致聊天失败。
+
 ## 8. 文档更新流程
 
 代码变更后逐项检查：

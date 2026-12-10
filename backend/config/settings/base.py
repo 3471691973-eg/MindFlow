@@ -127,7 +127,7 @@ else:
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.users.authentication.ActiveUserJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
@@ -137,7 +137,51 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "apps.common.exception_handler.api_exception_handler",
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": "5/min",
+        "auth_register": "3/hour",
+        "auth_refresh": "10/min",
+        "chat": "30/min",
+        "memory_write": "30/min",
+    },
 }
+
+# ---------------------------------------------------------------------------
+# AI / DeepSeek
+# Keys are server-side only. Missing config must produce a clear error, never
+# a fake successful response.
+# ---------------------------------------------------------------------------
+AI_PROVIDER = env("AI_PROVIDER", default="deepseek")
+DEEPSEEK_API_KEY = env("DEEPSEEK_API_KEY", default="")
+DEEPSEEK_BASE_URL = env("DEEPSEEK_BASE_URL", default="https://api.deepseek.com")
+DEEPSEEK_MODEL = env(
+    "DEEPSEEK_MODEL",
+    default=env("DEEPSEEK_CHAT_MODEL", default="deepseek-chat"),
+)
+AI_TIMEOUT = env.int(
+    "AI_TIMEOUT",
+    default=env.int("DEEPSEEK_TIMEOUT_SECONDS", default=60),
+)
+AI_MAX_TOKENS = env.int("AI_MAX_TOKENS", default=1024)
+AI_TEMPERATURE = env.float("AI_TEMPERATURE", default=0.7)
+AI_MAX_CONTEXT_MESSAGES = env.int("AI_MAX_CONTEXT_MESSAGES", default=20)
+AI_MAX_CONTEXT_TOKENS = env.int("AI_MAX_CONTEXT_TOKENS", default=16000)
+AI_MEMORY_EXTRACTION_ENABLED = env.bool("AI_MEMORY_EXTRACTION_ENABLED", default=True)
+
+# Durable memory-extraction worker (management command; no Celery required).
+MEMORY_EXTRACTION_MAX_ATTEMPTS = env.int("MEMORY_EXTRACTION_MAX_ATTEMPTS", default=3)
+MEMORY_EXTRACTION_STALE_MINUTES = env.int("MEMORY_EXTRACTION_STALE_MINUTES", default=10)
+MEMORY_EXTRACTION_BATCH_SIZE = env.int("MEMORY_EXTRACTION_BATCH_SIZE", default=20)
+
+# ---------------------------------------------------------------------------
+# Memory
+# ---------------------------------------------------------------------------
+MEMORY_MAX_ACTIVE_ENTRIES = env.int("MEMORY_MAX_ACTIVE_ENTRIES", default=200)
+MEMORY_MAX_TEXT_CHARS = env.int("MEMORY_MAX_TEXT_CHARS", default=120)
+MEMORY_MAX_PROFILE_CHARS = env.int("MEMORY_MAX_PROFILE_CHARS", default=1200)
+MEMORY_RETRIEVAL_TOP_K = env.int("MEMORY_RETRIEVAL_TOP_K", default=8)
+MEMORY_SNAPSHOT_KEEP = env.int("MEMORY_SNAPSHOT_KEEP", default=20)
+MEMORY_NEAR_DUPLICATE_THRESHOLD = env.float("MEMORY_NEAR_DUPLICATE_THRESHOLD", default=0.65)
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=30)),

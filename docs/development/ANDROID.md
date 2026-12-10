@@ -59,7 +59,7 @@ android/
 | 异步 | Coroutines + Flow（禁止 `GlobalScope`） |
 | 后台 | WorkManager |
 | 导航 | Navigation Compose |
-| 测试 | JUnit4 + kotlinx-coroutines-test + Turbine + MockK + MockWebServer + Compose UI Test |
+| 测试 | JUnit4 + kotlinx-coroutines-test + Robolectric + Compose UI Test（渲染截图）；MockWebServer/MockK 按需引入 |
 | 质量 | ktlint + detekt（建议启用） |
 
 依赖版本统一写在 `gradle/libs.versions.toml`，禁止在模块中散落硬编码版本。
@@ -165,7 +165,8 @@ RemoteDataSource (Retrofit) / LocalDataSource (Room、DataStore)
 ### 5.1 约定
 
 - 每个领域一个 Retrofit 接口，放在对应 `feature/<x>/data/` 或 `core/network`（跨功能时）。
-- Base URL 通过 `BuildConfig.API_BASE_URL` 注入；debug 可用 `10.0.2.2` 或局域网 IP，release 必须 HTTPS。
+- Base URL 通过 `BuildConfig.API_BASE_URL` 注入；模拟器默认 `10.0.2.2`。
+- 真机 USB 推荐 `adb reverse tcp:8000 tcp:8000` + `-PapiBaseUrl=http://127.0.0.1:8000/api/v1/` 重新构建；也可使用局域网 IP。release 必须 HTTPS。
 - JSON：kotlinx.serialization；`Json { ignoreUnknownKeys = true; explicitNulls = false }`。
 - DTO 只做传输，禁止直接进入 UI；必须经 Mapper 转领域模型。
 - `Authorization` 由拦截器统一添加，业务代码不手写 token。
@@ -469,6 +470,14 @@ onNotificationPosted
 - 系统分享：从浏览器/其他 App 分享文本，验证预览、上传、去重。
 - 后台：锁屏、切换网络、杀进程后重试行为符合预期。
 - 权限拒绝/撤销后的降级行为。
+
+### 16.6 页面渲染截图（Robolectric）
+
+- 位置：`app/src/test/java/com/mindflow/app/screenshot/ScreenshotTest.kt`
+- 作用：在 JVM 上渲染真实 Compose 页面并输出 PNG，便于快速查看 UI 效果。
+- 输出：`app/build/screenshots/`，预览页：`docs/screenshots/preview/index.html`。
+- 限制：这是 JVM 渲染，不是模拟器/真机运行截图，不能替代启动、导航、网络与权限验收。
+- 运行：`./gradlew :app:testDebugUnitTest --tests "com.mindflow.app.screenshot.ScreenshotTest"`。
 
 覆盖率不作为唯一指标；核心业务逻辑应有测试，UI 不追求逐像素覆盖。
 

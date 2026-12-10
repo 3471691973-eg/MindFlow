@@ -4,6 +4,288 @@ info:
   version: 0.1.0
   description: MindFlow 个人 AI 助手后端 API
 paths:
+  /api/v1/ai/conversations/:
+    get:
+      operationId: ai_conversations_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+    post:
+      operationId: ai_conversations_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/ai/conversations/{conversation_id}/:
+    get:
+      operationId: ai_conversation_detail
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+    patch:
+      operationId: ai_conversation_update
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+    delete:
+      operationId: ai_conversation_delete
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/ai/conversations/{conversation_id}/messages/:
+    get:
+      operationId: ai_conversation_messages_list
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+          description: ''
+    post:
+      operationId: ai_conversation_send_message
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/register/:
+    post:
+      operationId: auth_register
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+          description: ''
+  /api/v1/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+          description: ''
   /api/v1/health/:
     get:
       operationId: v1_health_retrieve
@@ -19,8 +301,430 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
           description: ''
+  /api/v1/memory/candidates/:
+    get:
+      operationId: memory_candidates_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemoryCandidate'
+          description: ''
+  /api/v1/memory/candidates/{candidate_id}/:
+    get:
+      operationId: memory_candidate_detail
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryCandidate'
+          description: ''
+    patch:
+      operationId: memory_candidate_update
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryCandidateUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryCandidateUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryCandidateUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryCandidate'
+          description: ''
+  /api/v1/memory/candidates/{candidate_id}/confirm/:
+    post:
+      operationId: memory_candidate_confirm
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/memory/candidates/{candidate_id}/reject/:
+    post:
+      operationId: memory_candidate_reject
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryCandidate'
+          description: ''
+  /api/v1/memory/entries/:
+    get:
+      operationId: memory_entries_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+    post:
+      operationId: memory_entries_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryEntryCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MemoryEntryCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MemoryEntryCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+  /api/v1/memory/entries/{entry_id}/:
+    get:
+      operationId: memory_entry_detail
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+    patch:
+      operationId: memory_entry_update
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryEntryUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryEntryUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemoryEntryUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+  /api/v1/memory/entries/{entry_id}/archive/:
+    post:
+      operationId: memory_entry_archive
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryEntry'
+          description: ''
+  /api/v1/memory/forget/:
+    post:
+      operationId: memory_forget
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ForgetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ForgetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/memory/profile/:
+    get:
+      operationId: memory_profile
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryProfile'
+          description: ''
+  /api/v1/memory/settings/:
+    get:
+      operationId: memory_settings_get
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemorySettings'
+          description: ''
+    patch:
+      operationId: memory_settings_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemorySettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMemorySettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemorySettingsRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemorySettings'
+          description: ''
 components:
   schemas:
+    AuthResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - expires_in
+      - token_type
+      - user
+    CategoryEnum:
+      enum:
+      - identity
+      - study
+      - goals
+      - preference
+      - people
+      - constraint
+      - stack
+      - project
+      type: string
+      description: |-
+        * `identity` - identity
+        * `study` - study
+        * `goals` - goals
+        * `preference` - preference
+        * `people` - people
+        * `constraint` - constraint
+        * `stack` - stack
+        * `project` - project
+    ChatResponse:
+      type: object
+      properties:
+        user_message:
+          $ref: '#/components/schemas/Message'
+        assistant_message:
+          allOf:
+          - $ref: '#/components/schemas/Message'
+          nullable: true
+        conversation:
+          $ref: '#/components/schemas/Conversation'
+      required:
+      - assistant_message
+      - conversation
+      - user_message
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        model:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ConversationStatusEnum'
+          readOnly: true
+        last_message_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - last_message_at
+      - model
+      - status
+      - title
+      - updated_at
+    ConversationCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+    ConversationStatusEnum:
+      enum:
+      - active
+      - archived
+      type: string
+      description: |-
+        * `active` - active
+        * `archived` - archived
+    ForgetRequest:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/ScopeEnum'
+        entry_id:
+          type: integer
+        message_id:
+          type: integer
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 120
+      required:
+      - scope
     HealthResponse:
       type: object
       properties:
@@ -43,3 +747,517 @@ components:
       - status
       - timestamp
       - version
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - password
+      - username
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    MemoryCandidate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        keywords:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          readOnly: true
+        importance:
+          type: integer
+          readOnly: true
+        evidence:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MemoryCandidateStatusEnum'
+          readOnly: true
+        source_type:
+          allOf:
+          - $ref: '#/components/schemas/SourceTypeEnum'
+          readOnly: true
+        source_conversation_id:
+          type: integer
+          readOnly: true
+        source_message_id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - created_at
+      - evidence
+      - id
+      - importance
+      - keywords
+      - source_conversation_id
+      - source_message_id
+      - source_type
+      - status
+      - text
+      - updated_at
+    MemoryCandidateStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - rejected
+      type: string
+      description: |-
+        * `pending` - pending
+        * `confirmed` - confirmed
+        * `rejected` - rejected
+    MemoryEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+        keywords:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          readOnly: true
+        importance:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status4b0Enum'
+          readOnly: true
+        source_type:
+          allOf:
+          - $ref: '#/components/schemas/SourceTypeEnum'
+          readOnly: true
+        source_conversation_id:
+          type: integer
+          readOnly: true
+        source_message_id:
+          type: integer
+          readOnly: true
+        evidence:
+          type: string
+          readOnly: true
+        never_mention:
+          type: boolean
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        superseded_by_id:
+          type: integer
+          readOnly: true
+        conflict_group:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - conflict_group
+      - created_at
+      - evidence
+      - expires_at
+      - id
+      - importance
+      - keywords
+      - never_mention
+      - source_conversation_id
+      - source_message_id
+      - source_type
+      - status
+      - superseded_by_id
+      - text
+      - updated_at
+    MemoryEntryCreateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        importance:
+          type: integer
+          maximum: 10
+          minimum: 1
+          default: 5
+        evidence:
+          type: string
+          maxLength: 120
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        never_mention:
+          type: boolean
+          default: false
+      required:
+      - category
+      - text
+    MemoryProfile:
+      type: object
+      properties:
+        mode:
+          type: string
+        content:
+          type: string
+        version:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+          nullable: true
+        usage:
+          type: object
+          additionalProperties: {}
+      required:
+      - content
+      - generated_at
+      - mode
+      - usage
+      - version
+    MemorySettings:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - updated_at
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        content:
+          type: string
+        status:
+          $ref: '#/components/schemas/MessageStatusEnum'
+        model:
+          type: string
+          nullable: true
+          maxLength: 64
+        usage:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        error_code:
+          type: string
+          nullable: true
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - content
+      - created_at
+      - id
+      - role
+      - usage
+    MessageStatusEnum:
+      enum:
+      - pending
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `pending` - pending
+        * `completed` - completed
+        * `failed` - failed
+    ModeEnum:
+      enum:
+      - normal
+      - readonly
+      - 'off'
+      type: string
+      description: |-
+        * `normal` - normal
+        * `readonly` - readonly
+        * `off` - off
+    PatchedConversationUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+    PatchedMemoryCandidateUpdateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        importance:
+          type: integer
+          maximum: 10
+          minimum: 1
+        evidence:
+          type: string
+          maxLength: 120
+    PatchedMemoryEntryUpdateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        importance:
+          type: integer
+          maximum: 10
+          minimum: 1
+        evidence:
+          type: string
+          maxLength: 120
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        never_mention:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/Status4b0Enum'
+    PatchedMemorySettingsRequest:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+    RefreshRequestRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    RegisterRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          pattern: ^[\w.@+-]+$
+          maxLength: 30
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 128
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+        display_name:
+          type: string
+          maxLength: 50
+        timezone:
+          type: string
+          minLength: 1
+          default: Asia/Shanghai
+          maxLength: 64
+      required:
+      - password
+      - password_confirm
+      - username
+    RoleEnum:
+      enum:
+      - system
+      - user
+      - assistant
+      type: string
+      description: |-
+        * `system` - system
+        * `user` - user
+        * `assistant` - assistant
+    ScopeEnum:
+      enum:
+      - entry
+      - turn
+      - never_mention
+      - allow_mention
+      - disable
+      type: string
+      description: |-
+        * `entry` - entry
+        * `turn` - turn
+        * `never_mention` - never_mention
+        * `allow_mention` - allow_mention
+        * `disable` - disable
+    SendMessageRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        client_message_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - content
+    SourceTypeEnum:
+      enum:
+      - user_stated
+      - system_record
+      - ai_inferred
+      - history
+      - pending_verification
+      type: string
+      description: |-
+        * `user_stated` - user_stated
+        * `system_record` - system_record
+        * `ai_inferred` - ai_inferred
+        * `history` - history
+        * `pending_verification` - pending_verification
+    Status4b0Enum:
+      enum:
+      - active
+      - archived
+      - superseded
+      - expired
+      type: string
+      description: |-
+        * `active` - active
+        * `archived` - archived
+        * `superseded` - superseded
+        * `expired` - expired
+    TokenPair:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - access
+      - expires_in
+      - token_type
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
+        display_name:
+          type: string
+          readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - display_name
+      - email
+      - id
+      - timezone
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,5 +1,6 @@
 package com.mindflow.app.navigation
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -24,29 +25,18 @@ import com.mindflow.app.feature.profile.ProfileScreen
 import com.mindflow.app.feature.tasks.TasksScreen
 
 @Composable
-fun MindFlowNavHost() {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination
-
+fun MindFlowAppScaffold(
+    isSelected: (TopLevelDestination) -> Boolean,
+    onDestinationSelected: (TopLevelDestination) -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     Scaffold(
         bottomBar = {
             NavigationBar {
                 topLevelDestinations.forEach { destination ->
-                    val selected = currentDestination
-                        ?.hierarchy
-                        ?.any { it.hasRoute(destination.route::class) } == true
                     NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        selected = isSelected(destination),
+                        onClick = { onDestinationSelected(destination) },
                         icon = {
                             Icon(
                                 imageVector = destination.icon,
@@ -56,6 +46,31 @@ fun MindFlowNavHost() {
                         label = { Text(stringResource(destination.labelRes)) },
                     )
                 }
+            }
+        },
+        content = content,
+    )
+}
+
+@Composable
+fun MindFlowNavHost() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+
+    MindFlowAppScaffold(
+        isSelected = { destination ->
+            currentDestination
+                ?.hierarchy
+                ?.any { it.hasRoute(destination.route::class) } == true
+        },
+        onDestinationSelected = { destination ->
+            navController.navigate(destination.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
             }
         },
     ) { innerPadding ->

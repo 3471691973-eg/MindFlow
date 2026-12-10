@@ -23,17 +23,20 @@
 
 - 位置：`backend/apps/ai/llm/`
 - 接口：`LLMClient`（`chat()`、`chat_json()`），业务层只依赖接口，不直接依赖 SDK。
-- 实现：`DeepSeekClient`，使用 OpenAI 兼容协议（`openai` SDK 指向 DeepSeek base URL），或等价的 `httpx` 封装。
+- 实现：`DeepSeekClient`，使用 DeepSeek OpenAI 兼容协议。M1 为减少依赖使用 Python 标准库 `urllib`；后续可替换为 `httpx`/`openai`，业务层只依赖 `LLMClient`。
 - 配置全部来自环境变量：
 
 ```text
+AI_PROVIDER=deepseek
 DEEPSEEK_API_KEY
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_CHAT_MODEL=deepseek-chat
-DEEPSEEK_REASONER_MODEL=deepseek-reasoner
-DEEPSEEK_TIMEOUT_SECONDS=60
+DEEPSEEK_MODEL=deepseek-chat            # 兼容 DEEPSEEK_CHAT_MODEL
+AI_TIMEOUT=60                           # 兼容 DEEPSEEK_TIMEOUT_SECONDS
+AI_MAX_TOKENS=1024
+AI_TEMPERATURE=0.7
+AI_MAX_CONTEXT_MESSAGES=20
 AI_MAX_CONTEXT_TOKENS=16000
-AI_TASK_EXTRACTION_MAX_MESSAGES=10
+AI_MEMORY_EXTRACTION_ENABLED=true
 AI_DAILY_REQUEST_LIMIT=100
 ```
 
@@ -72,7 +75,7 @@ apps/ai/prompts/
 ├── task_extraction/
 │   ├── v1.md
 │   └── v2.md
-└── memory_extraction/          # P1
+└── memory_extraction/          # M1 候选提取
     └── v1.md
 ```
 
@@ -129,12 +132,15 @@ apps/ai/prompts/
 - 单条正文超过 2,000 字符时截断并标记，避免上下文爆炸。
 - 明确告知模型当前时间与时区，用于解析“明天”“下周一”。
 
-### 4.3 长期记忆（MVP）
+### 4.3 长期记忆（M1）
 
-- 只使用用户显式添加或确认的记忆。
-- 类型：`profile` / `preference` / `fact` / `relationship`。
-- 不自动推断敏感属性；不把模型猜测直接写入记忆。
-- 记忆注入失败不影响对话，只记录警告。
+- 三层：常驻 Profile（≤1200 字符）、active MemoryEntry、原始 Conversation/Message。
+- 每轮注入 Profile + Top-K（默认 8）相关 active 记忆；不注入候选记忆。
+- 分类固定为：identity/study/goals/preference/people/constraint/stack/project。
+- AI 可以从用户原话提取**候选**，但候选必须经用户确认后才写入正式记忆；确认前不是用户事实。
+- 只有 active、未过期、未 `never_mention` 的条目进入 Profile/检索。
+- 记忆模式 normal/readonly/off；off 不检索、不生成候选、不写入。
+- 记忆检索失败不影响对话，只记录警告并降级到 Profile/关键词。
 
 ---
 
@@ -319,7 +325,7 @@ MVP 禁止 AI 直接执行：
 | --- | --- | --- | --- |
 | 对话 | `deepseek-chat` | 0.7 | 2,000 tokens |
 | 任务提取 | `deepseek-chat` | 0.2 | 800 tokens |
-| 记忆提取（P1） | `deepseek-chat` | 0.2 | 500 tokens |
+| 记忆候选提取（M1） | `deepseek-chat` | 0.2 | 800 tokens |
 | 复杂推理（可选） | `deepseek-reasoner` | 按官方建议 | 按配额 |
 
 - 模型选择由服务端配置，客户端不可指定。

@@ -119,27 +119,41 @@ cd android
   --tests "com.mindflow.app.core.network.HealthApiIntegrationTest"
 ```
 
-开发环境默认 API 地址：Android 模拟器使用 `http://10.0.2.2:8000/api/v1/`；真机使用 `adb reverse tcp:8000 tcp:8000` 或局域网地址。该地址在首页明确展示，避免把模拟器地址误认为真实服务器。
+开发环境默认 API 地址：Android 模拟器使用 `http://10.0.2.2:8000/api/v1/`。真机（USB）推荐：
+
+```bash
+adb reverse tcp:8000 tcp:8000
+cd android
+./gradlew assembleDebug -PapiBaseUrl=http://127.0.0.1:8000/api/v1/
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+该地址在首页明确展示，避免把模拟器地址误认为真实服务器。
 
 ## 已验证状态（2026-12-10）
 
 | 验证项 | 结果 |
 | --- | --- |
 | 后端依赖安装（独立 venv） | 完成（Django 5.2.20 / DRF 3.18.3 等） |
-| `manage.py check` / `migrate` | 通过 |
-| 后端测试 `pytest` | **6 passed**（含统一错误响应） |
+| `manage.py check` / 初始迁移 | 通过；**M1 迁移文件已生成但未对开发库执行** |
+| 后端测试 `pytest` | **91 passed**（M0 + M1 认证/AI/记忆） |
 | `GET /api/v1/health/` | **200**，`status=ok`、`database=ok`、`version=0.1.0` |
-| OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200 |
+| OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200；M1 schema 生成 **0 errors** |
+| M1 后端认证/AI/记忆 | 已实现并 Mock 测试；真实 DeepSeek 未验证；Android 未接入 |
 | Android `assembleDebug` | 成功；APK 约 13 MB |
-| Android 单元 + JVM 集成测试 | **8 passed**（4 ViewModel + 3 错误映射 + 1 真实后端） |
+| Android 单元 + JVM 集成测试 | **13 passed**（4 ViewModel + 3 错误映射 + 1 真实后端 + 5 页面渲染） |
 | APK 静态验收 | 包名 `com.mindflow.app`、`INTERNET`、启动 Activity `MainActivity` |
-| 模拟器/真机启动、五页面展示、App 内健康检查 | **未验证**：模拟器镜像约 1.3 GB，本机下载实测约 150 KB/s，未在合理时间完成 |
+| 五页面 UI 预览 | 已生成：[JVM 预览页](docs/screenshots/preview/index.html)（Robolectric 渲染） |
+| **真机安装/启动/五页面/健康检查** | **通过**：iQOO Neo6（V2196A，Android 15 / API 35），USB + `adb reverse`；页面显示“连接成功 / 数据库 ok” |
+| 真机截图 | [真机截图拼图](docs/screenshots/device/contact-sheet.png)（部分帧可能处于页面切换动画） |
+| 模拟器启动 | **未验证**：模拟器镜像未安装；真机已完成验证 |
 
 说明：
 
 - 本地验证使用**便携版 PostgreSQL 16.16**（仓库外），因为 Docker Desktop 服务启动需要管理员权限。生产仍使用 PostgreSQL 16。
-- JVM 集成测试使用 Android 客户端的 Retrofit/Json 栈请求真实后端，但**不等于模拟器/真机联调**。
-- 不在报告或文档中把未验证的启动/联调写成已完成。
+- JVM 集成测试使用 Android 客户端的 Retrofit/Json 栈请求真实后端；真机联调已额外通过 USB `adb reverse` 完成。
+- JVM 五页面截图用于快速查看 UI；真机截图来自 iQOO Neo6。
+- 真机启动验证使用 `app-debug-usb.apk`（API 地址 `127.0.0.1:8000` + `adb reverse`）；默认 `app-debug.apk` 仍指向模拟器地址 `10.0.2.2`。
 
 ## 第一阶段 MVP
 

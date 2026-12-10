@@ -56,10 +56,10 @@
 除以下接口外，全部需要认证：
 
 ```
-POST /auth/register
-POST /auth/login
-POST /auth/refresh
-POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
+POST /api/v1/auth/register/
+POST /api/v1/auth/login/
+POST /api/v1/auth/token/refresh/
+POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求 access
 ```
 
 未认证返回 `401 AUTH_REQUIRED`；令牌过期返回 `401 AUTH_TOKEN_EXPIRED`；权限不足返回 `403 AUTH_PERMISSION_DENIED`。
@@ -111,23 +111,34 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 | `AUTH_REQUIRED` | 401 | 未携带或格式错误的令牌 | 跳登录 |
 | `AUTH_TOKEN_EXPIRED` | 401 | access 过期 | 刷新后重试一次 |
 | `AUTH_TOKEN_INVALID` | 401 | 令牌非法/refresh 失效 | 清除令牌，登录 |
-| `AUTH_INVALID_CREDENTIALS` | 401 | 邮箱或密码错误 | 提示，不区分具体原因 |
+| `AUTH_INVALID_CREDENTIALS` | 401 | 用户名或密码错误 | 提示，不区分具体原因 |
 | `AUTH_PERMISSION_DENIED` | 403 | 无权访问 | 提示无权限 |
 | `USER_NOT_FOUND` | 404 | 用户不存在 | — |
 | `CONVERSATION_NOT_FOUND` | 404 | 会话不存在或不属于当前用户 | 返回列表 |
 | `MESSAGE_NOT_FOUND` | 404 | 消息不存在或不属于当前用户 | 返回列表 |
 | `TASK_NOT_FOUND` | 404 | 任务不存在或不属于当前用户 | 返回列表 |
 | `MEMORY_NOT_FOUND` | 404 | 记忆不存在或不属于当前用户 | 返回列表 |
+| `CANDIDATE_NOT_FOUND` | 404 | 候选不存在或不属于当前用户 | 返回候选列表 |
 | `CONNECTION_NOT_FOUND` | 404 | 平台连接不存在 | 返回列表 |
 | `SYNC_NOT_FOUND` | 404 | 同步记录不存在 | — |
 | `CONFLICT` | 409 | 唯一约束冲突（非幂等场景） | 提示并刷新 |
 | `TASK_STATE_INVALID` | 409 | 任务状态不允许该操作 | 刷新任务 |
+| `MEMORY_DISABLED` | 409 | 记忆已关闭 | 切换 normal |
+| `MEMORY_READONLY` | 409 | 记忆只读 | 切换 normal |
+| `MEMORY_DUPLICATE` | 409 | 已存在相同/近似记忆 | 修改原记忆 |
+| `MEMORY_LIMIT_REACHED` | 409 | 有效记忆数量达上限 | 合并/归档 |
+| `MEMORY_SENSITIVE_REJECTED` | 422 | 敏感信息禁止写入 | 不重试 |
+| `MEMORY_STATE_INVALID` | 409 | 记忆状态不允许该操作 | 刷新 |
 | `IDEMPOTENCY_CONFLICT` | 409 | 相同幂等键但请求体不同 | 视为客户端 bug，上报 |
 | `RATE_LIMITED` | 429 | 触发限流 | 按 `Retry-After` 退避 |
 | `AI_QUOTA_EXCEEDED` | 429 | 用户 AI 配额用尽 | 提示次日/联系管理员 |
+| `AI_CONFIGURATION_ERROR` | 503 | 未配置模型密钥/provider 不可用 | 提示服务端配置 |
 | `AI_UPSTREAM_ERROR` | 502 | 模型服务错误 | 可重试 |
+| `AI_UPSTREAM_RATE_LIMITED` | 429 | 上游模型限流 | 按 `Retry-After` 退避 |
 | `AI_TIMEOUT` | 504 | 模型调用超时 | 可重试 |
+| `AI_EMPTY_RESPONSE` | 422 | 模型返回为空 | 可重试 |
 | `AI_OUTPUT_INVALID` | 422 | 模型输出未通过校验 | 提示重新提取 |
+| `AI_CONTEXT_TOO_LARGE` | 400 | 上下文超出预算 | 缩短当前消息 |
 | `PLATFORM_NOT_CONNECTED` | 409 | 平台未连接或已失效 | 引导重新连接 |
 | `PLATFORM_AUTH_FAILED` | 400 | 平台凭证校验失败 | 重新填写凭证 |
 | `PLATFORM_API_ERROR` | 502 | 平台接口失败 | 稍后重试 |
@@ -170,8 +181,11 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 | 任务状态 `status` | `suggested` / `todo` / `doing` / `done` / `cancelled` |
 | 任务优先级 `priority` | `low` / `medium` / `high` |
 | 任务来源 `source` | `manual` / `ai_extraction` |
-| 记忆类型 `type` | `profile` / `preference` / `fact` / `relationship` |
-| 记忆状态 `status` | `active` / `archived` |
+| 记忆分类 `category` | `identity` / `study` / `goals` / `preference` / `people` / `constraint` / `stack` / `project` |
+| 记忆状态 `status` | `active` / `archived` / `superseded` / `expired` |
+| 记忆模式 `mode` | `normal` / `readonly` / `off` |
+| AI 消息状态 `status` | `pending` / `completed` / `failed` |
+| 候选状态 `status` | `pending` / `confirmed` / `rejected` |
 | 平台 `platform` | `dingtalk` / `feishu` |
 | 连接状态 `status` | `pending` / `active` / `expired` / `revoked` / `error` |
 | 同步状态 `status` | `queued` / `running` / `succeeded` / `failed` / `partial` |
@@ -234,17 +248,19 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 
 | 方法 | 路径 | 说明 | 阶段 |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | 注册 | P0 |
-| POST | `/auth/login` | 登录 | P0 |
-| POST | `/auth/refresh` | 刷新令牌 | P0 |
-| POST | `/auth/logout` | 退出登录 | P0 |
-| GET | `/auth/me` | 当前用户 | P0 |
-| POST | `/ai/conversations` | 创建会话 | P0 |
-| GET | `/ai/conversations` | 会话列表 | P0 |
-| GET | `/ai/conversations/{id}` | 会话详情 | P0 |
-| GET | `/ai/conversations/{id}/messages` | 会话消息 | P0 |
-| POST | `/ai/conversations/{id}/messages` | 发送消息（同步回复） | P0 |
-| POST | `/ai/extractions/tasks` | 从消息提取任务 | P0 |
+| POST | `/auth/register/` | 注册 | P0 |
+| POST | `/auth/login/` | 登录 | P0 |
+| POST | `/auth/token/refresh/` | 刷新令牌 | P0 |
+| POST | `/auth/logout/` | 退出登录 | P0 |
+| GET | `/auth/me/` | 当前用户 | P0 |
+| POST | `/ai/conversations/` | 创建会话 | P0 |
+| GET | `/ai/conversations/` | 会话列表 | P0 |
+| GET | `/ai/conversations/{id}/` | 会话详情 | P0 |
+| PATCH | `/ai/conversations/{id}/` | 修改标题 | P0 |
+| DELETE | `/ai/conversations/{id}/` | 软删除会话 | P0 |
+| GET | `/ai/conversations/{id}/messages/` | 会话消息 | P0 |
+| POST | `/ai/conversations/{id}/messages/` | 发送消息（同步回复） | P0 |
+| POST | `/ai/extractions/tasks/` | 从消息提取任务 | P1 |
 | GET | `/messages` | 消息列表 | P0 |
 | GET | `/messages/{id}` | 消息详情 | P0 |
 | POST | `/messages/ingest` | 上报通知/分享（批量） | P0 |
@@ -258,10 +274,19 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 | POST | `/tasks/{id}/complete` | 完成任务 | P0 |
 | POST | `/tasks/{id}/confirm` | 确认 AI 建议任务 | P0 |
 | POST | `/tasks/confirm` | 批量确认 | P1 |
-| GET | `/memories` | 记忆列表 | P0 |
-| POST | `/memories` | 新增记忆 | P0 |
-| PATCH | `/memories/{id}` | 修改记忆 | P0 |
-| DELETE | `/memories/{id}` | 删除记忆 | P0 |
+| GET | `/memory/profile/` | 常驻 Profile | P0 |
+| GET | `/memory/entries/` | 记忆列表 | P0 |
+| POST | `/memory/entries/` | 新增记忆 | P0 |
+| GET | `/memory/entries/{id}/` | 记忆详情 | P0 |
+| PATCH | `/memory/entries/{id}/` | 修改记忆 | P0 |
+| POST | `/memory/entries/{id}/archive/` | 归档记忆 | P0 |
+| GET | `/memory/settings/` | 记忆模式 | P0 |
+| PATCH | `/memory/settings/` | 修改记忆模式 | P0 |
+| GET | `/memory/candidates/` | 候选列表 | P0 |
+| PATCH | `/memory/candidates/{id}/` | 修改候选 | P0 |
+| POST | `/memory/candidates/{id}/confirm/` | 确认候选 | P0 |
+| POST | `/memory/candidates/{id}/reject/` | 拒绝候选 | P0 |
+| POST | `/memory/forget/` | 遗忘操作 | P0 |
 | GET | `/integrations/connections` | 平台连接列表 | P0（骨架） |
 | POST | `/integrations/connections` | 新增连接 | P0（骨架） |
 | PATCH | `/integrations/connections/{id}` | 更新连接 | P1 |
@@ -272,16 +297,18 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 
 ## 8. 认证接口
 
+> M1 已实现。登录标识为 `username`；邮箱可选、唯一。用户名保存前统一转小写。
+
 ### 8.1 注册
 
-`POST /auth/register`
-
-请求：
+`POST /api/v1/auth/register/`
 
 ```json
 {
+  "username": "alice",
   "email": "alice@example.com",
-  "password": "a-strong-password",
+  "password": "StrongPass123!",
+  "password_confirm": "StrongPass123!",
   "display_name": "Alice",
   "timezone": "Asia/Shanghai"
 }
@@ -289,10 +316,12 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 
 规则：
 
-- `email` 必填，合法邮箱，全局唯一（大小写不敏感）。
-- `password` 8–128 字符，不得与邮箱相同。
-- `display_name` 可选，1–50 字符，默认取邮箱前缀。
-- `timezone` 可选，默认 `Asia/Shanghai`，必须是有效 IANA 时区。
+- `username` 必填，3–30 字符，唯一，保存前转小写。
+- `email` 可选；提供时唯一、转小写。
+- `password` 8–128 字符，经过 Django 密码校验器。
+- `password_confirm` 必须与 `password` 一致。
+- `display_name` 可选，默认使用 username。
+- 客户端不能指定 `is_staff` / `is_superuser` 等权限字段。
 
 响应 `201`：
 
@@ -300,6 +329,7 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 {
   "user": {
     "id": 1,
+    "username": "alice",
     "email": "alice@example.com",
     "display_name": "Alice",
     "timezone": "Asia/Shanghai",
@@ -312,42 +342,27 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 }
 ```
 
-错误：`400 VALIDATION_ERROR`（邮箱已存在、密码过短等）。
-
-> 注册开放策略为 MVP 默认；是否改为邀请制/手机号注册见路线图“待确认”。
+错误：`400 VALIDATION_ERROR`（用户名/邮箱已存在、密码不一致、密码过弱等）。
 
 ### 8.2 登录
 
-`POST /auth/login`
+`POST /api/v1/auth/login/`
 
 ```json
-{
-  "email": "alice@example.com",
-  "password": "a-strong-password"
-}
+{"username": "alice", "password": "StrongPass123!"}
 ```
 
-响应 `200`：
+响应 `200`：`user` + `access` + `refresh` + `token_type` + `expires_in`。
 
-```json
-{
-  "access": "<jwt>",
-  "refresh": "<jwt>",
-  "token_type": "Bearer",
-  "expires_in": 1800
-}
-```
-
-错误：`401 AUTH_INVALID_CREDENTIALS`（邮箱不存在或密码错误使用同一响应）。
-
+错误：`401 AUTH_INVALID_CREDENTIALS`（账号不存在或密码错误使用同一响应）。
 限流：同一 IP 每分钟 5 次。
 
 ### 8.3 刷新
 
-`POST /auth/refresh`
+`POST /api/v1/auth/token/refresh/`
 
 ```json
-{ "refresh": "<jwt>" }
+{"refresh": "<jwt>"}
 ```
 
 响应 `200`：
@@ -361,50 +376,36 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
 }
 ```
 
-错误：`401 AUTH_TOKEN_INVALID`。旧 refresh 不可再次使用。
+启用 refresh 轮换与黑名单；旧 refresh 再次使用返回 `401 AUTH_TOKEN_INVALID`。
 
 ### 8.4 退出
 
-`POST /auth/logout`
+`POST /api/v1/auth/logout/`
 
 ```json
-{ "refresh": "<jwt>" }
+{"refresh": "<jwt>"}
 ```
 
-响应 `204`。重复退出、refresh 已过期或无效时同样返回 `204`（幂等，不泄露令牌状态）。服务端只吊销该 refresh 对应的会话。
+响应 `204`，将 refresh 加入黑名单。无效/已过期 refresh 也返回 `204`（幂等）。
+**Access Token 在过期前仍然有效**；服务端不会声称已即时撤销 access。
 
 ### 8.5 当前用户
 
-`GET /auth/me`
+`GET /api/v1/auth/me/`（需要 Bearer Token）
 
-响应 `200`：
+响应 `200`：当前用户的 `id`、`username`、`email`、`display_name`、`timezone`、`created_at`。
 
-```json
-{
-  "id": 1,
-  "email": "alice@example.com",
-  "display_name": "Alice",
-  "timezone": "Asia/Shanghai",
-  "created_at": "2026-12-10T08:00:00Z"
-}
-```
+### 8.6 用户数据隔离
+
+所有业务 API 只使用 JWT 对应的当前用户；不接受客户端传入的 `user_id` 作为身份依据。跨用户访问统一返回 404。
 
 ---
 
 ## 9. AI 对话接口
 
-### 9.1 创建会话
+> M1 已实现同步（非流式）对话。所有接口需要 Bearer Token。
 
-`POST /ai/conversations`
-
-```json
-{ "title": "周报整理" }
-```
-
-- `title` 可选，1–200 字符；省略时服务端命名为“新对话”。
-- `model` 由服务端配置决定，客户端不可指定。
-
-响应 `201`：
+### 9.1 会话对象
 
 ```json
 {
@@ -412,172 +413,100 @@ POST /auth/logout     # 仅凭请求体中的 refresh 吊销，不要求 access
   "title": "周报整理",
   "model": "deepseek-chat",
   "status": "active",
-  "last_message_at": null,
+  "last_message_at": "2026-12-10T09:01:05Z",
   "created_at": "2026-12-10T09:00:00Z",
-  "updated_at": "2026-12-10T09:00:00Z"
+  "updated_at": "2026-12-10T09:01:05Z"
 }
 ```
 
-### 9.2 会话列表
+### 9.2 创建会话
 
-`GET /ai/conversations?page=1&page_size=20&ordering=-last_message_at`
+`POST /api/v1/ai/conversations/`
 
-响应 `200`：分页对象，`results` 为会话对象（字段同上）。
+```json
+{"title": "周报整理"}
+```
 
-### 9.3 会话详情
+`title` 可选；省略时为“新对话”。响应 `201` 会话对象。
 
-`GET /ai/conversations/{id}` → `200` 会话对象；不存在/不属于当前用户 → `404 CONVERSATION_NOT_FOUND`。
+### 9.3 会话列表
 
-### 9.4 会话消息列表
+`GET /api/v1/ai/conversations/?page=1&page_size=20`
 
-`GET /ai/conversations/{id}/messages?page=1&page_size=50&ordering=created_at`
+按最近更新时间排序，分页返回 `count/next/previous/results`。
 
-响应 `200`：
+### 9.4 会话详情 / 修改 / 删除
+
+- `GET /api/v1/ai/conversations/{id}/`
+- `PATCH /api/v1/ai/conversations/{id}/`，请求 `{"title": "新标题"}`
+- `DELETE /api/v1/ai/conversations/{id}/`，软删除，返回 `204`
+
+不存在或不属于当前用户 → `404 CONVERSATION_NOT_FOUND`。
+
+### 9.5 消息历史
+
+`GET /api/v1/ai/conversations/{id}/messages/?page=1&page_size=50`
+
+按 `created_at,id` 正序分页。消息对象：
 
 ```json
 {
-  "count": 2,
-  "next": null,
-  "previous": null,
-  "results": [
-    {
-      "id": 501,
-      "role": "user",
-      "content": "帮我总结今天的消息",
-      "model": null,
-      "usage": null,
-      "created_at": "2026-12-10T09:01:00Z"
-    },
-    {
-      "id": 502,
-      "role": "assistant",
-      "content": "今天共有 8 条重要消息……",
-      "model": "deepseek-chat",
-      "usage": {
-        "prompt_tokens": 1200,
-        "completion_tokens": 300,
-        "total_tokens": 1500
-      },
-      "created_at": "2026-12-10T09:01:05Z"
-    }
-  ]
+  "id": 502,
+  "role": "assistant",
+  "content": "今天共有 8 条重要消息……",
+  "status": "completed",
+  "model": "deepseek-chat",
+  "usage": {"prompt_tokens": 1200, "completion_tokens": 300, "total_tokens": 1500},
+  "error_code": null,
+  "created_at": "2026-12-10T09:01:05Z"
 }
 ```
 
-> 默认按时间正序，客户端直接渲染。历史很多时由客户端按需加载更早页。
+`status`：`pending` / `completed` / `failed`。
 
-### 9.5 发送消息（同步回复）
+### 9.6 发送消息
 
-`POST /ai/conversations/{id}/messages`
+`POST /api/v1/ai/conversations/{id}/messages/`
 
 ```json
 {
-  "content": "帮我总结今天的消息",
+  "content": "帮我整理今天需要完成的事情",
   "client_message_id": "6f1c2a9e-3b7d-4c2a-9f0e-1a2b3c4d5e6f"
 }
 ```
 
 规则：
 
-- `content` 必填，1–4,000 字符。
-- `client_message_id` 可选 UUID；用于客户端重试幂等（同一会话内唯一）。
-- 历史由服务端维护，客户端**不得**上传完整对话历史。
-- 服务端超时 60 秒；网关超时应大于 75 秒。
-- 限流：每用户每分钟 30 次；超过返回 `429 RATE_LIMITED`。
-- 配额：默认每用户每日 100 次 AI 请求，超过 `429 AI_QUOTA_EXCEEDED`。
+- `content` 1–4,000 字符。
+- `client_message_id` 可选 UUID；同一会话内唯一，用于网络重试幂等。
+- 服务端保存用户消息后调用 DeepSeek；失败时用户消息保留，assistant 标记 `failed`，不伪造回复。
+- 服务端使用 System Prompt + 当前用户 Profile + 相关记忆 + 最近历史；客户端不能覆盖人格或安全规则。
+- 请求成功后 best-effort 提取记忆候选；候选不会自动进入正式记忆。
+- 限流：每用户每分钟 30 次。
 
-响应 `201`：
+响应 `201`（新请求）或 `200`（幂等重复请求）：
 
 ```json
 {
-  "user_message": {
-    "id": 501,
-    "role": "user",
-    "content": "帮我总结今天的消息",
-    "model": null,
-    "usage": null,
-    "created_at": "2026-12-10T09:01:00Z"
-  },
-  "assistant_message": {
-    "id": 502,
-    "role": "assistant",
-    "content": "今天共有 8 条重要消息……",
-    "model": "deepseek-chat",
-    "usage": {
-      "prompt_tokens": 1200,
-      "completion_tokens": 300,
-      "total_tokens": 1500
-    },
-    "created_at": "2026-12-10T09:01:05Z"
-  },
-  "conversation": {
-    "id": 22,
-    "last_message_at": "2026-12-10T09:01:05Z",
-    "updated_at": "2026-12-10T09:01:05Z"
-  }
+  "user_message": {"id": 501, "role": "user", "content": "...", "status": "completed", "usage": null, "created_at": "..."},
+  "assistant_message": {"id": 502, "role": "assistant", "content": "...", "status": "completed", "usage": {...}, "created_at": "..."},
+  "conversation": {"id": 22, "last_message_at": "...", "updated_at": "..."}
 }
 ```
 
 错误：
 
 - `404 CONVERSATION_NOT_FOUND`
-- `422 AI_OUTPUT_INVALID`：模型输出为空/不合规，用户消息已保存，可重试
-- `502 AI_UPSTREAM_ERROR` / `504 AI_TIMEOUT`
-- `429 AI_QUOTA_EXCEEDED` / `RATE_LIMITED`
+- `503 AI_CONFIGURATION_ERROR`（未配置 DeepSeek Key）
+- `504 AI_TIMEOUT`
+- `502 AI_UPSTREAM_ERROR`
+- `429 AI_UPSTREAM_RATE_LIMITED`
+- `422 AI_EMPTY_RESPONSE` / `AI_OUTPUT_INVALID`
+- `400 AI_CONTEXT_TOO_LARGE`
 
-> 流式输出（SSE）为 P1，接口形态届时另行定义，不改变现有同步接口的语义。
+失败响应的 `details` 包含 `conversation_id`、`user_message_id`、`assistant_message_id`、`retryable`；不包含模型密钥、内部堆栈或伪造回复。
 
-### 9.6 任务提取
-
-`POST /ai/extractions/tasks`
-
-```json
-{
-  "message_ids": [1024, 1025]
-}
-```
-
-规则：
-
-- `message_ids` 1–10 个，必须全部属于当前用户，否则 `404 MESSAGE_NOT_FOUND`。
-- 仅处理 `content_type=text` 且有正文的消息。
-- 同步执行（受模型超时限制）；结果默认持久化为 `suggested` 任务。
-- 不自动执行任何任务；用户必须调用确认接口。
-
-响应 `200`：
-
-```json
-{
-  "tasks": [
-    {
-      "id": 300,
-      "title": "准备评审材料",
-      "description": "明天上午 10 点项目评审",
-      "status": "suggested",
-      "priority": "high",
-      "due_at": "2026-12-11T02:00:00Z",
-      "source": "ai_extraction",
-      "source_message_id": 1024,
-      "ai_generated": true,
-      "confidence": 0.82,
-      "completed_at": null,
-      "created_at": "2026-12-10T09:05:00Z",
-      "updated_at": "2026-12-10T09:05:00Z"
-    }
-  ],
-  "model": "deepseek-chat",
-  "usage": {
-    "prompt_tokens": 800,
-    "completion_tokens": 120,
-    "total_tokens": 920
-  },
-  "skipped_message_ids": []
-}
-```
-
-无任务可提取时返回 `tasks: []`（200），不是错误。
-
-错误：`422 AI_OUTPUT_INVALID`（模型输出无法修复）、`502/504`、`429`。
+> 第一版不做 SSE；流式输出列入后续版本。
 
 ---
 
@@ -974,73 +903,146 @@ MVP 允许的操作：
 
 ## 12. 记忆接口
 
-### 12.1 记忆对象
+> M1 已实现三层记忆：Profile、MemoryEntry、原始 Conversation/Message。
+> 只有 active、未过期、未 `never_mention` 的条目参与 Profile 与检索。
+
+### 12.1 常驻 Profile
+
+`GET /api/v1/memory/profile/`
+
+```json
+{
+  "mode": "normal",
+  "content": "用户偏好结论先行的回答\n用户正在开发 MindFlow 项目",
+  "version": 3,
+  "generated_at": "2026-12-10T09:00:00Z",
+  "usage": {
+    "active_entries": 2,
+    "entries_chars": 42,
+    "profile_chars": 32,
+    "profile_limit": 1200
+  }
+}
+```
+
+Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
+
+### 12.2 记忆条目对象
 
 ```json
 {
   "id": 9,
-  "type": "preference",
-  "content": "喜欢在上午处理深度工作",
+  "category": "preference",
+  "text": "用户偏好结论先行的回答",
+  "keywords": ["结论先行", "偏好", "回答方式"],
+  "importance": 8,
   "status": "active",
-  "confidence": 0.9,
-  "source_message_id": null,
-  "last_used_at": null,
+  "source_type": "user_stated",
+  "source_conversation_id": 22,
+  "source_message_id": 501,
+  "evidence": "我喜欢结论先行",
+  "never_mention": false,
+  "expires_at": null,
+  "superseded_by_id": null,
+  "conflict_group": null,
   "created_at": "2026-12-10T09:00:00Z",
   "updated_at": "2026-12-10T09:00:00Z"
 }
 ```
 
-### 12.2 记忆列表
+`category` 只能是：`identity` / `study` / `goals` / `preference` / `people` / `constraint` / `stack` / `project`。
+`status` 只能是：`active` / `archived` / `superseded` / `expired`。
 
-`GET /memories?type=preference&status=active&search=上午&page=1&page_size=20`
+### 12.3 记忆列表
 
-| 参数 | 说明 |
-| --- | --- |
-| `type` | 单一类型 |
-| `status` | `active` / `archived`，默认全部 |
-| `search` | 内容包含 |
-| `ordering` | `-updated_at`（默认）/ `created_at` / `last_used_at` |
+`GET /api/v1/memory/entries/?category=preference&status=active&search=结论&page=1&page_size=20&ordering=-importance`
 
-响应 `200`：分页对象。
+支持分类、状态、关键词/正文搜索、分页、重要度排序。
 
-### 12.3 新增记忆
+### 12.4 新增记忆
 
-`POST /memories`
+`POST /api/v1/memory/entries/`
 
 ```json
 {
-  "type": "preference",
-  "content": "喜欢在上午处理深度工作",
-  "source_message_id": 1024
+  "text": "用户偏好结论先行的回答",
+  "category": "preference",
+  "keywords": ["结论先行", "偏好"],
+  "importance": 8,
+  "evidence": "我喜欢结论先行"
 }
 ```
 
-规则：
+- `text` 目标 40 汉字，硬上限 120 字符。
+- `keywords` 2–5 个；缺省时服务端生成。
+- `importance` 1–10。
+- 完全相同内容返回 `200` + 已有条目；语义相近返回 `409 MEMORY_DUPLICATE`。
+- 敏感内容返回 `422 MEMORY_SENSITIVE_REJECTED`，不做静默脱敏。
+- 有效条目达到上限返回 `409 MEMORY_LIMIT_REACHED`。
 
-- `content` 1–1,000 字符；规范化后计算 `memory_hash` 去重。
-- 重复内容返回 `200` + 已有记忆；首次 `201`。
-- `source_message_id` 可选，必须属于当前用户。
-- `confidence` 由服务端设置（手动添加默认 1.0），客户端不可指定。
-- 禁止存储密码、密钥、完整证件号等敏感信息；服务端做基本模式检测并拒绝。
+### 12.5 详情、修改、归档
 
-### 12.4 修改记忆
+- `GET /api/v1/memory/entries/{id}/`
+- `PATCH /api/v1/memory/entries/{id}/`，可改 `text/category/keywords/importance/evidence/never_mention/expires_at/status`
+- `POST /api/v1/memory/entries/{id}/archive/`，归档；原话不删除
 
-`PATCH /memories/{id}`
+不存在或不属于当前用户 → `404 MEMORY_NOT_FOUND`。
+
+### 12.6 记忆设置
+
+`GET /api/v1/memory/settings/` → `{"mode": "normal", "updated_at": "..."}`
+
+`PATCH /api/v1/memory/settings/`：
 
 ```json
-{
-  "content": "偏好上午处理深度工作",
-  "status": "archived"
-}
+{"mode": "normal"}
 ```
 
-- 允许：`content`、`type`、`status`。
-- 修改 `content` 重新计算 hash，可能与其他记忆冲突 → `409 CONFLICT`。
-- 响应 `200` 完整对象。
+`mode` 只能是 `normal` / `readonly` / `off`：
 
-### 12.5 删除记忆
+- `normal`：检索、生成候选、确认写入。
+- `readonly`：允许读取，禁止写入/候选。
+- `off`：停止检索、候选与写入；不删除历史数据。
 
-`DELETE /memories/{id}` → `204`，软删除。重复删除 `204`。
+### 12.7 记忆候选
+
+- `GET /api/v1/memory/candidates/?status=pending`
+- `GET /api/v1/memory/candidates/{id}/`
+- `PATCH /api/v1/memory/candidates/{id}/`（修改文本/分类/关键词/重要度/证据）
+- `POST /api/v1/memory/candidates/{id}/confirm/`
+- `POST /api/v1/memory/candidates/{id}/reject/`
+
+候选不会进入 Profile 或正式检索；确认后才写入 `memory_entries` 并重建 Profile。
+AI 推断/提取的候选必须经用户确认；确认前不是用户事实。
+
+### 12.8 遗忘
+
+`POST /api/v1/memory/forget/`
+
+```json
+{"scope": "entry", "entry_id": 9}
+{"scope": "turn", "message_id": 501}
+{"scope": "never_mention", "entry_id": 9}
+{"scope": "never_mention", "topic": "某个话题"}
+{"scope": "allow_mention", "entry_id": 9}
+{"scope": "allow_mention", "topic": "某个话题"}
+{"scope": "disable"}
+```
+
+- `entry`：归档该条记忆；原话保留。
+- `turn`：归档该轮对话派生的记忆，并拒绝该轮待确认候选。
+- `never_mention`：条目不再进入 Profile/检索；topic 会加入“不要主动提起”列表。
+- `allow_mention`：解除条目或 topic 的 never_mention 限制；条目/主题恢复后重新参与 Profile/检索。该 scope 为新增行为，不改变其他 scope。
+- `disable`：将记忆模式设为 `off`。
+
+### 12.9 写入纪律
+
+- 写入前做精确 hash 查重 + 关键词/近似查重；相同事实不重复。
+- 冲突/近似内容返回 409，优先修改原记录；保留 `superseded_by`、`conflict_group` 扩展位。
+- 敏感信息第一层检测（凭据、证件、金融账号、手机号、精确住址、健康诊断、敏感身份），命中拒写。
+- 容量默认 200 条 active；达到上限时拒绝新增并提示合并/归档。
+- Profile/条目/候选/设置/审计均按用户隔离；跨用户 404。
+- 彻底删除服务已设计（`purge_user_data`），本阶段未暴露危险删除接口。
 
 ---
 
