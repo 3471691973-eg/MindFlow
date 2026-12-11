@@ -3,5 +3,8 @@
     <color name="mindflow_bg">#FF0B0B0C</color>
     <color name="mindflow_surface">#FF141416</color>
     <color name="mindflow_cyan">#FF6EE7D8</color>
-    <color name="mindflow_icon_bg">#FFCDDC8B</color>
+    <color name="mindflow_icon_bg">#FFFFFFFF</color>
+    <color name="mindflow_brand_canvas">#FFFFFFFF</color>
+    <color name="mindflow_brand_mint">#FF0E7C72</color>
+    <color name="mindflow_brand_coral">#FFFF7A59</color>
 </resources>

@@ -68,6 +68,7 @@ import com.mindflow.app.data.model.EventStatus
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.StatusChip
 import com.mindflow.app.ui.components.statusColor
 import com.mindflow.app.ui.theme.MindFlowBg
@@ -177,14 +178,7 @@ fun WelcomeScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .background(MindFlowMint, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("M", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
+            BrandLogo(Modifier.size(34.dp))
             Spacer(Modifier.width(9.dp))
             Column {
                 Text("MindFlow", style = MaterialTheme.typography.titleMedium, color = MindFlowText)

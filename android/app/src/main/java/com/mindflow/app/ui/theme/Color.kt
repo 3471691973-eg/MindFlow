@@ -20,6 +20,11 @@ val MindFlowAccent = Color(0xFFFF8A65)
 val MindFlowGreen = Color(0xFF6EE7D8)
 val MindFlowWarmGrey = Color(0xFF8A8A83)
 
+// 品牌 logo 色板：白底 + 深薄荷主形 + 珊瑚确认点
+val MindFlowBrandCanvas = Color(0xFFFFFFFF)
+val MindFlowBrandMint = Color(0xFF0E7C72)
+val MindFlowBrandCoral = Color(0xFFFF7A59)
+
 // 兼容旧命名：主色/成功统一为薄荷绿，警示/失败为珊瑚橙
 val MindFlowCyan = MindFlowMint
 val MindFlowTeal = MindFlowMint
