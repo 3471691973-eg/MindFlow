@@ -27,6 +27,12 @@
 | [0004](0004-celery-for-ai-processing.md) | MVP 引入窄范围 Celery | 已确定（可回退） | 2026-12-10 |
 | [0005](0005-android-single-module-hilt.md) | Android 单模块 + Hilt | 已确定 | 2026-12-10 |
 | [0006](0006-backend-only-llm-access.md) | 仅后端调用 LLM | 已确定 | 2026-12-10 |
+| [0007](0007-memory-automation-and-vector-recall.md) | 记忆自动写入、Dreaming 与 Qdrant 向量召回 | 已确定（实现中） | 2026-12-11 |
+| [0008](0008-android-first-message-collection.md) | Android 手机作为消息采集入口；PC/Windows 仅作开发环境 | 已确定 | 2026-12-11 |
+
+## 已废弃的假设
+
+- “以 PC / Windows 作为钉钉消息读取运行载体”：仓库审计未发现任何 PC / Windows 钉钉读取实现；该假设自 2026-12-11 起废弃。Windows 仅保留为开发工具链，详见 [ADR-0008](0008-android-first-message-collection.md)。
 
 ## 待确认决策
 

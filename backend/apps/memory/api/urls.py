@@ -1,16 +1,21 @@
 from django.urls import path
 
 from .views import (
+    MemoryAuditView,
     MemoryCandidateConfirmView,
     MemoryCandidateDetailView,
     MemoryCandidateListView,
     MemoryCandidateRejectView,
+    MemoryDreamingDetailView,
+    MemoryDreamingView,
     MemoryEntryArchiveView,
     MemoryEntryDetailView,
     MemoryEntryListCreateView,
     MemoryForgetView,
     MemoryProfileView,
+    MemorySearchView,
     MemorySettingsView,
+    MemoryVectorStatusView,
 )
 
 urlpatterns = [
@@ -40,4 +45,17 @@ urlpatterns = [
         name="memory-candidate-reject",
     ),
     path("forget/", MemoryForgetView.as_view(), name="memory-forget"),
+    path("search/", MemorySearchView.as_view(), name="memory-search"),
+    path("audit/", MemoryAuditView.as_view(), name="memory-audit"),
+    path("dreaming/", MemoryDreamingView.as_view(), name="memory-dreaming"),
+    path(
+        "dreaming/<int:run_id>/",
+        MemoryDreamingDetailView.as_view(),
+        name="memory-dreaming-detail",
+    ),
+    path(
+        "vector/status/",
+        MemoryVectorStatusView.as_view(),
+        name="memory-vector-status",
+    ),
 ]

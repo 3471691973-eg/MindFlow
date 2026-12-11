@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from apps.memory.models import MemoryCandidate, MemoryEntry, MemorySettings
+from apps.memory.models import (
+    MemoryAuditLog,
+    MemoryCandidate,
+    MemoryDreamingRun,
+    MemoryEntry,
+    MemorySettings,
+)
 
 
 class MemoryEntrySerializer(serializers.ModelSerializer):
@@ -16,6 +22,7 @@ class MemoryEntrySerializer(serializers.ModelSerializer):
             "text",
             "keywords",
             "importance",
+            "confidence",
             "status",
             "source_type",
             "source_conversation_id",
@@ -40,6 +47,7 @@ class MemoryEntryCreateSerializer(serializers.Serializer):
         allow_empty=True,
     )
     importance = serializers.IntegerField(min_value=1, max_value=10, default=5)
+    confidence = serializers.FloatField(min_value=0, max_value=1, required=False, default=1.0)
     evidence = serializers.CharField(max_length=120, required=False, allow_blank=True)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     never_mention = serializers.BooleanField(required=False, default=False)
@@ -72,6 +80,9 @@ class MemoryCandidateSerializer(serializers.ModelSerializer):
             "text",
             "keywords",
             "importance",
+            "confidence",
+            "basis",
+            "scope",
             "evidence",
             "status",
             "source_type",
@@ -96,10 +107,38 @@ class MemoryCandidateUpdateSerializer(serializers.Serializer):
 
 
 class MemorySettingsSerializer(serializers.ModelSerializer):
+    auto_write_threshold = serializers.FloatField(
+        required=False, allow_null=True, min_value=0, max_value=1
+    )
+    pending_threshold = serializers.FloatField(
+        required=False, allow_null=True, min_value=0, max_value=1
+    )
+
     class Meta:
         model = MemorySettings
-        fields = ("mode", "updated_at")
+        fields = (
+            "mode",
+            "auto_write_enabled",
+            "auto_write_threshold",
+            "pending_threshold",
+            "dreaming_enabled",
+            "retrieval_top_k",
+            "max_active_entries",
+            "updated_at",
+        )
         read_only_fields = ("updated_at",)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        auto = attrs.get("auto_write_threshold", getattr(self.instance, "auto_write_threshold", None))
+        pending = attrs.get(
+            "pending_threshold", getattr(self.instance, "pending_threshold", None)
+        )
+        if auto is not None and pending is not None and pending > auto:
+            raise serializers.ValidationError(
+                {"pending_threshold": ["pending_threshold 不能大于 auto_write_threshold"]}
+            )
+        return attrs
 
 
 class MemoryProfileSerializer(serializers.Serializer):
@@ -133,3 +172,46 @@ class ForgetSerializer(serializers.Serializer):
                 {"topic": ["scope=allow_mention 时需要 entry_id 或 topic"]}
             )
         return attrs
+
+
+class MemoryAuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MemoryAuditLog
+        fields = ("id", "action", "target_type", "target_id", "details", "created_at")
+        read_only_fields = fields
+
+
+class MemoryDreamingRunSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MemoryDreamingRun
+        fields = (
+            "id",
+            "status",
+            "trigger",
+            "cursor_from",
+            "cursor_to",
+            "counts",
+            "error_code",
+            "started_at",
+            "finished_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class MemorySearchResultSerializer(serializers.Serializer):
+    entry = MemoryEntrySerializer()
+    score = serializers.FloatField()
+
+
+class MemorySearchResponseSerializer(serializers.Serializer):
+    query = serializers.CharField()
+    results = MemorySearchResultSerializer(many=True)
+
+
+class MemoryVectorStatusSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    available = serializers.BooleanField()
+    counts = serializers.DictField()
+

@@ -87,3 +87,7 @@ coverage.xml
 jacoco.exec
 test-results/
 plays/
+
+# ---------- 本地 embedding 模型 ----------
+backend/tools/embed_server/models/
+*.onnx

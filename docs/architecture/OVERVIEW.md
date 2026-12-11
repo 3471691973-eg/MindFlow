@@ -1,8 +1,8 @@
 # MindFlow 总体架构
 
-> 状态：已设计（2026-12-10）
+> 状态：已设计（2026-12-11 Android-first 校正）
 > 适用范围：Android 客户端、Django 后端、外部平台接入、AI 调用。
-> 相关文档：[平台接入](INTEGRATIONS.md) · [API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md)
+> 相关文档：[平台接入](INTEGRATIONS.md) · [API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [ADR-0008](../decisions/0008-android-first-message-collection.md)
 
 ---
 
@@ -15,6 +15,14 @@
 5. **用户确认优先**：AI 产出的任务先进入建议状态，高风险动作不允许模型直接执行。
 6. **诚实记录能力**：平台权限和限制必须实测记录，不以“接口存在”推断“功能可用”。
 7. **MVP 优先**：不为了架构完整性引入当前用不到的服务、表或抽象。
+
+### 1.1 运行环境与采集方向（2026-12-11 校正）
+
+- **消息采集运行在 Android 手机**：Android 负责通知监听、系统分享、本地缓存、去重与上传；后端负责标准化、持久化、AI 理解、长期记忆与任务提取。
+- **PC / Windows 只是开发环境**：用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是产品采集运行路径。
+- **仓库内没有 PC / Windows 钉钉读取实现**：没有 Windows API、DLL、桌面 Hook 或桌面客户端读取代码；不存在可直接迁移的采集器。审计与决策见 [ADR-0008](../decisions/0008-android-first-message-collection.md)。
+- **采集范围由用户选择**：按来源包、群聊、私聊或会话标题建立允许列表；默认不采集第三方应用；支持撤销与清理。
+- **通知监听不等于完整消息读取**：只能读取通知文本，不能读取应用内聊天历史；通知可能被折叠、截断或关闭。平台 OpenAPI / DWS 是增强能力，必须验证后再接入。
 
 ---
 
@@ -112,7 +120,8 @@ flowchart LR
   Web --> Feishu
 ```
 
-- 开发环境：Windows（后端本地运行，Android 模拟器/真机）。
+- 开发环境：Windows / macOS / Linux 均可（后端本地运行，Android 模拟器/真机）。**Windows 只是开发工具链，不是消息采集运行环境。**
+- 采集运行环境：Android 手机。PC / Windows 不承担通知监听、聊天读取或消息上传。
 - 部署环境：Linux 云服务器，Nginx 终止 TLS，Gunicorn 运行 Django，systemd 管理，Celery 独立进程。
 - MVP 使用单机部署；数据库与 Redis 可与应用同机，但必须配置备份与访问限制。
 - 生产环境必须是 HTTPS。Android 正式包禁止明文 HTTP。
@@ -124,7 +133,8 @@ flowchart LR
 | 能力 | Android | 后端 |
 | --- | --- | --- |
 | 认证 | 保存 access/refresh，自动刷新，退出清理 | 签发、校验、吊销令牌 |
-| 通知采集 | NotificationListenerService 读取通知 | 接收、校验、去重、入库 |
+| 通知采集 | NotificationListenerService 读取用户授权应用的通知 | 接收、校验、去重、入库 |
+| 采集范围 | 用户选择来源包/群聊/私聊或会话标题；允许列表保存在客户端 | 只处理已上报条目；不推断、不补全未上报消息 |
 | 系统分享 | 接收 `ACTION_SEND`，预览后上传 | 接收、入库、触发分析 |
 | 消息中心 | 展示缓存、分页、筛选 | 权威数据、同步、AI 状态 |
 | AI 对话 | 展示消息、发送输入、状态管理 | 组装上下文、调用 DeepSeek、存历史、计费 |
@@ -181,6 +191,9 @@ sequenceDiagram
 - 入库成功即返回，AI 分析异步执行；AI 失败不丢消息，`ai_status=failed` 可重试。
 - 同一通知重复上报不产生重复消息。
 - AI 任务默认 `suggested`，确认后才进入 `todo`。
+- 采集范围由用户选择：来源包、群聊、私聊或会话标题；默认不采集第三方应用，允许列表外的通知直接丢弃。
+- 通知监听只处理通知文本，**不读取应用内聊天历史**；不能保证所有消息或完整正文。
+- 不得使用无障碍自动化、Hook、Root、破解协议等非官方手段补全消息。
 
 ### 5.2 AI 对话
 
@@ -248,26 +261,36 @@ sequenceDiagram
 
 ### 5.5 长期记忆
 
-M1 采用三层记忆：常驻 Profile、结构化 MemoryEntry、原始 Conversation/Message；不引入向量数据库。
+采用三层记忆：常驻 Profile、结构化 MemoryEntry、原始 Conversation/Message。自动记忆负责把对话转成结构化事实；Dreaming 负责增量整理；Qdrant 只做语义召回，PostgreSQL 是唯一事实源。
 
 ```mermaid
 flowchart LR
-  User[用户手动添加/编辑] --> Mem[memory_entries]
-  AI[AI 对话后提取候选] -->|pending| Cand[memory_candidates]
+  Msg[Conversation / Message] --> Ext[提取 Worker]
+  Ext --> Conf[确定性置信度]
+  Conf -->|>=0.85| Rel[关系判定]
+  Conf -->|0.60-0.85| Cand[memory_candidates]
+  Conf -->|<0.60| Drop[丢弃]
+  Rel -->|add/supplement/update| Mem[memory_entries]
+  Rel -->|conflict/pending| Cand
   Cand -->|用户确认| Mem
-  Mem -->|active/重要性/关键词| Profile[memory_profiles]
+  Dream[Dreaming] -->|增量 + 幂等操作| Mem
+  Mem --> Profile[memory_profiles]
+  Mem --> Outbox[memory_vector_docs]
+  Outbox -->|Worker| Qdrant[(Qdrant)]
   Profile --> Context[对话上下文]
-  Mem -->|关键词/bigram Top-K| Context
-  Msg[Conversation / Message] -. 来源引用 .-> Mem
+  Mem -->|关键词/bigram| Context
+  Qdrant -->|语义召回 + 回查 PG| Context
 ```
 
-- Profile 由 active、未过期、未 `never_mention` 的条目生成，≤1200 字符；客户端只读。
-- 分类固定 8 种；状态 active/archived/superseded/expired。
-- 候选必须用户确认；确认前不进入 Profile/检索。
-- 去重：规范化 hash + 关键词近似；冲突返回 409，保留 superseded/conflict 扩展位。
-- 用户可归档、设置 never_mention、关闭记忆；原话与派生记忆分开处理。
-- 检索使用 PostgreSQL + 关键词/bigram；向量检索（pgvector/Qdrant）列入后续版本。
-- 敏感信息第一层检测；不自动推断健康、宗教、政治、性取向等敏感属性。
+- Profile 由 active、未过期、未逻辑删除、未 `never_mention` 的条目生成，≤1200 字符；客户端只读。
+- 分类固定 8 种；状态 active/archived/superseded/expired；逻辑删除用 `deleted_at`。
+- 自动写入：服务端计算 confidence，不信任模型自报值；高置信度直接写，中置信度进候选，低置信度丢弃。
+- 关系：add/supplement（保留旧条目）/update（旧条目 superseded）/conflict/pending/noop；不确定不覆盖。
+- Dreaming：游标增量、每用户单运行、失败不推进游标、操作幂等；单用户失败不影响他人。
+- 检索：关键词/bigram + Qdrant 向量召回 + RRF 合并；向量不可用自动降级；所有命中回查 PostgreSQL。
+- 去重：规范化 hash + 关键词/近似；冲突返回 409，保留 superseded/conflict 扩展位。
+- 用户可归档、逻辑删除、设置 never_mention、关闭记忆；原话与派生记忆分开处理。
+- 敏感信息第一层检测；检测异常时自动写入 fail-closed；不自动推断健康、宗教、政治、性取向等敏感属性。
 
 ---
 
@@ -310,7 +333,8 @@ flowchart TD
 - 领域 app 之间优先单向依赖；跨域异步协作通过 Celery 任务名发布（`apps/common/celery_names.py`），避免 `external_messages` import `ai` 造成循环。
 - `tasks` 通过字符串外键引用消息，不 import `external_messages` 的代码。
 - `integrations` 调用 `external_messages` 的入库服务；`external_messages` 不 import `integrations`。
-- `ai` 可以读取消息、检索记忆、创建建议任务；`external_messages` / `memory` 不反向依赖 `ai`。
+- `ai` 可以读取消息、检索记忆、创建建议任务；`memory` 可以读取 `ai` 的 Conversation/Message 作为事实来源（模型外键 + 函数内 import），但不得在模块顶层反向 import `ai.services`。
+- `memory` 由后台 Worker（management command）驱动，不依赖 Celery；新增的 Dreaming/Operations/Vector Sync 均复用 DB 任务表 + `SELECT ... FOR UPDATE SKIP LOCKED`。
 - `external_messages` 不直接依赖 `ai` 的代码。
 - 共享工具放 `common`，但不得变成“什么都往里塞”的垃圾桶。
 
@@ -369,10 +393,13 @@ flowchart TD
 以下内容明确不在第一阶段：
 
 - iOS 客户端、Web 管理后台。
+- 以 PC / Windows 作为消息采集运行环境。
+- 通过无障碍自动化、Hook、Root、破解协议等非官方手段读取钉钉消息。
 - 全量读取个人微信/钉钉/飞书私人聊天记录。
 - AI 自动执行发送消息、支付、删除等高风险操作。
 - 多租户企业级权限体系、组织架构同步。
-- 向量数据库、复杂 RAG、多模型路由。
+- 复杂 RAG、多模型路由、跨用户共享记忆。
+- 第三方 Embedding API（用户记忆正文只允许本地 Embedding 服务）。
 - 实时协同、多设备同步冲突合并。
 - 自建模型推理。
 

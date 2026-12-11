@@ -7,7 +7,7 @@ from django.test import override_settings
 
 from apps.ai.models import Conversation, Message
 from apps.ai.services.chat import ChatService
-from apps.memory.models import MemoryCandidate, MemoryExtractionJob
+from apps.memory.models import MemoryCandidate, MemoryEntry, MemoryExtractionJob
 from apps.memory.services.extraction_jobs import (
     claim_job,
     enqueue_extraction_job,
@@ -62,7 +62,11 @@ def test_chat_enqueues_without_waiting_for_second_llm_call(user):
 
     stats = process_pending_jobs(llm_client=fake)
     assert stats == {"claimed": 1, "succeeded": 1, "failed": 0}
-    assert MemoryCandidate.objects.filter(user=user).count() == 1
+    # An explicit first-person preference is auto-written; no confirmation needed.
+    assert MemoryEntry.objects.filter(
+        user=user, status=MemoryEntry.Status.ACTIVE
+    ).count() == 1
+    assert MemoryCandidate.objects.filter(user=user).count() == 0
     assert len(fake.calls) == 2
 
 

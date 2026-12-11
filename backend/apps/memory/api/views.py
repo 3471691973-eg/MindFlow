@@ -8,21 +8,26 @@ from rest_framework.views import APIView
 from apps.common import error_codes
 from apps.common.exceptions import AppError
 from apps.common.pagination import StandardPagination
-from apps.memory.models import MemoryCandidate
+from apps.memory.models import MemoryAuditLog, MemoryCandidate, MemoryDreamingRun
 from apps.memory.selectors import get_entry, list_entries
 from apps.memory.serializers import (
     ForgetSerializer,
+    MemoryAuditLogSerializer,
     MemoryCandidateSerializer,
     MemoryCandidateUpdateSerializer,
+    MemoryDreamingRunSerializer,
     MemoryEntryCreateSerializer,
     MemoryEntrySerializer,
     MemoryEntryUpdateSerializer,
     MemoryProfileSerializer,
     MemorySettingsSerializer,
+    MemoryVectorStatusSerializer,
 )
 from apps.memory.services import candidates as candidate_service
+from apps.memory.services import dreaming as dreaming_service
 from apps.memory.services import settings as memory_settings
 from apps.memory.services import write as write_service
+from apps.memory.services.retrieval import retrieve_scored
 from apps.memory.services.summary import get_profile, profile_usage
 
 
@@ -89,6 +94,7 @@ class MemoryEntryListCreateView(APIView):
             category=serializer.validated_data["category"],
             keywords=serializer.validated_data.get("keywords"),
             importance=serializer.validated_data.get("importance", 5),
+            confidence=serializer.validated_data.get("confidence", 1.0),
             evidence=serializer.validated_data.get("evidence", ""),
             expires_at=serializer.validated_data.get("expires_at"),
             never_mention=serializer.validated_data.get("never_mention", False),
@@ -102,6 +108,7 @@ class MemoryEntryListCreateView(APIView):
 @extend_schema_view(
     get=extend_schema(responses={200: MemoryEntrySerializer}, operation_id="memory_entry_detail"),
     patch=extend_schema(request=MemoryEntryUpdateSerializer, responses={200: MemoryEntrySerializer}, operation_id="memory_entry_update"),
+    delete=extend_schema(responses={204: None}, operation_id="memory_entry_delete"),
 )
 class MemoryEntryDetailView(APIView):
     permission_classes = [IsAuthenticated]
@@ -130,6 +137,11 @@ class MemoryEntryDetailView(APIView):
             **serializer.validated_data,
         )
         return Response(MemoryEntrySerializer(entry).data)
+
+    @extend_schema(responses={204: None}, operation_id="memory_entry_delete")
+    def delete(self, request, entry_id: int):
+        write_service.soft_delete_entry(request.user, get_entry(request.user, entry_id))
+        return Response(status=204)
 
 
 @extend_schema_view(post=extend_schema(responses={200: MemoryEntrySerializer}, operation_id="memory_entry_archive"))
@@ -171,23 +183,38 @@ class MemorySettingsView(APIView):
         operation_id="memory_settings_update",
     )
     def patch(self, request):
+        settings_obj = memory_settings.get_settings(request.user)
         serializer = MemorySettingsSerializer(
-            memory_settings.get_settings(request.user),
+            settings_obj,
             data=request.data,
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
-        if "mode" not in serializer.validated_data:
+        data = serializer.validated_data
+        if not data:
             raise AppError(
                 code=error_codes.VALIDATION_ERROR,
-                message="mode 必填",
+                message="至少提供一个要修改的字段",
                 status=400,
-                details={"mode": ["只能是 normal、readonly 或 off"]},
             )
-        settings_obj = memory_settings.set_mode(
-            request.user,
-            serializer.validated_data["mode"],
-        )
+        if "mode" in data:
+            settings_obj = memory_settings.set_mode(request.user, data["mode"])
+        update_fields = [
+            field
+            for field in (
+                "auto_write_enabled",
+                "auto_write_threshold",
+                "pending_threshold",
+                "dreaming_enabled",
+                "retrieval_top_k",
+                "max_active_entries",
+            )
+            if field in data
+        ]
+        if update_fields:
+            for field in update_fields:
+                setattr(settings_obj, field, data[field])
+            settings_obj.save(update_fields=update_fields + ["updated_at"])
         return Response(MemorySettingsSerializer(settings_obj).data)
 
 
@@ -350,3 +377,154 @@ class MemoryForgetView(APIView):
             return Response({"scope": scope, "removed": removed})
         settings_obj = memory_settings.set_mode(request.user, "off")
         return Response({"scope": scope, "mode": settings_obj.mode})
+
+
+@extend_schema_view(
+    get=extend_schema(
+        responses={200: MemoryDreamingRunSerializer(many=True)},
+        operation_id="memory_dreaming_list",
+    ),
+    post=extend_schema(
+        responses={202: MemoryDreamingRunSerializer},
+        operation_id="memory_dreaming_trigger",
+    ),
+)
+class MemoryDreamingView(APIView):
+    serializer_class = MemoryDreamingRunSerializer
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "memory_write"
+
+    @extend_schema(
+        responses={200: MemoryDreamingRunSerializer(many=True)},
+        operation_id="memory_dreaming_list",
+    )
+    def get(self, request):
+        runs = MemoryDreamingRun.objects.filter(user=request.user).order_by("-created_at")[:20]
+        return Response(MemoryDreamingRunSerializer(runs, many=True).data)
+
+    @extend_schema(
+        responses={202: MemoryDreamingRunSerializer},
+        operation_id="memory_dreaming_trigger",
+    )
+    def post(self, request):
+        run = dreaming_service.enqueue_run(
+            request.user, trigger=MemoryDreamingRun.Trigger.MANUAL
+        )
+        return Response(MemoryDreamingRunSerializer(run).data, status=202)
+
+
+@extend_schema_view(
+    get=extend_schema(
+        responses={200: MemoryDreamingRunSerializer},
+        operation_id="memory_dreaming_detail",
+    )
+)
+class MemoryDreamingDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: MemoryDreamingRunSerializer},
+        operation_id="memory_dreaming_detail",
+    )
+    def get(self, request, run_id: int):
+        run = MemoryDreamingRun.objects.filter(user=request.user, id=run_id).first()
+        if run is None:
+            raise AppError(
+                code=error_codes.MEMORY_DREAMING_NOT_FOUND,
+                message="Dreaming 记录不存在",
+                status=404,
+            )
+        return Response(MemoryDreamingRunSerializer(run).data)
+
+
+@extend_schema_view(
+    get=extend_schema(
+        responses={200: MemoryAuditLogSerializer(many=True)},
+        operation_id="memory_audit_list",
+    )
+)
+class MemoryAuditView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: MemoryAuditLogSerializer(many=True)},
+        operation_id="memory_audit_list",
+    )
+    def get(self, request):
+        queryset = MemoryAuditLog.objects.filter(user=request.user)
+        action = request.query_params.get("action")
+        if action:
+            queryset = queryset.filter(action=action)
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        return paginator.get_paginated_response(
+            MemoryAuditLogSerializer(page, many=True).data
+        )
+
+
+@extend_schema_view(
+    get=extend_schema(responses={200: OpenApiTypes.OBJECT}, operation_id="memory_search")
+)
+class MemorySearchView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "memory_write"
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT}, operation_id="memory_search")
+    def get(self, request):
+        query = (request.query_params.get("q") or "").strip()
+        if not query:
+            raise AppError(
+                code=error_codes.VALIDATION_ERROR,
+                message="q 不能为空",
+                status=400,
+            )
+        try:
+            limit = int(request.query_params.get("limit", 0))
+        except (TypeError, ValueError):
+            limit = 0
+        limit = limit if 1 <= limit <= 50 else None
+        ranked = retrieve_scored(request.user, query, limit=limit)
+        return Response(
+            {
+                "query": query,
+                "results": [
+                    {"entry": MemoryEntrySerializer(entry).data, "score": score}
+                    for entry, score in ranked
+                ],
+            }
+        )
+
+
+@extend_schema_view(
+    get=extend_schema(
+        responses={200: MemoryVectorStatusSerializer},
+        operation_id="memory_vector_status",
+    )
+)
+class MemoryVectorStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: MemoryVectorStatusSerializer},
+        operation_id="memory_vector_status",
+    )
+    def get(self, request):
+        from django.conf import settings as django_settings
+
+        from apps.memory.services.vector import get_store
+        from apps.memory.services.vector.sync import pending_count
+
+        available = False
+        try:
+            available = bool(get_store().available)
+        except Exception:  # noqa: BLE001
+            available = False
+        return Response(
+            {
+                "enabled": bool(django_settings.MEMORY_VECTOR_ENABLED),
+                "available": available,
+                "counts": pending_count(request.user),
+            }
+        )

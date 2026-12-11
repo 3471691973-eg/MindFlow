@@ -18,10 +18,14 @@ from apps.memory.sensitive import refusal
 from apps.memory.services import settings as memory_settings
 from apps.memory.services import write as write_service
 from apps.memory.services.audit import log_action
-from apps.memory.services.summary import active_entries
+from apps.memory.services.confidence import infer_basis, infer_scope
 from apps.memory.utils import extract_keywords, normalize_text, text_hash
 
 logger = logging.getLogger(__name__)
+
+VALID_BASIS = {"explicit", "inferred"}
+VALID_SCOPE = {"self", "other", "general"}
+VALID_RELATION_HINTS = {"add", "update", "supplement", "conflict", "pending"}
 
 
 def _parse_json(content: str) -> dict:
@@ -35,12 +39,59 @@ def _parse_json(content: str) -> dict:
     return data
 
 
-def _extract_from_turn(user, user_message, *, llm_client=None) -> list[MemoryCandidate]:
-    if not settings.AI_MEMORY_EXTRACTION_ENABLED:
-        return []
-    if memory_settings.get_mode(user) != "normal":
-        return []
+def parse_candidates(raw_candidates) -> list[dict]:
+    """Normalize untrusted model output into bounded candidate dicts."""
+    if not isinstance(raw_candidates, list):
+        raise ValueError("candidates is not a list")
 
+    parsed: list[dict] = []
+    for raw in raw_candidates[: settings.MEMORY_CANDIDATE_MAX_PER_TURN]:
+        if not isinstance(raw, dict):
+            continue
+        category = str(raw.get("category", "")).strip()
+        text = normalize_text(str(raw.get("text") or ""))
+        if not category or not text:
+            continue
+        if category not in set(MemoryEntry.Category.values):
+            continue
+        if len(text) > settings.MEMORY_MAX_TEXT_CHARS:
+            continue
+
+        evidence = normalize_text(str(raw.get("evidence", "")))[:60]
+        try:
+            importance = int(raw.get("importance", 5))
+        except (TypeError, ValueError):
+            importance = 5
+        if not 1 <= importance <= 10:
+            importance = 5
+
+        keywords = raw.get("keywords")
+        if not isinstance(keywords, list) or not 2 <= len(keywords) <= 5:
+            keywords = extract_keywords(text, category=category, limit=5)
+        else:
+            keywords = [str(item).strip()[:50] for item in keywords if str(item).strip()]
+        if not 2 <= len(keywords) <= 5:
+            keywords = extract_keywords(text, category=category, limit=5)
+
+        candidate = {
+            "category": category,
+            "text": text,
+            "keywords": keywords,
+            "importance": importance,
+            "evidence": evidence,
+            "basis": infer_basis(raw),
+            "scope": infer_scope(raw),
+            "relation_hint": str(raw.get("relation_hint") or "").strip().lower(),
+            "temporal_context": normalize_text(str(raw.get("temporal_context") or ""))[:60],
+        }
+        if candidate["relation_hint"] not in VALID_RELATION_HINTS:
+            candidate["relation_hint"] = ""
+        parsed.append(candidate)
+    return parsed
+
+
+def extract_raw_candidates(user, user_message, *, llm_client=None) -> tuple[list[dict], str]:
+    """One LLM call: return parsed candidate dicts plus the model name."""
     client = llm_client or get_llm_client()
     response = client.chat(
         [
@@ -51,41 +102,32 @@ def _extract_from_turn(user, user_message, *, llm_client=None) -> list[MemoryCan
         max_tokens=800,
     )
     data = _parse_json(response.content)
-    raw_candidates = data.get("candidates")
-    if not isinstance(raw_candidates, list):
-        raise ValueError("candidates is not a list")
+    return parse_candidates(data.get("candidates")), response.model
+
+
+def _extract_from_turn(user, user_message, *, llm_client=None) -> list[MemoryCandidate]:
+    """Legacy raw path: extract candidates without auto-writing.
+
+    Kept for explicit/manual review flows and existing callers. The chat worker
+    uses ``auto_write.ingest_from_turn`` instead.
+    """
+    if not settings.AI_MEMORY_EXTRACTION_ENABLED:
+        return []
+    if memory_settings.get_mode(user) != "normal":
+        return []
+
+    parsed, model_name = extract_raw_candidates(
+        user, user_message, llm_client=llm_client
+    )
 
     created: list[MemoryCandidate] = []
-    for raw in raw_candidates[:5]:
-        if not isinstance(raw, dict):
-            continue
-        category = str(raw.get("category", "")).strip()
-        text = normalize_text(str(raw.get("text", "")))
-        if not category or not text:
-            continue
-        if category not in set(MemoryEntry.Category.values):
-            continue
-        if len(text) > settings.MEMORY_MAX_TEXT_CHARS:
-            continue
-        evidence = normalize_text(str(raw.get("evidence", "")))[:60]
-        try:
-            importance = int(raw.get("importance", 5))
-        except (TypeError, ValueError):
-            importance = 5
-        if not 1 <= importance <= 10:
-            importance = 5
-        keywords = raw.get("keywords")
-        if not isinstance(keywords, list) or not 2 <= len(keywords) <= 5:
-            keywords = extract_keywords(text, category=category, limit=5)
-        else:
-            keywords = [str(item).strip()[:50] for item in keywords if str(item).strip()]
-
-        reason = refusal(f"{text}\n{evidence}")
+    for candidate in parsed:
+        reason = refusal(f"{candidate['text']}\n{candidate['evidence']}")
         if reason:
             logger.info("memory_candidate_skipped_sensitive")
             continue
 
-        content_hash = text_hash(text)
+        content_hash = text_hash(candidate["text"])
         if MemoryEntry.objects.filter(
             user=user,
             content_hash=content_hash,
@@ -96,20 +138,27 @@ def _extract_from_turn(user, user_message, *, llm_client=None) -> list[MemoryCan
         if MemoryCandidate.objects.filter(user=user, content_hash=content_hash).exists():
             continue
 
-        candidate = MemoryCandidate.objects.create(
+        obj = MemoryCandidate.objects.create(
             user=user,
-            category=category,
-            text=text,
-            keywords=keywords,
-            importance=importance,
-            evidence=evidence or text[:60],
+            category=candidate["category"],
+            text=candidate["text"],
+            keywords=candidate["keywords"],
+            importance=candidate["importance"],
+            evidence=candidate["evidence"] or candidate["text"][:60],
+            basis=candidate["basis"],
+            scope=candidate["scope"],
             source_type=MemoryEntry.SourceType.USER_STATED,
             source_conversation=user_message.conversation,
             source_message=user_message,
             content_hash=content_hash,
-            metadata={"extracted_by": "ai", "model": response.model},
+            metadata={
+                "extracted_by": "ai",
+                "model": model_name,
+                "relation_hint": candidate["relation_hint"],
+                "temporal_context": candidate["temporal_context"],
+            },
         )
-        created.append(candidate)
+        created.append(obj)
     return created
 
 
@@ -149,6 +198,7 @@ def confirm_candidate(user, candidate: MemoryCandidate):
             category=candidate.category,
             keywords=candidate.keywords,
             importance=candidate.importance,
+            confidence=candidate.confidence or 1.0,
             source_type=candidate.source_type,
             source_conversation=candidate.source_conversation,
             source_message=candidate.source_message,

@@ -1,7 +1,7 @@
 # 外部平台接入设计
 
-> 状态：已设计；**平台能力全部为待验证**（截至 2026-12-10 未做真实账号联调）
-> 相关：[总体架构](OVERVIEW.md) · [安全规范](../security/SECURITY.md) · [API 契约](../api/API_CONVENTIONS.md)
+> 状态：已设计（2026-12-11 Android-first 校正）；**平台能力全部为待验证**（截至 2026-12-11 未做真实账号联调）
+> 相关：[总体架构](OVERVIEW.md) · [安全规范](../security/SECURITY.md) · [API 契约](../api/API_CONVENTIONS.md) · [ADR-0008](../decisions/0008-android-first-message-collection.md)
 
 ---
 
@@ -14,6 +14,22 @@
 5. **Webhook 必验签**：验签、防重放、限制时间窗；失败的请求不进入业务逻辑。
 6. **失败可观测**：同步记录保存状态、错误码、时间；不静默吞错。
 
+### 1.1 运行环境与方向校正（2026-12-11）
+
+**审计事实**：
+
+- 本仓库**不存在** PC / Windows 钉钉消息读取实现。`backend/apps/integrations/`、`backend/apps/external_messages/`、`backend/apps/tasks/` 均只有 `apps.py`；全仓库没有 Windows API、DLL、`pywin32`、`uiautomation`、桌面客户端 Hook 或钉钉本地数据库读取代码。
+- Android 目前也只有骨架：没有 `NotificationListenerService`、没有 `collector/` 包、没有 WorkManager 依赖，Manifest 仅声明 `INTERNET`。
+- 文档中的钉钉 OpenAPI / DWS / Webhook 均为**设计假设或待验证项**，不是既有实现。
+
+**方向**：
+
+1. 消息采集以 **Android 手机**为运行环境；PC / Windows 仅用于开发与本地基础设施。
+2. 不假设存在可迁移的 PC 读取器；若未来在仓库外发现相关实现，先单独审计，不得直接宣称可移植。
+3. Android 采集只使用官方、用户可见、可撤销的能力：通知监听、系统分享；官方 SDK / 开放平台接口须先验证。
+4. 采集范围由用户选择；默认不采集第三方应用；通知监听不是完整聊天记录。
+5. 现有 `/api/v1/` 契约保持稳定；缺口字段先记录，不静默新增。
+
 ---
 
 ## 2. 能力矩阵（必须实测后更新）
@@ -25,6 +41,7 @@
 | --- | --- | --- | --- | --- |
 | 触发方式 | 系统通知到达 | 用户主动分享 | 机器人事件 / OpenAPI / DWS（待验证） | 事件订阅 / OpenAPI |
 | 能拿到用户私人聊天全量 | 否 | 否 | **待验证（通常否）** | **待验证（通常否）** |
+| 能由用户选择指定群聊/私聊 | **部分**：只能按通知中的会话标题/包名过滤；未通知或历史消息不可得 | 否（用户逐次分享） | 待验证（取决于权限/机器人所在会话） | 待验证 |
 | 能拿到机器人所在群消息 | 否（只看通知摘要） | 否 | 待验证 | 待验证 |
 | 能拿到 @机器人 的消息 | 否 | 否 | 待验证 | 待验证 |
 | 历史消息回溯 | 否 | 否 | 待验证（可能受企业存档能力限制） | 待验证（受权限限制） |
@@ -39,7 +56,28 @@
 - Android Sharesheet 只能处理用户**主动分享**的内容，不能后台抓取。
 - 因此，**Android 本地采集是 MVP 最可靠的信息入口**；平台 OpenAPI 是增强，不是前置条件。
 
+### 2.1 采集范围与用户授权模型
+
+产品要求支持“用户选择指定群聊、指定私聊，不默认采集所有聊天”。在 Android 通知监听路径下，必须区分**访问能力**与**过滤策略**：
+
+| 层级 | 能做到 | 不能做到 |
+| --- | --- | --- |
+| 来源包允许列表 | 用户选择启用哪些应用（如钉钉、飞书）；默认关闭 | 不能读取未产生通知的消息 |
+| 会话过滤 | 按通知标题/发送者/会话名匹配用户配置的群聊或私聊关键词 | 不能读取被用户关闭通知、被系统折叠或应用未发出的消息 |
+| 内容范围 | 只处理通知中实际出现的标题/正文/大文本 | 不能补全应用内历史、撤回消息或未通知内容 |
+| 授权撤销 | 用户可随时关闭监听、删除本地缓存、停止上传 | 已上传数据需通过删除接口单独清理 |
+
+实现约束：
+
+1. 允许列表保存在 Android 本地（DataStore/Room），默认空；不得在服务端默认开启任何来源。
+2. 过滤发生在写入 outbox 之前；未命中允许列表的通知直接丢弃，不产生上传请求。
+3. 服务端只接收已经过用户授权的条目；不提供“按用户拉取全量消息”的接口。
+4. 不得用无障碍服务、Hook、Root 或破解协议绕过钉钉权限；官方 Android SDK / 开放平台接口须先验证。
+5. 产品文案必须写明：通知监听只能采集通知文本，可能不完整；用户选择范围不等于保证采集到该会话的全部消息。
+
 ### 关于钉钉 DWS
+
+**本仓库没有 DWS 实现，也不确认其运行环境（可能是桌面 / CLI 工具）。** 不得假设它能在 Android 运行，或能从 PC 直接移植；在官方文档与实际测试完成前，只能作为研究项，不能作为采集方案。
 
 需要先验证 Dingtalk Workspace CLI（DWS）的以下事项：
 
@@ -125,6 +163,9 @@ metadata（平台原始字段，白名单）
 - `external_id`：`<source>:<package>:<stable_hash>`
 - `client_message_id`：客户端 UUID，用于幂等
 - 不把原始 `Bundle` 全量上传；只保留白名单字段。
+- 钉钉相关解析与范围过滤可放在 `collector/dingtalk/`（或 `collector/notification/dingtalk/`），复用同一 outbox 与上传通道，不新建第二套网络栈。
+- 允许列表（来源包、群聊、私聊、会话标题）在写入 outbox **之前**过滤；默认关闭。
+- 当前 Android 代码尚未实现上述 collector；这里是设计约束，不是既有功能。
 
 ### 3.3 凭证管理
 
@@ -199,6 +240,31 @@ sequenceDiagram
 3. 无 external_id 时使用 `dedup_hash`（规范化内容 + 发送者 + 时间窗）辅助判重。
 4. 命中重复时返回已有记录，不报错、不重复触发 AI。
 
+### 5.1 统一消息事件字段映射
+
+产品层希望保留一组统一字段。**现有后端契约不得因本次方向校正而修改**；下表只做映射与缺口记录：
+
+| 统一字段 | 现有契约 / 模型字段 | 状态 |
+| --- | --- | --- |
+| `platform` | `source`（`android_notification` / `android_share` / `dingtalk` / `feishu`）；平台来源另有 `message_sources.kind`、`platform_connections.platform` | 已有；注意“采集通道”与“平台”语义不同 |
+| `conversation_id` | `external_messages.conversation_id` | 已有；MVP 通知/分享可能为空 |
+| `conversation_type` | — | **缺口**：当前契约无群聊/私聊字段；需契约 + 迁移后才能落库 |
+| `message_id` | `external_id`（平台/采集端稳定 ID） | 已有 |
+| `sender_id` | `external_messages.sender_id` | 已有；通知路径通常拿不到 |
+| `sender_name` | `external_messages.sender_name` | 已有 |
+| `content_type` | `external_messages.content_type`（MVP 仅 `text`） | 已有 |
+| `content` | `external_messages.content`（1–20000 字符） | 已有 |
+| `timestamp` | `external_messages.received_at`（UTC RFC 3339） | 已有 |
+| `attachments` | — | **缺口**：MVP 仅文本；附件需要对象存储与契约扩展 |
+| `source_device` | —（可临时放入 `metadata` 白名单） | **缺口**；metadata 只作非权威辅助信息 |
+| `sync_status` | 客户端 outbox 本地状态；服务端有 `ai_status` | **语义不同**，不可混用；客户端状态不上传为业务字段 |
+
+规则：
+
+- 缺口字段（`conversation_type`、`attachments`、`source_device`）必须先更新 [API 契约](../api/API_CONVENTIONS.md) 与 [数据库文档](../database/DATABASE.md)，再走 migration 与双端 DTO；不得在代码里静默添加。
+- `source_device` 可作为 `metadata` 白名单字段临时使用，但不得作为权限或去重依据。
+- 客户端 outbox 的 `PENDING/UPLOADING/UPLOADED/FAILED` 是本地状态，不等同于服务端 `ai_status`。
+
 ---
 
 ## 6. 安全与合规
@@ -257,7 +323,8 @@ sequenceDiagram
 
 ## 9. 当前结论
 
-- Android 通知监听与系统分享是 MVP 可依赖的采集方式，但受系统与用户设置限制。
-- 钉钉/飞书能否读取真实消息，**必须在目标企业实际验证**；不能以接口存在推断能力。
+- **消息采集运行环境是 Android 手机**；PC / Windows 仅用于开发，仓库内不存在可迁移的 PC 钉钉读取实现。
+- Android 通知监听与系统分享是 MVP 可依赖的采集方式，但受系统与用户设置限制；用户选择范围只是过滤策略，不等于能读取该会话的全部或历史消息。
+- 钉钉/飞书能否读取真实消息，**必须在目标企业实际验证**；不能以接口存在推断能力；DWS 的运行环境与 Android 可用性未验证。
 - 平台接入在 MVP 中的定位：先完成连接管理、适配器骨架、Webhook 验签和可行性验证；真实消息读取按验证结果决定是否进入 P0/P1。
 - 详细排期见 [MVP_ROADMAP.md](../MVP_ROADMAP.md)。

@@ -2,6 +2,8 @@
 
 本目录是 MindFlow 的唯一文档中心。任何新文档都必须能从本页或上下游文档到达。
 
+> **方向校正（2026-12-11）**：消息采集的运行环境是 **Android 手机**；PC / Windows 仅用于开发。仓库内不存在 PC / Windows 钉钉读取实现，不得假设存在可迁移代码。详见 [ADR-0008](decisions/0008-android-first-message-collection.md)。
+
 ## 阅读路径
 
 ### 新加入的工程师 / AI Agent
@@ -28,8 +30,8 @@
 
 | 路径 | 内容 | 状态 |
 | --- | --- | --- |
-| `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计 |
-| `architecture/INTEGRATIONS.md` | 钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（能力待验证） |
+| `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计（2026-12-11 Android-first 校正） |
+| `architecture/INTEGRATIONS.md` | 钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（Android-first；平台能力待验证） |
 | `api/API_CONVENTIONS.md` | 认证、响应、错误码、分页、全部核心接口与示例 | 已设计（M1 已实现） |
 | `api/openapi.yaml` | drf-spectacular 生成的机器可读快照 | 已生成（2026-12-10） |
 | `database/DATABASE.md` | 数据库规范、ER、表结构、索引、去重、隔离 | 已设计（M1 表已实现，迁移待执行） |
@@ -39,12 +41,19 @@
 | `development/BACKEND.md` | Django 分层、路由、事务、配置、测试 | 已设计 |
 | `development/WORKFLOW.md` | 契约先行、联调、Mock、环境、交付、部署 | 已设计 |
 | `development/GIT.md` | 分支、提交、PR、标签、敏感文件 | 已设计 |
+| `development/MEMORY_DEPLOYMENT.md` | Qdrant/Embedding/Worker 部署、备份、重建、故障恢复 | 已设计（Windows 联调；生产未部署） |
+| `MEMORY_E2E_AUDIT.md` | 真实环境代码审计、缺陷与修复 | 已完成 |
+| `MEMORY_E2E_TEST_REPORT.md` | 真实 PostgreSQL/Qdrant/ONNX 端到端测试 | 已测试（真实基础设施工况） |
+| `MEMORY_PERFORMANCE_REPORT.md` | 延迟、内存、4GB 容量规划 | 已测试（开发机） |
+| `MEMORY_E2E_ACCEPTANCE.md` | 最终验收状态（含未验证项） | 有条件通过 |
 | `modules/INDEX.md` | 模块清单、状态、负责人、文档链接 | 维护中 |
 | `modules/_TEMPLATE.md` | 模块开发记录模板 | 已设计 |
 | `modules/project-scaffold.md` | M0 工程骨架实现与验证记录 | 已测试（真机通过） |
 | `modules/auth.md` | M1 用户认证实现记录 | 已测试（后端） |
 | `modules/ai-chat.md` | M1 AI 对话实现记录 | 已测试（后端 Mock） |
-| `modules/memory.md` | M1 长期记忆实现记录 | 已测试（后端） |
+| `modules/memory.md` | 长期记忆（自动写入 / Dreaming / 向量混合检索） | 已测试（后端 Mock + 真实 Qdrant/ONNX；真实模型按 E2E 报告） |
+| `decisions/0007-memory-automation-and-vector-recall.md` | 记忆自动化与向量召回决策 | 已确定 |
+| `decisions/0008-android-first-message-collection.md` | Android 手机作为消息采集入口；PC/Windows 仅开发 | 已确定 |
 | `screenshots/preview/index.html` | 五页面 Robolectric JVM 渲染预览（非模拟器截图） | 已生成 |
 | `MVP_ROADMAP.md` | P0/P1/P2 范围、依赖、验收 | 已设计 |
 | `decisions/` | ADR 技术决策记录 | 已设计 |

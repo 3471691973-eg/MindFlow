@@ -16,6 +16,8 @@
 - `LLMClient` 接口与 `get_llm_client()`，为未来 provider 预留。
 - Prompt：`apps/ai/prompts/persona/v1.md`、`chat/system/v1.md`、`memory_extraction/v1.md`；版本记录在 assistant metadata。
 - `ChatService`：保存用户消息 → 构建上下文（Profile + Top-K 记忆 + 最近历史）→ 调模型 → 保存 assistant；失败保留用户消息并标记 failed。
+- 上下文：Profile 已包含的条目不重复注入；记忆块受 `MEMORY_CONTEXT_MAX_CHARS` 限制；检索为关键词 + 可选向量（RRF），向量故障自动降级。
+- 记忆写入选代：对话成功后入队提取；Worker 现在走自动记忆（高置信度直接写、中等进候选）。
 - 幂等：`client_message_id` 同一会话唯一；重复请求返回已有结果。
 - 会话 CRUD、消息分页、软删除。
 - 记忆候选提取改为异步：对话成功后仅在同一事务外写入 `memory_extraction_jobs`，不等待第二次 LLM 调用；由 `process_memory_extraction_jobs` Worker 处理（见 [memory 模块 §4](memory.md)）。
@@ -34,7 +36,7 @@
 
 `tests/test_ai_chat.py`、`tests/test_joint_flow.py`：会话 CRUD、发送/历史、多轮、幂等、跨用户、空/超长、成功、配置错误、超时、上游错误、限流、空回复、格式异常、记忆降级、Profile 注入、Prompt 人格、DeepSeek 无 Key、记忆关闭不注入、联合流程。
 
-实际：全量 **91 passed**；AI 相关 20 个。
+实际（2026-12-11）：全量 **156 passed**；AI 相关 20 个。
 
 ## 5. 已知问题
 

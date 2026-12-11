@@ -4,7 +4,7 @@ from pathlib import Path
 
 PERSONA_VERSION = "v1"
 CHAT_SYSTEM_VERSION = "v1"
-MEMORY_EXTRACTION_VERSION = "v1"
+MEMORY_EXTRACTION_VERSION = "v2"
 PROMPT_VERSION = f"persona-{PERSONA_VERSION}+chat-{CHAT_SYSTEM_VERSION}"
 
 _PROMPT_DIR = Path(__file__).resolve().parent / "prompts"

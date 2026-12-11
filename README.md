@@ -2,9 +2,20 @@
 
 MindFlow 是一款面向个人用户的私人 AI 助手。它通过用户授权的信息来源理解其工作与生活上下文，完成信息收集、消息统一管理、AI 理解与总结、任务提取、长期记忆和主动提醒。
 
-> **当前阶段（2026-12-10）：工程规范 + 可构建骨架。**
-> `android/` 与 `backend/` 已建立基础工程；目前只实现健康检查联调，不含登录、消息、任务等业务功能。
-> Android 构建与单元测试已通过；模拟器/真机启动尚未验证。结果以本文件“已验证状态”和 [模块记录](docs/modules/project-scaffold.md) 为准。
+> **当前阶段（2026-12-11）：后端 M1（认证/AI 对话/长期记忆）已实现；Android 仍为骨架。**
+> `backend/` 已有用户、AI 对话、长期记忆的模型/服务/API/测试；`external_messages`、`tasks`、`integrations` 仍是空 app 壳。
+> Android 只有健康检查与页面骨架，通知监听、系统分享、outbox、WorkManager 尚未实现。开发库迁移尚未执行。
+> 结果以本文件“已验证状态”和各 [模块记录](docs/modules/INDEX.md) 为准。
+
+## 运行环境与消息采集方向（2026-12-11 校正）
+
+- **采集端是 Android 手机**：Kotlin + Jetpack Compose + Room + WorkManager；通知监听与系统分享是当前可依赖的入口。
+- **PC / Windows 仅用于开发**：Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是产品采集运行路径。
+- **仓库内不存在 PC / Windows 钉钉读取实现**：没有 Windows API、DLL、桌面 Hook 或桌面客户端读取代码；不存在可直接迁移的采集器。审计与决策见 [ADR-0008](docs/decisions/0008-android-first-message-collection.md)。
+- **采集范围由用户选择**：来源包、群聊、私聊或会话标题允许列表；默认不采集第三方应用；支持撤销与清理。
+- **通知监听有明确边界**：只能读取通知，不能读取应用内聊天历史；通知可能被折叠、截断或关闭。不得描述为“读取全部钉钉消息”。
+- **平台能力待验证**：钉钉 OpenAPI / DWS / Webhook、Android 官方 SDK 均未在本仓库实现或验证，不能按“已接入”宣传。
+- **目标链路**：用户在 Android 正常使用钉钉 → 授权 MindFlow 采集指定范围 → 本地缓存/去重 → 上传后端 → AI 分析、长期记忆与任务提取 → App 展示并支持用户确认/编辑。
 
 ## 产品链路
 
@@ -136,10 +147,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- |
 | 后端依赖安装（独立 venv） | 完成（Django 5.2.20 / DRF 3.18.3 等） |
 | `manage.py check` / 初始迁移 | 通过；**M1 迁移文件已生成但未对开发库执行** |
-| 后端测试 `pytest` | **91 passed**（M0 + M1 认证/AI/记忆） |
+| 后端测试 `pytest` | **156 passed**（M0 + M1 认证/AI/记忆，2026-12-11 实测） |
 | `GET /api/v1/health/` | **200**，`status=ok`、`database=ok`、`version=0.1.0` |
 | OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200；M1 schema 生成 **0 errors** |
-| M1 后端认证/AI/记忆 | 已实现并 Mock 测试；真实 DeepSeek 未验证；Android 未接入 |
+| M1 后端认证/AI/记忆 | 已实现并测试；真实 DeepSeek/Qdrant/ONNX 按 E2E 报告已联调；Android 未接入 |
+| Android 通知监听/分享/outbox/WorkManager | **未实现**（仅设计；当前 Manifest 只有 `INTERNET`） |
+| 后端消息/任务/平台接入 | **未实现**（`external_messages`、`tasks`、`integrations` 为空壳） |
 | Android `assembleDebug` | 成功；APK 约 13 MB |
 | Android 单元 + JVM 集成测试 | **13 passed**（4 ViewModel + 3 错误映射 + 1 真实后端 + 5 页面渲染） |
 | APK 静态验收 | 包名 `com.mindflow.app`、`INTERNET`、启动 Activity `MainActivity` |
@@ -161,7 +174,7 @@ P0 范围、依赖与验收标准见 [docs/MVP_ROADMAP.md](docs/MVP_ROADMAP.md)�
 
 > 在 Android 真机上完成“登录 → AI 对话 → 采集通知/分享 → 消息中心 → AI 提取任务并确认 → 基础记忆”的闭环。
 
-钉钉/飞书的真实消息读取受企业应用审批和平台能力限制，必须先验证、如实记录，不能按“已接入”宣传。
+钉钉/飞书的真实消息读取受企业应用审批和平台能力限制，必须先验证、如实记录，不能按“已接入”宣传。MVP 采集以 Android 通知监听/系统分享为主；平台 API 是增强，不是前置条件。通知监听只能读取通知文本，不承诺完整聊天记录或历史消息。
 
 ## 协作方式
 

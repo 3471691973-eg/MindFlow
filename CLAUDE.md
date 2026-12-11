@@ -5,16 +5,30 @@
 
 ---
 
-## 当前项目状态（2026-12-10）
+## 当前项目状态（2026-12-11）
 
-- 阶段：**M0 骨架 + M1 后端（认证/AI 对话/长期记忆）已实现**；Android 仅骨架，M1 业务页面未接入。
-- 已存在：`backend/` 的 `users`、`ai`、`memory` 模型/服务/API/测试；`docs/api/openapi.yaml`；M1 迁移文件。
-- 已验证：后端 `pytest` **91 passed**；`manage.py check` 通过；OpenAPI 0 errors；Android 13 测试、iQOO Neo6 真机启动/健康检查通过。
-- **迁移状态**：M1 迁移文件已生成，但**尚未对开发数据库执行**；测试使用隔离的 PostgreSQL 测试库。不要在开发库未迁移时声称登录/对话/记忆接口可用。
-- **未验证**：真实 DeepSeek（本地无 Key，全部 Mock）、Android 登录/对话/记忆页面、模拟器启动。
-- **不存在/未开始**：消息采集、任务、平台接入、CI、真实钉钉/飞书调用。
-- 当前 Git 仓库**未提交 M1 变更**；未经用户明确授权，不要创建提交或推送。
+- 阶段：**M0 骨架 + M1 后端（认证/AI 对话/长期记忆）已实现**；Android 仅骨架，M1 业务页面与采集层均未接入。
+- **方向校正**：消息采集的运行环境是 **Android 手机**，PC / Windows 仅用于开发。仓库内**不存在** PC / Windows 钉钉读取实现，不存在可直接迁移的采集器。详见 [ADR-0008](docs/decisions/0008-android-first-message-collection.md)。
+- 已存在：`backend/` 的 `users`、`ai`、`memory` 模型/服务/API/测试；`docs/api/openapi.yaml`；M1 迁移文件。`external_messages`、`tasks`、`integrations` 仍只是空 app 壳。
+- 已验证：后端 `pytest` **156 passed**；`manage.py check` 通过；OpenAPI 0 errors；Android 13 测试、iQOO Neo6 真机启动/健康检查通过。
+- **长期记忆已升级**：自动写入（confidence/关系）、Dreaming、幂等操作队列、Qdrant 混合检索、审计与向量状态 API。真实 PostgreSQL + Qdrant 1.20.3 + BGE ONNX + 真实 DeepSeek 已在独立 `mindflow_e2e` 库完成端到端联调（30 次模型调用 / 22,208 tokens）；`MEMORY_VECTOR_ENABLED` 默认关闭。
+- **迁移状态**：M1 迁移与 `memory.0003` 已生成，但**尚未对开发数据库执行**；测试使用隔离 PostgreSQL 测试库，真实联调使用独立 `mindflow_e2e` 库。不要在开发库未迁移时声称登录/对话/记忆接口可用。
+- **未验证**：4 核/4GB 生产部署、Android 登录/对话/记忆页面、Android 通知监听/分享/outbox、模拟器启动；复合事实部分更新与反讽/引用语义仍需后续增强。
+- **不存在/未开始**：Android 采集层（`NotificationListenerService`、系统分享、Room outbox、WorkManager 上传）；后端消息/任务/平台接入 app；CI；真实钉钉/飞书调用。
+- 当前 Git 工作区含 M1/记忆等**大量未提交变更**；未经用户明确授权，不要创建提交或推送。
 - 区分“Mock 测试 / JVM 渲染 / 真机骨架 / 真实模型调用”，不要把四者混为“已验收”。
+
+---
+
+## 运行环境与采集方向（强制）
+
+- **采集端：Android 手机**。Kotlin + Compose + Room + WorkManager；通知监听与系统分享是当前可依赖的入口。
+- **PC / Windows：仅开发环境**。用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是产品采集运行路径。
+- **仓库审计事实**：没有 PC / Windows 钉钉读取实现，没有 Windows API / DLL / 桌面 Hook 代码；`external_messages`、`tasks`、`integrations` 为空壳。不要假设存在可移植代码。
+- **采集范围**：必须由用户选择来源包、群聊、私聊或会话标题；默认不采集第三方应用；支持撤销与清理。
+- **能力边界**：`NotificationListenerService` 只能读取通知，不能读取应用内聊天历史；通知可能被折叠、截断或关闭。不得描述为“读取全部钉钉消息”。
+- **平台能力**：钉钉 OpenAPI / DWS / Webhook 及 Android 官方 SDK 均**待验证**；未验证前不得作为已实现能力写入文档或产品说明。
+- 本方向由 [ADR-0008](docs/decisions/0008-android-first-message-collection.md) 固化；修改方向需新增/更新 ADR。
 
 ---
 
@@ -54,6 +68,9 @@
 | 消息去重 | 服务端唯一约束 + 客户端 `client_message_id` 幂等 |
 | 消息域 app | 代码名 `apps.external_messages`（避免与 `django.contrib.messages` 冲突）；API 路径仍为 `/messages` |
 | 平台接入 | 必须走适配器，不得写入消息核心业务 |
+| 消息采集运行环境 | Android 手机；PC / Windows 仅用于开发，不是采集运行路径 |
+| 采集范围 | 用户选择来源包/群聊/私聊或会话标题；默认不采集第三方应用 |
+| 通知监听边界 | 只能读通知，不能读聊天历史；可能折叠/截断/关闭 |
 | 任务提取 | AI 结果默认 `suggested`，用户确认后才 `todo` |
 | 文档状态 | 只用“未开始/已设计/开发中/已实现/已测试/已验收” |
 
@@ -156,3 +173,6 @@ cd android
 - 不把未验证功能标为完成。
 - 不在 Android 中直连 DeepSeek 或持有平台 Secret。
 - 不把平台逻辑塞进消息核心模块。
+- 不把 PC / Windows 作为消息采集运行环境，不假设仓库内存在可迁移的 PC 钉钉读取实现。
+- 不把 Android 通知监听 / 系统分享描述为完整聊天记录读取。
+- 不默认采集全部应用通知；采集范围必须由用户选择并可撤销。

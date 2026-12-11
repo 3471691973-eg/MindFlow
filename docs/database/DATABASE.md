@@ -1,6 +1,6 @@
 # MindFlow 数据库设计规范
 
-> 状态：已设计（2026-12-10）
+> 状态：已设计（2026-12-11 Android-first 校正；消息/任务表尚未实现）
 > 数据库：**PostgreSQL 16**（决策见 [ADR-0001](../decisions/0001-use-postgresql.md)）
 > ORM：Django ORM + migrations
 > 相关：[API 契约](../api/API_CONVENTIONS.md) · [总体架构](../architecture/OVERVIEW.md) · [安全规范](../security/SECURITY.md)
@@ -248,6 +248,15 @@ CHECK：`content_type IN ('text')`（P1 扩展时用新 migration）；`ai_statu
 
 > metadata GIN 索引暂不建（MVP 不按 metadata 查询），P1 需要时再加。
 
+> **统一消息事件字段缺口（2026-12-11）**：产品希望保留 `conversation_type`、`attachments`、`source_device`、`sync_status`。当前表**没有**这些字段：
+>
+> - `conversation_type`（群聊/私聊）：需新增字段或契约扩展，不能靠猜测；
+> - `attachments`：MVP 仅 `content_type=text`，附件需对象存储与迁移；
+> - `source_device`：可临时放入 `metadata` 白名单，但只作非权威辅助信息；
+> - `sync_status`：客户端 outbox 本地状态，不等同于服务端 `ai_status`，不入业务表。
+>
+> 字段映射详见 [INTEGRATIONS §5.1](../architecture/INTEGRATIONS.md#51-统一消息事件字段映射)。任何落库变更必须先改 API 契约与本文档，再提供 migration 与回滚说明。
+
 ### 5.5 `sync_records` — 同步记录
 
 | 字段 | 类型 | 约束 | 说明 |
@@ -375,6 +384,7 @@ CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='do
 | `text` | text | NOT NULL | 目标 40 汉字，服务层硬上限 120 字符 |
 | `keywords` | varchar(50)[] | NOT NULL, default '{}' | 2–5 个关键词 |
 | `importance` | smallint | NOT NULL, default 5, CHECK 1–10 | |
+| `confidence` | double | NOT NULL, default 1.0, CHECK 0–1 | 服务端确定性置信度；自动写入时记录 |
 | `status` | varchar(20) | NOT NULL, default 'active' | active/archived/superseded/expired |
 | `source_type` | varchar(30) | NOT NULL, default 'user_stated' | user_stated/system_record/ai_inferred/history/pending_verification |
 | `source_conversation_id` | bigint | FK ai_conversations, NULL, SET NULL | |
@@ -416,10 +426,21 @@ CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='do
 
 `user_id` OneToOne；`mode`（normal/readonly/off）；`created_at/updated_at`。默认 normal。
 
+每用户可空覆盖（`null` 表示使用服务端默认）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `auto_write_enabled` | boolean | 是否允许自动写入 |
+| `auto_write_threshold` | double | 自动写入阈值（默认 0.85），CHECK 0–1 |
+| `pending_threshold` | double | 待确认阈值（默认 0.60），CHECK 0–1 |
+| `dreaming_enabled` | boolean | 是否允许 Dreaming |
+| `retrieval_top_k` | smallint | 检索 Top-K 覆盖 |
+| `max_active_entries` | int | active 条目上限覆盖 |
+
 ### 5.14 `memory_candidates` — 待确认候选
 
-`user_id`、`category`、`text`、`keywords`、`importance`、`evidence`、`source_type`、`source_conversation_id`、`source_message_id`、`status`（pending/confirmed/rejected）、`content_hash`、`metadata`、`reviewed_at`、`created_at/updated_at`。
-部分唯一：`(user_id, content_hash) WHERE status='pending'`。
+`user_id`、`category`、`text`、`keywords`、`importance`、`confidence`、`basis`（explicit/inferred）、`scope`（self/other/general）、`evidence`、`source_type`、`source_conversation_id`、`source_message_id`、`status`（pending/confirmed/rejected）、`content_hash`、`metadata`、`reviewed_at`、`created_at/updated_at`。
+部分唯一：`(user_id, content_hash) WHERE status='pending'`；`confidence` CHECK 0–1。
 
 ### 5.15 `memory_never_mention` — 不要主动提起
 
@@ -460,6 +481,51 @@ CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='do
 
 迁移文件：`ai.0002_message_ck_ai_messages_role_and_more`、`memory.0002_memoryextractionjob_and_more`。
 **尚未执行 migrate**；若目标库已有数据，先检查非法枚举值，否则 CheckConstraint 会拒绝迁移。
+
+### 5.19 `memory_dreaming_states` — Dreaming 游标（0003 新增）
+
+`user_id` OneToOne users；`last_message_id` bigint NULL（最后一条完整处理的用户消息 id）；
+`last_message_created_at` timestamptz NULL；`last_run_at` timestamptz NULL；`created_at/updated_at`。
+
+- `Message.id` 是 `BigAutoField`，单调递增，`id > cursor` 可作为增量游标。
+- 游标**只在整批消息成功后推进**；失败保持原值，重跑幂等。
+
+### 5.20 `memory_dreaming_runs` — Dreaming 运行记录（0003 新增）
+
+`user_id`、`status`（pending/running/succeeded/failed/partial）、`trigger`（manual/scheduled）、
+`cursor_from`、`cursor_to`、`counts jsonb`、`error_code`、`started_at`、`finished_at`、`created_at/updated_at`。
+
+- 部分唯一：`(user_id) WHERE status IN ('pending','running')`，保证每用户同一时刻只有一个有效运行。
+- 索引：`(user_id, created_at)`、`(status, updated_at)`。
+
+### 5.21 `memory_operations` — 幂等操作队列（0003 新增）
+
+`user_id`、`operation_type`（add/update/archive/delete）、`target_entry_id`、`source_message_id`、
+`payload jsonb`、`reason`、`idempotency_key`（UNIQUE）、`status`（pending/processing/succeeded/failed/skipped）、
+`attempts`、`max_attempts`、`error_code`、`created_at/updated_at/completed_at`。
+
+- 唯一幂等键由 `sha256(user, type, source_message_id, content_hash)` 生成。
+- Worker 用 `select_for_update(skip_locked=True)` 领取；processing 超时回收为 pending。
+- 执行必须经 `auto_write` / `write` 服务，不直接改 `memory_entries`。
+
+### 5.22 `memory_vector_docs` — 向量同步 outbox（0003 新增）
+
+`entry_id` OneToOne `memory_entries`（CASCADE）、`user_id`、`point_id`（uuid5 字符串）、
+`content_hash`、`status`（pending/delete_pending/processing/synced/deleted/failed）、
+`attempts`、`error_code`、`last_synced_at`、`created_at/updated_at`。
+
+- 与记忆写入在**同一事务**写入；事务回滚则同步任务不产生。
+- PostgreSQL 是事实源；Qdrant point 只是派生索引，检索命中后必须回查本表对应的 `memory_entries` 当前状态。
+- 索引：`(user_id, status)`、`(status, updated_at)`、`(content_hash)`。
+
+### 5.23 0003 迁移与回滚
+
+迁移文件：`memory.0003_memorydreamingrun_memorydreamingstate_and_more`。
+
+- 全部为新增字段（可空或带默认）与新增表，不删除、不改既有列语义。
+- 回滚：按反向迁移删除新增表/列即可；不会影响现有 `memory_entries` 数据。
+- `confidence` 默认 1.0，历史数据视为可信（人工/旧候选确认产生）。
+- **本仓库未对开发库执行 migrate**。
 
 ## 6. 去重机制
 
