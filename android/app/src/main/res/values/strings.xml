@@ -1,41 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MindFlow</string>
-
-    <string name="nav_home">首页</string>
-    <string name="nav_messages">消息</string>
-    <string name="nav_chat">AI</string>
-    <string name="nav_tasks">任务</string>
-    <string name="nav_profile">我的</string>
-
-    <string name="home_title">首页</string>
-    <string name="home_subtitle">MindFlow 工程骨架已启动。先验证客户端与后端的连接。</string>
-    <string name="messages_title">消息</string>
-    <string name="messages_subtitle">通知与分享消息将在这里统一展示。</string>
-    <string name="chat_title">AI 对话</string>
-    <string name="chat_subtitle">与 MindFlow 助手对话，理解你的上下文。</string>
-    <string name="tasks_title">任务</string>
-    <string name="tasks_subtitle">AI 提取的任务建议与待办将在这里管理。</string>
-    <string name="profile_title">我的</string>
-    <string name="profile_subtitle">记忆、平台连接与设置将在这里管理。</string>
-
-    <string name="placeholder_body">当前只是可运行的工程骨架，业务功能将在后续模块中实现。</string>
-
-    <string name="api_info_title">后端连接配置</string>
-    <string name="api_environment">环境：%1$s</string>
-    <string name="api_base_url">API：%1$s</string>
-    <string name="dev_api_note">开发环境地址。模拟器使用 10.0.2.2；真机请使用 adb reverse 或局域网地址。</string>
-    <string name="check_backend">检查后端连接</string>
-    <string name="checking_backend">正在检查…</string>
-    <string name="status_idle_title">尚未检查</string>
-    <string name="status_checking_title">正在检查</string>
-    <string name="status_idle">尚未检查。点击按钮请求 GET /api/v1/health/。</string>
-    <string name="status_checking">正在请求健康检查接口…</string>
-    <string name="status_success">连接成功</string>
-    <string name="status_connection_failed">连接失败</string>
-    <string name="status_service_unavailable">服务不可用</string>
-    <string name="status_error">请求异常</string>
-    <string name="backend_version">版本：%1$s</string>
-    <string name="backend_environment">服务环境：%1$s</string>
-    <string name="backend_database">数据库：%1$s</string>
+    <string name="app_name">MindFlow AI</string>
+    <string name="notification_listener_label">MindFlow 通知感知</string>
 </resources>

@@ -1,7 +1,30 @@
 package com.mindflow.app
 
 import android.app.Application
-import dagger.hilt.android.HiltAndroidApp
+import androidx.room.Room
+import com.mindflow.app.data.local.MindFlowDatabase
+import com.mindflow.app.data.remote.ApiFactory
+import com.mindflow.app.data.repository.MindFlowRepository
 
-@HiltAndroidApp
-class MindFlowApplication : Application()
+class MindFlowApplication : Application() {
+
+    lateinit var repository: MindFlowRepository
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+
+        val database = Room.databaseBuilder(
+            applicationContext,
+            MindFlowDatabase::class.java,
+            "mindflow.db",
+        )
+            .fallbackToDestructiveMigration()
+            .build()
+
+        repository = MindFlowRepository(
+            dao = database.cachedItemDao(),
+            api = ApiFactory.create(BuildConfig.API_BASE_URL),
+        )
+    }
+}
