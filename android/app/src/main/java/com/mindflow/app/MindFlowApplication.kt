@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.mindflow.app.data.dws.DwsGatewayFactory
 import com.mindflow.app.data.local.MIGRATION_1_2
+import com.mindflow.app.data.local.MIGRATION_2_3
 import com.mindflow.app.data.local.MindFlowDatabase
 import com.mindflow.app.data.remote.ApiFactory
 import com.mindflow.app.data.remote.TokenStore
@@ -26,7 +27,7 @@ class MindFlowApplication : Application() {
             MindFlowDatabase::class.java,
             "mindflow.db",
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
         val tokenStore = TokenStore(applicationContext)

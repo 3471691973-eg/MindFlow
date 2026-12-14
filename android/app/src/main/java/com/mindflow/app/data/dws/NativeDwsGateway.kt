@@ -3,8 +3,11 @@ package com.mindflow.app.data.dws
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -14,6 +17,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Process-IPC bridge for a bundled DWS native binary.
@@ -91,16 +98,25 @@ class NativeDwsGateway(
         val response = request(buildJsonObject { put("op", "conversations") }) ?: return@withContext emptyList()
         if (response["ok"]?.toString()?.toBoolean() != true) return@withContext emptyList()
         val data = response["data"] as? JsonObject ?: return@withContext emptyList()
-        val array = (data["conversations"] ?: data["result"] ?: data["items"])
-            as? kotlinx.serialization.json.JsonArray ?: return@withContext emptyList()
+        val result = data["result"] as? JsonObject
+        val array = (
+            data["conversations"]
+                ?: result?.get("conversations")
+                ?: data["items"]
+                ?: result?.get("items")
+                ?: data["result"]
+            ) as? kotlinx.serialization.json.JsonArray ?: return@withContext emptyList()
         array.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val id = stringValue(item, "openConversationId", "conversationId", "id")
                 ?: return@mapNotNull null
+            val singleChat = item["singleChat"]?.toString()?.toBoolean() ?: false
+            val groupType = stringValue(item, "groupType")
             DwsConversation(
                 id = id,
                 name = stringValue(item, "title", "name", "conversationTitle").orEmpty(),
-                type = stringValue(item, "conversationType", "type") ?: "group",
+                type = stringValue(item, "conversationType", "type")
+                    ?: if (singleChat || groupType == "SINGLE_CHAT") "direct" else "group",
             )
         }
     }
@@ -137,8 +153,14 @@ class NativeDwsGateway(
             stopReason = "bridge_empty_data",
             failures = listOf("DWS bridge returned no data"),
         )
-        val array = (data["messages"] ?: data["result"] ?: data["items"])
-            as? kotlinx.serialization.json.JsonArray ?: return@withContext DwsHistoryPage(
+        val result = data["result"] as? JsonObject
+        val array = (
+            data["messages"]
+                ?: result?.get("messages")
+                ?: data["items"]
+                ?: result?.get("items")
+                ?: data["result"]
+            ) as? kotlinx.serialization.json.JsonArray ?: return@withContext DwsHistoryPage(
             complete = false,
             stopReason = "bridge_unknown_shape",
             failures = listOf("DWS bridge history shape is not supported"),
@@ -157,17 +179,30 @@ class NativeDwsGateway(
                 messageType = stringValue(item, "msgType", "messageType", "contentType") ?: "text",
                 content = stringValue(item, "text", "content").orEmpty(),
                 contentStatus = "readable",
-                sentAt = longValue(item, "createTime", "sendTime", "timestamp")
+                sentAt = longValue(item, "sendTime", "timestamp")
+                    ?: parseShanghaiTime(
+                        stringValue(item, "createTime", "createAt", "sendTime")
+                    )
                     ?: System.currentTimeMillis(),
                 rawMetadata = item,
             )
         }
+        val hasMore = data["hasMore"]?.toString()?.toBoolean() ?: false
+        val stopReason = stringValue(data, "stopReason") ?: "bridge_history"
+        val complete = if (stopReason == "single_page") {
+            !hasMore
+        } else {
+            data["complete"]?.toString()?.toBoolean() ?: false
+        }
         DwsHistoryPage(
             messages = messages,
-            complete = data["complete"]?.toString()?.toBoolean() ?: false,
-            hasMore = data["hasMore"]?.toString()?.toBoolean() ?: false,
-            nextCursor = stringValue(data, "nextCursor"),
-            stopReason = stringValue(data, "stopReason") ?: "bridge_history",
+            complete = complete,
+            hasMore = hasMore,
+            nextCursor = stringValue(data, "nextCursor")
+                ?: (data["nextPage"] as? JsonObject)?.let {
+                    stringValue(it, "time", "nextCursor")
+                },
+            stopReason = stopReason,
             failures = emptyList(),
         )
     }
@@ -181,18 +216,23 @@ class NativeDwsGateway(
                         environment()["DWS_CONFIG_DIR"] = configDir
                         environment()["DWS_KEYCHAIN_DIR"] = keychainDir
                         environment()["HOME"] = configDir
+                        environment()["TMPDIR"] = run {
+                            val filesDir = File(configDir).parentFile?.parentFile
+                            (filesDir?.let { File(it, "dws-tmp") }
+                                ?: File(configDir, "tmp")).absolutePath
+                        }
                     }
                     .start()
+                val writer = process.outputStream.bufferedWriter()
                 try {
                     val request = buildJsonObject {
                         put("id", java.util.UUID.randomUUID().toString())
                         put("op", "subscribe")
                         put("conversationId", conversationId)
                     }
-                    process.outputStream.bufferedWriter().use { writer ->
-                        writer.write(request.toString())
-                        writer.newLine()
-                    }
+                    writer.write(request.toString())
+                    writer.newLine()
+                    writer.flush()
                     val reader = process.inputStream.bufferedReader()
                     val ackLine = reader.readLine() ?: return@launch
                     val ack = runCatching {
@@ -205,7 +245,11 @@ class NativeDwsGateway(
                                 ?: "DWS subscribe failed"
                         )
                     }
-                    while (true) {
+                    while (currentCoroutineContext().isActive) {
+                        if (!reader.ready()) {
+                            delay(100)
+                            continue
+                        }
                         val line = reader.readLine() ?: break
                         val element = runCatching {
                             json.parseToJsonElement(line) as? JsonObject
@@ -223,7 +267,14 @@ class NativeDwsGateway(
                 } catch (exc: Exception) {
                     throw IllegalStateException(exc.message ?: "DWS subscribe failed", exc)
                 } finally {
-                    runCatching { process.destroy() }
+                    runCatching { writer.close() }
+                    // Let DWS consume observe stdin EOF and shut down cleanly.
+                    val exited = runCatching {
+                        process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+                    }.getOrDefault(false)
+                    if (!exited) {
+                        runCatching { process.destroy() }
+                    }
                 }
             }
         }
@@ -235,7 +286,7 @@ class NativeDwsGateway(
         val externalId = stringValue(data, "openMessageId", "messageId", "id")
             ?: return null
         val senderObject = data["sender"] as? JsonObject
-        val senderName = stringValue(data, "senderName")
+        val senderName = stringValue(data, "senderName", "sender")
             ?: senderObject?.let { stringValue(it, "name", "nick", "displayName") }
         return DwsMessage(
             externalId = externalId,
@@ -249,7 +300,10 @@ class NativeDwsGateway(
             messageType = stringValue(data, "msgType", "messageType", "contentType") ?: "text",
             content = stringValue(data, "text", "content").orEmpty(),
             contentStatus = "readable",
-            sentAt = longValue(data, "createTime", "sendTime", "timestamp")
+            sentAt = longValue(data, "sendTime", "timestamp")
+                ?: parseShanghaiTime(
+                    stringValue(data, "createTime", "createAt", "sendTime")
+                )
                 ?: System.currentTimeMillis(),
             rawMetadata = data,
         )
@@ -266,6 +320,27 @@ class NativeDwsGateway(
         keys.firstNotNullOfOrNull { key ->
             (obj[key] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
         }
+
+    private fun parseShanghaiTime(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val patterns = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+        patterns.forEachIndexed { index, pattern ->
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = if (index == 0) {
+                        TimeZone.getTimeZone("Asia/Shanghai")
+                    } else {
+                        TimeZone.getTimeZone("UTC")
+                    }
+                    isLenient = false
+                }.parse(raw)?.time
+            }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(raw)?.time
+        }.getOrNull()
+    }
 
     private fun request(payload: JsonObject): JsonObject? {
         val requestId = java.util.UUID.randomUUID().toString()

@@ -10,8 +10,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +42,32 @@ type response struct {
 	Error *errorInfo      `json:"error,omitempty"`
 }
 
+func prepareRuntimeDir() {
+	configDir := strings.TrimSpace(os.Getenv("DWS_CONFIG_DIR"))
+	if configDir == "" {
+		return
+	}
+	// Keep runtime dir short: Android Unix socket paths are limited to 108
+	// bytes. configDir is <app>/files/dws/config; use <app>/files/dws-tmp.
+	filesDir := filepath.Dir(filepath.Dir(configDir))
+	dir := filepath.Join(filesDir, "dws-tmp")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return
+	}
+	_ = os.Setenv("TMPDIR", dir)
+	_ = os.Unsetenv("XDG_RUNTIME_DIR")
+}
+
 func main() {
+	// DWS realtime re-executes its own executable to spawn hidden children
+	// (`event _bus`, telemetry workers). Act as the full CLI for those calls.
+	if len(os.Args) > 1 && os.Args[1] != "--jsonl" {
+		os.Exit(app.Execute())
+	}
+	prepareRuntimeDir()
 	// Android app processes have no /etc/resolv.conf; the pure-Go resolver
 	// otherwise falls back to localhost:53. Use a reachable DNS server.
 	net.DefaultResolver = &net.Resolver{
@@ -110,10 +137,9 @@ func handle(req request) response {
 			"chat", "message", "list",
 			"--conversation-id", req.ConversationID,
 			"--limit", strconv.Itoa(limit),
-			"--page-all", "--page-limit", "20", "--max-items", strconv.Itoa(limit),
 		}
-		if strings.TrimSpace(req.Cursor) != "" {
-			args = append(args, "--time", req.Cursor)
+		if cursor := normalizeCursor(req.Cursor); cursor != "" {
+			args = append(args, "--time", cursor, "--direction", "older")
 		}
 		raw, err := runDWS(args)
 		if err != nil {
@@ -131,6 +157,25 @@ func handle(req request) response {
 		resp.Error = &errorInfo{Code: "unsupported_op", Message: "unsupported op: " + req.Op}
 	}
 	return resp
+}
+
+// normalizeCursor keeps DWS nextPage.time (RFC3339) precision, converts
+// nextCursor (epoch millis) to RFC3339, and passes through the documented
+// "yyyy-MM-dd HH:mm:ss" format accepted by `chat message list --time`.
+func normalizeCursor(raw string) string {
+	cursor := strings.TrimSpace(raw)
+	if cursor == "" {
+		return ""
+	}
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
+		if _, err := time.Parse(layout, cursor); err == nil {
+			return cursor
+		}
+	}
+	if millis, err := strconv.ParseInt(cursor, 10, 64); err == nil {
+		return time.UnixMilli(millis).UTC().Format(time.RFC3339Nano)
+	}
+	return cursor
 }
 
 func runSubscribe(req request) {
@@ -177,14 +222,43 @@ func runDWS(args []string) (json.RawMessage, error) {
 	root.SetArgs(args)
 	root.SilenceErrors = true
 	root.SilenceUsage = true
-	if err := root.ExecuteContext(context.Background()); err != nil {
+
+	// Some DWS commands write JSON directly to os.Stdout instead of the
+	// cobra writer. Capture it so the bridge protocol stays JSON-lines.
+	origStdout := os.Stdout
+	pipeReader, pipeWriter, pipeErr := os.Pipe()
+	var captured bytes.Buffer
+	captureDone := make(chan struct{})
+	if pipeErr == nil {
+		os.Stdout = pipeWriter
+		go func() {
+			_, _ = io.Copy(&captured, pipeReader)
+			close(captureDone)
+		}()
+	} else {
+		close(captureDone)
+	}
+	execErr := root.ExecuteContext(context.Background())
+	if pipeErr == nil {
+		_ = pipeWriter.Close()
+		os.Stdout = origStdout
+		<-captureDone
+		_ = pipeReader.Close()
+	}
+	if execErr != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
-			msg = err.Error()
+			msg = strings.TrimSpace(captured.String())
+		}
+		if msg == "" {
+			msg = execErr.Error()
 		}
 		return nil, fmt.Errorf("%s", msg)
 	}
 	out := bytes.TrimSpace(stdout.Bytes())
+	if len(out) == 0 {
+		out = bytes.TrimSpace(captured.Bytes())
+	}
 	if len(out) == 0 {
 		return json.RawMessage(`{}`), nil
 	}

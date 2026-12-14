@@ -50,7 +50,7 @@ interface CachedItemDao {
         DwsOutboxEntity::class,
         DwsAccountEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class MindFlowDatabase : RoomDatabase() {
@@ -60,6 +60,14 @@ abstract class MindFlowDatabase : RoomDatabase() {
     abstract fun dwsCursorDao(): DwsCursorDao
     abstract fun dwsOutboxDao(): DwsOutboxDao
     abstract fun dwsAccountDao(): DwsAccountDao
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Explicit scope: newly listed conversations start disabled until the
+        // user selects which chats to collect.
+        db.execSQL("UPDATE `dws_conversations` SET `enabled` = 0")
+    }
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {

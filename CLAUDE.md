@@ -10,13 +10,13 @@
 - 阶段：**M0 骨架 + M1 后端（认证/AI 对话/长期记忆）已实现**；Android 已接入登录、AI 对话与记忆（登录已真机联调，AI/记忆页面已接入）；M3 消息域处于开发中（后端消息 API + Android Room/Outbox/UI + 真实 DWS Runtime 桥 + 实时前台服务；Native DWS vdev/未登录已真机验证）；M5 后端 AI 候选/任务 API 已实现，Android 任务页未开始。
 - **方向校正**：消息采集的最终运行环境是 **Android 手机**；PC / Windows 是开发与 DWS 研究环境。外部项目 **DWS**（DingTalk Workspace CLI，Go）是钉钉历史消息与实时订阅的核心技术来源；MindFlow 仓库内没有 DWS 代码，但不能说“不存在可迁移项目”。详见 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md)。
 - 已存在：`backend/` 的 `users`、`ai`、`memory` 与 `external_messages`（消息源/外部消息/同步记录）模型/服务/API/测试；`docs/api/openapi.yaml`；M1 迁移文件。`tasks`、`integrations` 仍只是空 app 壳。
-- 已验证：后端 `pytest` **172 passed**；`manage.py check` 通过；Android 编译与 11 个单测通过（JDK 21 / Gradle 8.14.5）；vivo V2196A 真机登录、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev/未登录）通过；Mock 上传已隔离。AI 消息候选/任务 API、实时前台服务与 AI 候选 UI 已实现，但最新 APK 因 vivo 安装器限制未能重装真机验证。
+- 已验证：后端 `pytest` **172 passed**；`manage.py check` 通过；Android 编译与 11 个单测通过（JDK 21 / Gradle 8.14.5）；vivo V2196A 真机验证真实钉钉官方授权、35 个真实会话列表、单聊历史 37 条同步上传、实时订阅连接与前台服务监听/停止；Mock 上传已隔离。实时事件到达入库、SafeChat、AAR/JNI 未验证。
 - **长期记忆已升级**：自动写入（confidence/关系）、Dreaming、幂等操作队列、Qdrant 混合检索、审计与向量状态 API。真实 PostgreSQL + Qdrant 1.20.3 + BGE ONNX + 真实 DeepSeek 已在独立 `mindflow_e2e` 库完成端到端联调（30 次模型调用 / 22,208 tokens）；`MEMORY_VECTOR_ENABLED` 默认关闭。
 - **迁移状态**：M1 迁移与 `memory.0003` 已生成，但**尚未对开发数据库执行**；测试使用隔离 PostgreSQL 测试库，真实联调使用独立 `mindflow_e2e` 库。不要在开发库未迁移时声称登录/对话/记忆接口可用。
 - **未验证**：4 核/4GB 生产部署、Android 登录/对话/记忆与真实后端联调、Android 通知监听/分享/outbox、模拟器启动；SafeChat Android ABI、JNI/gomobile、真实钉钉历史/实时、前台服务长连接、企业加密消息；复合事实部分更新与反讽/引用语义仍需后续增强。
 - **DWS Android Spike（2026-12-14）**：纯 Go 完整 CLI 已能在 Android arm64 编译并真机运行（需排除 native payload + `CGO_ENABLED=0`）；Android Keystore、App 内 Go 探针进程 IPC 已真机通过；完整 CLI 的 App 内执行尚未验证。详见 [Spike 报告](docs/development/DWS_ANDROID_SPIKE_REPORT.md)。
-- **DWS Android 实施（2026-12-14）**：后端 `/messages/ingest`/列表/详情/同步记录/AI 候选/任务 API、Android Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（`libdwsbridge.so`，Native DWS vdev/未登录）、实时前台服务与 AI 候选 UI 已实现；Mock 上传已禁用。真实钉钉认证/历史/Stream、AAR/JNI、SafeChat、附件二进制仍受阻/未完成。详见 [完整实施报告](docs/integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)、[迁移报告](docs/integrations/DWS_ANDROID_MIGRATION_REPORT.md) 与 [架构](docs/integrations/DWS_ANDROID_ARCHITECTURE.md)。
-- **不存在/未开始/受阻**：AAR/JNI（当前是 nativeLibraryDir 进程桥）、SafeChat Android 库、真实钉钉认证/历史/Stream（BLOCKED）、Keystore 包裹 DWS DEK；`integrations` 后端 app；附件二进制；Android 任务页面；CI；真实钉钉/飞书调用。前台服务与外部消息 AI 候选/任务/记忆消费已实现但真机未验收。
+- **DWS Android 实施（2026-12-14）**：后端 `/messages/ingest`/列表/详情/同步记录/AI 候选/任务 API、Android Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（`libdwsbridge.so`）、实时前台服务与 AI 候选 UI 已实现；真实钉钉授权、会话列表、历史同步、实时连接真机验证；Mock 上传已禁用。实时事件到达、AAR/JNI、SafeChat、附件二进制仍未验证/未完成。详见 [完整实施报告](docs/integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)、[迁移报告](docs/integrations/DWS_ANDROID_MIGRATION_REPORT.md) 与 [架构](docs/integrations/DWS_ANDROID_ARCHITECTURE.md)。
+- **不存在/未开始/受阻**：AAR/JNI（当前是 nativeLibraryDir 进程桥）、SafeChat Android 库、Keystore 包裹 DWS DEK；`integrations` 后端 app；附件二进制；Android 任务页面；CI；真实钉钉/飞书调用。真实钉钉授权/会话/历史同步/实时连接已验证；实时事件到达未验证。
 - 当前 Git 工作区含 M1/记忆等**大量未提交变更**；未经用户明确授权，不要创建提交或推送。
 - 区分“Mock 测试 / JVM 渲染 / 真机骨架 / 真实模型调用”，不要把四者混为“已验收”。
 

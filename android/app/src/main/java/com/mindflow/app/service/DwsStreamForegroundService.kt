@@ -49,7 +49,15 @@ class DwsStreamForegroundService : Service() {
             }
             else -> {
                 startForegroundCompat(buildNotification("正在连接钉钉消息…"))
-                scope.launch { repository.startRealtime() }
+                scope.launch {
+                    repository.startRealtime()
+                    if (!repository.state.value.realtimeActive) {
+                        // No enabled conversation or no credentials: do not leave
+                        // a stale foreground notification claiming to listen.
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
                 scope.launch {
                     repository.state.collectLatest { state ->
                         val text = when {

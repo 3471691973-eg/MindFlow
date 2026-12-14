@@ -2,7 +2,7 @@
 
 > 日期：2026-12-14
 > 范围：DWS-M1–DWS-M6 连续实施
-> 结论：**Native DWS 进程桥、Android 数据链路、后端消息/AI 候选/任务/记忆与 UI 已实现并通过编译/单测；真实钉钉认证、历史、Stream、SafeChat、AAR/JNI 仍 BLOCKED，不能宣称完整迁移完成。**
+> 结论：**Native DWS 进程桥、真实钉钉授权/会话列表/历史同步、实时连接、Android 数据链路、后端消息/AI 候选/任务/记忆与 UI 已实现并通过真机验证；真实实时事件到达入库、SafeChat、AAR/JNI 未验证，不能宣称完整迁移完成。**
 
 ## 1. 状态定义
 
@@ -25,7 +25,7 @@
 | DWS-M1 | Go/Kotlin 正式集成 | **DEVICE_TESTED（进程桥）**；AAR/JNI `NOT_IMPLEMENTED` | `libdwsbridge.so` 打包并由 `nativeLibraryDir` 运行，真机显示 `Native DWS vdev / 未登录` |
 | DWS-M2 | CredentialStore | **部分**：App 私有目录文件 DEK；Keystore 包裹 DWS DEK `NOT_IMPLEMENTED` | MindFlow JWT 使用 Keystore `TokenStore`；DWS 目录 `filesDir/dws/config|keychain` |
 | DWS-M3 | SafeChat Android | `BLOCKED` / stub fail-closed | Android 无可用 SafeChat 原生 ABI；不得伪造正文 |
-| DWS-M4 | 真实钉钉接入 | `BLOCKED` | 无真实账号授权；历史与实时均未真实验收 |
+| DWS-M4 | 真实钉钉接入 | **部分 REAL_DINGTALK_VERIFIED** | 管理员开启 CLI 访问后授权成功；真实会话 35 个；单聊历史 37 条同步并上传；实时连接建立并显示监听，但未发送消息验证事件到达 |
 | DWS-M5 | 前台服务与生命周期 | **IMPLEMENTED + UNIT_TESTED**；DEVICE_TESTED `NOT_VERIFIED` | 服务/通知/启停已实现并编译；锁屏/Doze/OEM/断网未验证 |
 | DWS-M6 | 消息同步闭环 | **INTEGRATION_TESTED（后端）**；真实采集链路 `BLOCKED` | 172 backend tests；Android 11 unit tests；Mock 与真实数据/上传隔离 |
 
@@ -187,6 +187,60 @@ dws auth login --device --format json
 
 另发现并修复 Android 网络问题：CGO_ENABLED=0 的纯 Go 解析器在 App 进程内没有 `/etc/resolv.conf`，会退到 `localhost:53` 并报 `connection refused`。`tools/dws_bridge/main.go` 已设置 `net.DefaultResolver` 走 `114.114.114.114:53`（仅 Android 诊断/桥接用途，后续应改为读取系统 DNS 或使用 cgo）。
 
+### 5.6 合并新前端后的真机 DWS 测试（2026-12-14）
+
+设备：vivo V2196A / Android 15；APK 为合并 `pro25010220404` 新前端后的构建。
+
+已验证：
+
+- 登录成功（`POST /api/v1/auth/login/ 200`），新版首页正常。
+- 抽屉中 `钉钉 DWS 采集` 入口正常。
+- DWS 页面显示 `后端=native-process · Native DWS vdev`、`未登录`、Outbox `0/0`。
+- 点击“开始实时”后：`DwsStreamForegroundService` 以 `isForeground=true`、`types=0x1`（dataSync）运行；通知渠道 `dws_stream`，标题“MindFlow 钉钉采集”，含“停止监听”动作。**前台服务真机通过。**
+- 未登录时实时订阅失败并在页面显示错误，没有伪造消息。
+
+发现并修复两个问题：
+
+1. **旧版 Mock 数据未被清理**：早期 Mock 会话 ID 为 `cid-project` / `uid-lin` / `cid-ops`，没有新的 `mock:` 前缀，`clearMock()` 漏掉。已扩展 DAO 清理这 3 个旧 ID 及其消息/游标/Outbox。
+2. **Android 读取 MAC 失败**：实时订阅报 `load access token: getting MAC address for encryption: ... netlinkrib: permission denied`。DWS 用 MAC 派生 Token 加密密码，Android App 沙箱禁止 `net.Interfaces` 的 netlink 访问。已在 DWS fork 的 `internal/security/fingerprint.go` 增加 Android 回退：使用 `DWS_CONFIG_DIR/device-fingerprint`（32 字节随机、0600）作为稳定设备指纹；`DWS_MAC_ADDRESS` 可显式覆盖。
+
+3. **无会话时前台服务残留**：点击“开始实时”但没有已启用会话时，服务已 `startForeground`，仓库却立即返回“没有启用的会话”，通知会一直显示“监听中”。已修复为：`startRealtime()` 后若 `realtimeActive=false`，服务自行 `stopForeground` + `stopSelf`。
+
+修复后真机回归：
+
+- 旧 Mock 会话已从 DWS 页面消失。
+- `files/dws/config/device-fingerprint` 已生成（64 hex + 换行，权限 0600），证明 Android 指纹回退实际执行。
+- 直接调用桥 `history` 返回 `load access token: reading secure data file: open files/dws/config/.data: no such file or directory`，**不再出现 netlink/MAC 错误**；只缺真实授权 Token，符合组织权限未开通的现状。
+- 无启用会话时点击“开始实时”显示 `错误：没有启用的会话`，前台服务不再残留（`dumpsys activity services` 计数为 0）。
+- 前台服务启动时仍为 `isForeground=true`、`types=0x1`（dataSync），通知含“停止监听”。
+
+> 真实钉钉历史/Stream 仍需组织 CLI 权限；MAC 修复的完整验证要在授权成功后加载真实 Token 时复测。
+
+### 5.7 真实钉钉授权与历史消息验证（2026-12-14）
+
+管理员开启组织 CLI 访问权限并完成官方设备流授权后，`auth status` 返回 `authenticated=true / token_valid=true`。
+
+已验证（真实钉钉账号，vivo V2196A / Android 15）：
+
+- **真实会话列表**：DWS 返回 35 个会话；修复解析后 App DWS 页面正常显示群聊/单聊列表与类型。
+- **真实历史消息**：对单个真实会话执行“同步历史”，拉取 37 条、新建 37 条，后端 `message_sync_records` 记录 `status=succeeded, items_fetched=37, items_created=37, complete=true`，`external_messages` 表从 20 条增长到 57 条；App 显示“最近同步：完整 · source_complete”与“上次同步 12-14 19:15”，Outbox 待上传 0。
+- 期间修复的真实兼容问题：
+  1. DWS 会话列表是 `result.conversations` 嵌套，而非顶层数组；
+  2. DWS CLI 部分命令直接写 `os.Stdout`，桥未捕获，Kotlin 收到空 `data:{}`；桥改为管道捕获 stdout；
+  3. 历史分页实际字段为 `nextPage.time` / `nextPage.nextCursor`；桥改为单页请求 + 精确游标，避免 `--page-all` 的游标停滞错误；
+  4. 消息 `createTime` 是上海时间字符串（`yyyy-MM-dd HH:mm:ss`），Kotlin 按 Asia/Shanghai 解析；
+  5. 新会话默认 `enabled=true` 会导致默认采集全部聊天；改为默认关闭并新增 Room `MIGRATION_2_3` 重置已有会话为未选中；
+  6. 实时事件总线要求私有运行目录，桥将 `TMPDIR` 指向 `DWS_CONFIG_DIR/tmp` 并 `chmod 0700`；订阅进程需保持 stdin 打开，Kotlin 不再在发送请求后关闭管道。
+
+- **真实实时订阅连接**：只勾选一个群聊后点击“开始实时”，`DwsStreamForegroundService` 前台运行，通知标题“MindFlow 钉钉采集”、内容“正在监听钉钉消息”，并出现 DWS bus 子进程（`libdwsbridge.so` 父子进程）。点击“停止实时”后服务与通知立即退出；DWS bus 子进程没有消费者时按 DWS 自带 `idle_timeout=5m` 自动回收（测试中观察到停止后仍有 1 个 bus 进程，约 5 分钟后自行退出）。
+- 实时订阅期间额外修复：
+  1. DWS event 要求私有且短的运行目录（Android Unix socket 路径上限 108 字节），桥与 Kotlin 将 `TMPDIR` 指向 `<app>/files/dws-tmp` 并 `chmod 0700`；
+  2. DWS event 会 re-exec 自身启动隐藏 `event _bus` 子进程；桥在非 `--jsonl` 参数时委托给 DWS 根命令，使 bus 子进程可运行；
+  3. 订阅期间保持 stdin 打开，否则 DWS consume 视为退出信号；停止时先关闭 stdin 让 consume 退出，再销毁桥进程；
+  4. 默认关闭所有会话采集并通过 `MIGRATION_2_3` 重置已有数据，采集范围完全由用户勾选。
+
+> 本轮验证了实时连接建立、前台服务通知与停止清理；**未在测试期间发送真实群消息来验证事件到达后的入库链路**（避免代替用户发送消息）；企业加密消息（SafeChat）仍未验证。
+
 ## 6. 安全与隐私
 
 - 钉钉 Token 只在 Android 本地；不进入 Django、不写日志、不写入文档。
@@ -224,28 +278,28 @@ dws auth login --device --format json
 
 | 项 | 状态 | 原因/边界 |
 | --- | --- | --- |
-| 真实钉钉 OAuth/认证 | `BLOCKED`（企业权限） | 设备流已走到 Step 4；组织未开启 CLI 数据访问，token 未持久化 |
-| 真实历史消息读取 | `BLOCKED` | 依赖真实授权；未取得真实群聊/单聊证据 |
-| 真实 Stream 实时订阅 | `BLOCKED` | 同上；`stream_blocked` 明确失败 |
+| 真实钉钉 OAuth/认证 | `REAL_DINGTALK_VERIFIED`（本机测试账号/组织） | 管理员开启 CLI 访问管理后设备流成功，`authenticated=true` |
+| 真实历史消息读取 | `REAL_DINGTALK_VERIFIED`（单聊 37 条） | 已拉取并上传后端，清理/分页/解析问题已修复；其他会话未逐个验收 |
+| 真实 Stream 实时订阅 | **部分**：连接建立，事件到达未验证 | 前台服务监听中、bus 子进程存在；测试期间未发送群消息验证入库 |
 | SafeChat 企业加密正文 | `BLOCKED` | Android 无可用原生 ABI；当前 stub/fail-closed |
 | AAR/JNI（gomobile/NDK） | `NOT_IMPLEMENTED` | 当前为进程桥；未安装/验证 NDK、gomobile |
 | Keystore 包裹 DWS DEK | `NOT_IMPLEMENTED` | 当前文件 DEK；剩余安全风险 |
 | 附件二进制 | `NOT_IMPLEMENTED` | 仅元数据；未下载/存储 |
 | Android 任务页面 | `NOT_IMPLEMENTED` | 后端任务 API 已有，UI 未开始 |
-| 最新 APK 真机验证 | `BLOCKED` | vivo 安装器 `INSTALL_FAILED_ABORTED` |
+| 最新 APK 真机验证 | `DEVICE_TESTED` | 合并新前端后的 APK 已多次安装并验证登录、DWS 列表/历史/实时/DWS 页面 |
 | 锁屏/Doze/OEM/断网恢复 | `NOT_VERIFIED` | 前台服务已编译，未做生命周期真机测试 |
 | 开发库迁移 | `NOT_APPLIED` | 需明确授权后执行 |
 | CI / OpenAPI 自动校验 | `NOT_IMPLEMENTED` | 人工检查 |
 
 ## 9. 最终状态
 
-- **不是**“真实钉钉采集闭环已完成”。
-- 可确认：Android Native DWS 进程桥真机运行（vdev/未登录）；Android 数据/上传/UI 链路编译与单测通过；后端消息、AI 候选、任务、记忆闭环 172 tests 通过。
-- 不可确认：真实钉钉历史/实时、SafeChat、AAR/JNI、最新 APK 真机行为、前台服务生命周期、生产部署。
-- 下一步优先级：① 真机安装与 DWS 页面回归；② 用户本人完成钉钉官方授权后分别验收历史与实时；③ Keystore 包裹 DWS DEK；④ SafeChat Android 可行性；⑤ AAR/JNI。
+- **不是**“真实钉钉采集闭环全部验收完成”（实时事件到达入库、SafeChat、AAR/JNI 仍未验收）。
+- 可确认（真机已验证）：Native DWS 进程桥运行；真实钉钉官方授权；真实会话列表 35 个；真实单聊历史同步 37 条并上传后端；实时连接建立与前台服务通知/停止；默认不采集全部会话；旧 Mock 数据清理；Android 编译与 11 单测通过；后端 172 tests 通过。
+- 不可确认：实时新消息事件到达后的入库链路、企业加密消息（SafeChat）、AAR/JNI、锁屏/Doze/OEM 长连接、生产部署。
+- 下一步优先级：① 在选中的群聊发送一条测试消息验证实时事件到达与上传；② Keystore 包裹 DWS DEK；③ SafeChat Android 可行性；④ AAR/JNI。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 验证 |
 | --- | --- | --- |
-| 2026-12-14 | DWS-M1–M6 连续实施与文档归档 | 后端 172 tests、Android 11 unit tests、桥真机 vdev/未登录；真实钉钉仍 BLOCKED |
+| 2026-12-14 | DWS-M1–M6 连续实施与文档归档 | 后端 172 tests、Android 11 unit tests、真机授权/会话列表/历史同步/实时连接验证；实时事件到达与 SafeChat/AAR-JNI 未验证 |

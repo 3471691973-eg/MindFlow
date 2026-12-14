@@ -42,10 +42,10 @@
 
 ## 5. 已知问题 / 未验收
 
-- **真实 DWS**：桥已打包/真机运行（Native DWS vdev/未登录）；真实钉钉认证/历史/Stream 仍 BLOCKED（无凭证；`subscribe` 返回 `stream_blocked`）。
+- **真实 DWS**：真实授权、35 个会话列表、单聊历史 37 条同步上传、实时连接建立/前台服务监听与停止已真机验证；实时新消息事件到达入库、锁屏/Doze/OEM 长连接未验证。
 - **SafeChat**：Android stub，加密消息正文不可读；fail-closed。
 - **JNI/AAR**：未安装 NDK/gomobile，未验证。
-- **前台服务**：`DwsStreamForegroundService` 已实现并编译；尚未在真机验证长连接/通知生命周期。
+- **前台服务**：`DwsStreamForegroundService` 已真机验证启动/监听通知/停止；锁屏、Doze、OEM 后台限制与断网恢复未验证。
 - **附件**：仅元数据，未实现二进制下载/存储。
 - **App 内完整 CLI**：只验证了 Go 探针/进程 IPC，完整 CLI 未在 App 沙箱运行。
 - 开发库未执行迁移；测试使用隔离 DB。

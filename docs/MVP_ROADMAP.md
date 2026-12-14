@@ -338,9 +338,9 @@ flowchart LR
 | DWS-M1 Go/Kotlin 正式集成 | 部分（进程桥真机通过；AAR/JNI 未开始） | Spike 0/3 | Kotlin 稳定调用 DWS Go 核心 |
 | DWS-M2 CredentialStore | 部分（DWS 使用 app 私有目录文件 DEK；Keystore 包裹 DEK 未实现） | DWS-M1 | Android Keystore 保护 DWS token/DEK |
 | DWS-M3 SafeChat Android 可行性 | BLOCKED（Android 无可用原生库；当前 stub/fail-closed） | DWS-M1 | 确认企业加密正文能否解密 |
-| DWS-M4 真实钉钉接入 | BLOCKED（无真实账号授权） | DWS-M2 | 历史 + 实时分别真实验收 |
-| DWS-M5 前台服务与生命周期 | 已实现（编译/单测通过；锁屏/Doze/OEM/断网真机未验证） | DWS-M1/DWS-M4 | 可靠的 Android 实时运行环境 |
-| DWS-M6 消息同步闭环 | 部分（后端消息/AI 候选/任务/记忆与 Android 闭环已实现；真实采集 BLOCKED） | DWS-M1–M5 | Android 采集 → 后端 → AI/任务/记忆 |
+| DWS-M4 真实钉钉接入 | 部分（真实授权/会话列表/单聊历史已验证；实时连接建立，事件到达未验证） | DWS-M2 | 历史 + 实时分别真实验收 |
+| DWS-M5 前台服务与生命周期 | 已实现（编译/单测/真机启停通过；锁屏/Doze/OEM/断网真机未验证） | DWS-M1/DWS-M4 | 可靠的 Android 实时运行环境 |
+| DWS-M6 消息同步闭环 | 部分（后端消息/AI 候选/任务/记忆与 Android 闭环已实现；真实历史已上传；实时事件到达未验证） | DWS-M1–M5 | Android 采集 → 后端 → AI/任务/记忆 |
 
 ### DWS-M1：Go 与 Kotlin 正式集成
 
@@ -420,7 +420,7 @@ flowchart LR
 
 验收：真实钉钉授权账号下，两条链路分别有可复现的测试证据。
 
-> 当前状态（2026-12-14）：Android 真机已走通 OAuth 设备流（获取授权码 → 登录 → 换 Token），但组织未开启 **DWS CLI 数据访问权限**，Step 4 返回“您暂无 CLI 数据访问权限”，`auth status` 仍为 `authenticated=false`。需组织主管理员在开发者平台 → CLI Access Management 启用后重试；历史/实时仍 BLOCKED，属于企业权限审批而非代码问题。
+> 当前状态（2026-12-14）：组织管理员开启 CLI 访问管理后，真机官方设备流授权成功（`authenticated=true`）；真实会话列表 35 个、单聊历史同步 37 条并上传后端已验证；实时订阅连接与前台服务监听/停止已验证，但测试期间未发送群消息，事件到达入库未验证。SafeChat 仍未验证。
 
 ### DWS-M5：Android 前台服务与生命周期
 

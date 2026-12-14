@@ -31,7 +31,10 @@ interface DwsConversationDao {
     @Query("UPDATE dws_conversations SET lastMessageAt = :at WHERE id = :id")
     suspend fun markMessage(id: String, at: Long)
 
-    @Query("DELETE FROM dws_conversations WHERE id LIKE 'mock:%'")
+    @Query(
+        "DELETE FROM dws_conversations WHERE id LIKE 'mock:%' " +
+            "OR id IN ('cid-project', 'uid-lin', 'cid-ops')"
+    )
     suspend fun clearMock()
 }
 
@@ -56,7 +59,10 @@ interface DwsMessageDao {
     @Query("UPDATE dws_messages SET syncStatus = :status WHERE source = :source AND externalId = :externalId")
     suspend fun markSyncStatus(source: String, externalId: String, status: String)
 
-    @Query("DELETE FROM dws_messages WHERE externalId LIKE 'mock:%'")
+    @Query(
+        "DELETE FROM dws_messages WHERE externalId LIKE 'mock:%' " +
+            "OR conversationId IN ('cid-project', 'uid-lin', 'cid-ops')"
+    )
     suspend fun clearMock()
 }
 
@@ -69,7 +75,10 @@ interface DwsCursorDao {
     @Upsert
     suspend fun upsert(cursor: DwsCursorEntity)
 
-    @Query("DELETE FROM dws_cursors WHERE conversationId LIKE 'mock:%'")
+    @Query(
+        "DELETE FROM dws_cursors WHERE conversationId LIKE 'mock:%' " +
+            "OR conversationId IN ('cid-project', 'uid-lin', 'cid-ops')"
+    )
     suspend fun clearMock()
 }
 
@@ -97,7 +106,12 @@ interface DwsOutboxDao {
     @Query("DELETE FROM dws_outbox WHERE status = 'uploaded'")
     suspend fun clearUploaded()
 
-    @Query("DELETE FROM dws_outbox WHERE externalId LIKE 'mock:%'")
+    @Query(
+        "DELETE FROM dws_outbox WHERE externalId LIKE 'mock:%' " +
+            "OR payloadJson LIKE '%\"conversation_id\":\"cid-project\"%' " +
+            "OR payloadJson LIKE '%\"conversation_id\":\"uid-lin\"%' " +
+            "OR payloadJson LIKE '%\"conversation_id\":\"cid-ops\"%'"
+    )
     suspend fun clearMock()
 }
 

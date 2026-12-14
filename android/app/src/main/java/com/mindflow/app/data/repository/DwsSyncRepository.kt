@@ -157,7 +157,7 @@ class DwsSyncRepository(
                     id = item.id,
                     name = item.name,
                     type = item.type,
-                    enabled = existing[item.id]?.enabled ?: item.enabled,
+                    enabled = existing[item.id]?.enabled ?: false,
                     lastSyncAt = existing[item.id]?.lastSyncAt,
                     lastMessageAt = existing[item.id]?.lastMessageAt,
                     unreadCount = existing[item.id]?.unreadCount ?: item.unreadCount,
@@ -206,6 +206,7 @@ class DwsSyncRepository(
                 complete = page.complete
                 stopReason = page.stopReason
                 cursor = page.nextCursor
+                if (page.messages.isEmpty()) break
                 if (!page.hasMore || page.complete || cursor.isNullOrBlank()) break
             } while (pages < MAX_PAGES)
 
