@@ -28,17 +28,23 @@
 | [0005](0005-android-single-module-hilt.md) | Android 单模块 + Hilt | 已确定 | 2026-12-10 |
 | [0006](0006-backend-only-llm-access.md) | 仅后端调用 LLM | 已确定 | 2026-12-10 |
 | [0007](0007-memory-automation-and-vector-recall.md) | 记忆自动写入、Dreaming 与 Qdrant 向量召回 | 已确定（实现中） | 2026-12-11 |
-| [0008](0008-android-first-message-collection.md) | Android 手机作为消息采集入口；PC/Windows 仅作开发环境 | 已确定 | 2026-12-11 |
+| [0008](0008-android-first-message-collection.md) | Android 手机作为消息采集入口；PC/Windows 仅作开发环境 | 已被 ADR-0009 部分修订 | 2026-12-11 |
+| [0009](0009-dws-as-dingtalk-collection-core.md) | DWS 作为钉钉消息采集核心；Android 迁移路线待验证 | 已确定（DWS 核心）/ 待验证（Android 路线） | 2026-12-11 |
 
-## 已废弃的假设
+## 已修正/废弃的假设
 
-- “以 PC / Windows 作为钉钉消息读取运行载体”：仓库审计未发现任何 PC / Windows 钉钉读取实现；该假设自 2026-12-11 起废弃。Windows 仅保留为开发工具链，详见 [ADR-0008](0008-android-first-message-collection.md)。
+- **“MindFlow 仓库内不存在 DWS 代码”仍然成立**；但不能再表述为“不存在可迁移的钉钉读取项目”。外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli) 已确认存在，是首选技术基础。
+- **“Android 通知监听是主要采集方案”已废弃**：DWS 的历史消息读取与实时订阅是核心；通知监听/系统分享只作补充。
+- **“以 PC / Windows 作为最终产品采集入口”已废弃**：PC/Windows 可用于开发和 DWS 研究，但最终采集入口是 Android。
+- **“DWS 只是未经验证的假设”已废弃**：DWS 已有 Go 源码、历史读取、实时 Stream、认证、分页去重与 SafeChat 解密实现；但 Android 迁移与加密消息仍需验证。详见 [ADR-0009](0009-dws-as-dingtalk-collection-core.md)。
 
 ## 待确认决策
 
 以下事项尚未形成 ADR，记录在 [MVP_ROADMAP.md](../MVP_ROADMAP.md#9-待确认与待验证事项)：
 
 - 注册方式（邮箱 vs 手机号）
+- DWS Android 迁移路线（编译 / Keychain / SafeChat / JNI）
+- 企业加密消息正文可读性（Issue #1091）
 - 钉钉/飞书真实消息能力（待验证）
 - 流式对话是否进入 MVP
 - 部署服务器、域名、证书

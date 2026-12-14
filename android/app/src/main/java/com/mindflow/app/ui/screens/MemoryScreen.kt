@@ -3,7 +3,6 @@ package com.mindflow.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,13 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,30 +39,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mindflow.app.data.model.MemoryCategory
 import com.mindflow.app.data.model.MemoryItem
-import com.mindflow.app.data.model.MemoryKind
 import com.mindflow.app.data.model.MemoryStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.timeAgo
 
+/**
+ * 记忆中心。数据来自 /api/v1/memory/entries/，按后端分类与状态展示；
+ * 新增 / 删除都会写回服务端，不在本地伪造记忆。
+ */
 @Composable
 fun MemoryScreen(viewModel: MindFlowViewModel) {
     val memories by viewModel.memories.collectAsStateWithLifecycle()
-    var kindFilter by remember { mutableStateOf<MemoryKind?>(null) }
+    val memoryBusy by viewModel.memoryBusy.collectAsStateWithLifecycle()
+    val memoryError by viewModel.memoryError.collectAsStateWithLifecycle()
+
+    var categoryFilter by remember { mutableStateOf<MemoryCategory?>(null) }
     var addOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<MemoryItem?>(null) }
     var draft by remember { mutableStateOf("") }
-    var draftKind by remember { mutableStateOf(MemoryKind.FACT) }
+    var draftCategory by remember { mutableStateOf(MemoryCategory.PREFERENCE) }
 
-    val filtered = memories.filter { kindFilter == null || it.kind == kindFilter }
+    val filtered = memories.filter { categoryFilter == null || it.category == categoryFilter }
     val activeCount = memories.count { it.status == MemoryStatus.ACTIVE }
-    val conflict = memories.firstOrNull { it.status == MemoryStatus.CONFLICT }
+    val archivedCount = memories.count {
+        it.status == MemoryStatus.ARCHIVED || it.status == MemoryStatus.SUPERSEDED
+    }
+    val expiredCount = memories.count { it.status == MemoryStatus.EXPIRED }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -73,7 +80,11 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Memory Engine · Context Graph", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
+                    Text(
+                        "Memory Engine · 服务端长期记忆",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MindFlowCyan,
+                    )
                     Spacer(Modifier.height(5.dp))
                     Text("记忆中心", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
                 }
@@ -94,7 +105,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "记忆不是聊天记录，而是可追溯的项目上下文；每条记忆保留来源、时间与可信度。",
+                "记忆保存在后端并按账号隔离；每条记忆保留分类、来源、时间与可信度。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MindFlowTextSecondary,
             )
@@ -103,63 +114,21 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("有效记忆", activeCount.toString(), "参与检索", MindFlowGreen, Modifier.weight(1f))
-                StatTile("冲突", memories.count { it.status == MemoryStatus.CONFLICT }.toString(), "待确认", MindFlowAmber, Modifier.weight(1f))
-                StatTile("已过期", memories.count { it.status == MemoryStatus.EXPIRED }.toString(), "待清理", MindFlowTextTertiary, Modifier.weight(1f))
+                StatTile("已归档", archivedCount.toString(), "不再注入", MindFlowAmber, Modifier.weight(1f))
+                StatTile("已过期", expiredCount.toString(), "待清理", MindFlowTextTertiary, Modifier.weight(1f))
             }
         }
 
-        if (conflict != null) {
+        memoryError?.takeIf { it.isNotBlank() }?.let { error ->
             item {
-                MindFlowCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.WarningAmber, null, tint = MindFlowAmber, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text("记忆冲突需要确认", style = MaterialTheme.typography.titleMedium, color = MindFlowAmber)
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        "${conflict.id} · ${conflict.content}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MindFlowTextSecondary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "建议结合最新需求 v2.4 确认口径后更新；冲突记忆不会直接参与自动决策。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MindFlowTextTertiary,
-                    )
-                }
-            }
-        }
-
-        item {
-            MindFlowCard {
-                SectionTitle("开发上下文图谱", "用户 · 项目 · 需求 · 任务 · 文件 · 测试 · 决策")
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MindFlowBg, RoundedCornerShape(10.dp))
-                        .padding(12.dp),
-                ) {
-                    Text(
-                        "用户\n  └─ 负责 → Aurora 支付平台\n" +
-                            "       ├─ 需求 v2.4 → MF-2041 部分退款\n" +
-                            "       ├─ 需求叠加规则 → MF-2042 优惠券\n" +
-                            "       └─ 决策 DR-012 → 约束 2 个任务\n\n" +
-                            "MF-2041 → refund/services.py → test_partial_refund\n" +
-                            "MF-2042 → checkout/selectors.py → test_coupon_stack",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MindFlowTextSecondary,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 18.sp,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
                 Text(
-                    "推测关系会明确标记为“待确认”，不会被当作确定依赖。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
+                    error,
+                    color = MindFlowRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MindFlowRed.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 )
             }
         }
@@ -170,8 +139,8 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
-                    selected = kindFilter == null,
-                    onClick = { kindFilter = null },
+                    selected = categoryFilter == null,
+                    onClick = { categoryFilter = null },
                     label = { Text("全部") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MindFlowCyan.copy(alpha = 0.16f),
@@ -180,17 +149,51 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                         containerColor = MindFlowSurface,
                     ),
                 )
-                MemoryKind.entries.forEach { kind ->
+                MemoryCategory.entries.forEach { category ->
                     FilterChip(
-                        selected = kindFilter == kind,
-                        onClick = { kindFilter = kind },
-                        label = { Text(kind.label) },
+                        selected = categoryFilter == category,
+                        onClick = { categoryFilter = category },
+                        label = { Text(category.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MindFlowCyan.copy(alpha = 0.16f),
                             selectedLabelColor = MindFlowCyan,
                             labelColor = MindFlowTextTertiary,
                             containerColor = MindFlowSurface,
                         ),
+                    )
+                }
+            }
+        }
+
+        if (memoryBusy && memories.isEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MindFlowCyan,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("正在加载记忆…", color = MindFlowTextTertiary, fontSize = 11.sp)
+                }
+            }
+        } else if (filtered.isEmpty()) {
+            item {
+                MindFlowCard {
+                    Text(
+                        if (memories.isEmpty()) {
+                            "还没有长期记忆。与 AI 对话后会自动提取，也可以点击右上角手动添加。"
+                        } else {
+                            "当前分类下没有记忆。"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MindFlowTextSecondary,
                     )
                 }
             }
@@ -206,7 +209,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
     if (addOpen) {
         AlertDialog(
             onDismissRequest = { addOpen = false },
-            title = { Text("添加项目记忆") },
+            title = { Text("添加长期记忆") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     OutlinedTextField(
@@ -217,13 +220,16 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("类型", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(MemoryKind.FACT, MemoryKind.DECISION, MemoryKind.PREFERENCE).forEach { kind ->
+                    Text("分类", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MemoryCategory.entries.forEach { category ->
                             FilterChip(
-                                selected = draftKind == kind,
-                                onClick = { draftKind = kind },
-                                label = { Text(kind.label, fontSize = 10.sp) },
+                                selected = draftCategory == category,
+                                onClick = { draftCategory = category },
+                                label = { Text(category.label, fontSize = 10.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MindFlowCyan.copy(alpha = 0.16f),
                                     selectedLabelColor = MindFlowCyan,
@@ -234,7 +240,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                         }
                     }
                     Text(
-                        "手动添加的记忆会参与后续任务检索，请确保来源明确。",
+                        "记忆会写入后端并参与后续对话检索，请确保内容不包含敏感凭证。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MindFlowTextTertiary,
                     )
@@ -244,16 +250,16 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                 Button(
                     onClick = {
                         if (draft.isNotBlank()) {
-                            viewModel.addMemory(draft.trim(), draftKind)
+                            viewModel.addMemory(draft.trim(), draftCategory)
                             addOpen = false
                         }
                     },
-                    enabled = draft.isNotBlank(),
+                    enabled = draft.isNotBlank() && !memoryBusy,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
                         contentColor = MindFlowBg,
                     ),
-                ) { Text("添加记忆") }
+                ) { Text("保存到后端") }
             },
             dismissButton = {
                 TextButton(onClick = { addOpen = false }) { Text("取消") }
@@ -270,7 +276,11 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                 Column {
                     Text(memory.content, style = MaterialTheme.typography.bodySmall, color = MindFlowTextSecondary)
                     Spacer(Modifier.height(4.dp))
-                    Text("删除后不会再参与任务检索，此操作无法撤销。", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+                    Text(
+                        "删除会在服务端执行软删除，之后不再参与检索；此操作无法在客户端撤销。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MindFlowTextTertiary,
+                    )
                 }
             },
             confirmButton = {
@@ -292,20 +302,26 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
 private fun MemoryCard(memory: MemoryItem, onDelete: () -> Unit) {
     MindFlowCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Chip(memory.kind.label, memoryKindColor(memory.kind))
+            Chip(memory.category?.label ?: memory.kind.label, memoryKindColor(memory.kind))
             Spacer(Modifier.width(5.dp))
             Chip(
                 memory.status.label,
                 when (memory.status) {
                     MemoryStatus.ACTIVE -> MindFlowGreen
                     MemoryStatus.CONFLICT -> MindFlowAmber
+                    MemoryStatus.ARCHIVED, MemoryStatus.SUPERSEDED -> MindFlowAmber
                     MemoryStatus.EXPIRED -> MindFlowTextTertiary
                 },
             )
             Spacer(Modifier.weight(1f))
             Text(memory.id, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
             IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除记忆", tint = MindFlowTextTertiary, modifier = Modifier.size(15.dp))
+                Icon(
+                    Icons.Outlined.DeleteOutline,
+                    contentDescription = "删除记忆",
+                    tint = MindFlowTextTertiary,
+                    modifier = Modifier.size(15.dp),
+                )
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -316,7 +332,13 @@ private fun MemoryCard(memory: MemoryItem, onDelete: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(3.dp),
-            color = if (memory.credibility > 0.85f) MindFlowGreen else if (memory.credibility > 0.65f) MindFlowAmber else MindFlowTextTertiary,
+            color = if (memory.credibility > 0.85f) {
+                MindFlowGreen
+            } else if (memory.credibility > 0.65f) {
+                MindFlowAmber
+            } else {
+                MindFlowTextTertiary
+            },
             trackColor = MindFlowLine,
         )
         Spacer(Modifier.height(5.dp))

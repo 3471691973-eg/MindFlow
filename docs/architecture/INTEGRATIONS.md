@@ -1,7 +1,7 @@
 # 外部平台接入设计
 
-> 状态：已设计（2026-12-11 Android-first 校正）；**平台能力全部为待验证**（截至 2026-12-11 未做真实账号联调）
-> 相关：[总体架构](OVERVIEW.md) · [安全规范](../security/SECURITY.md) · [API 契约](../api/API_CONVENTIONS.md) · [ADR-0008](../decisions/0008-android-first-message-collection.md)
+> 状态：已设计（2026-12-11 DWS 核心校正）；**DWS 源码已审计；Android 迁移与企业能力待验证**
+> 相关：[总体架构](OVERVIEW.md) · [安全规范](../security/SECURITY.md) · [API 契约](../api/API_CONVENTIONS.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)
 
 ---
 
@@ -10,24 +10,24 @@
 1. **适配器隔离**：每个平台一个适配器，输出统一的 `NormalizedMessage`。核心业务不得出现平台专有字段判断。
 2. **能力诚实**：只写已验证的能力；未验证的标注“待验证”，并记录验证条件。
 3. **最小权限**：只申请完成当前功能所需的最小 scope；宁可不做，不多要权限。
-4. **凭证不出后端**：平台 Secret、access token 只存后端，应用层加密；日志和 API 响应永不回显。
+4. **凭证最小化**：DWS 的钉钉 token 只存 Android Keystore，**不上传 MindFlow 后端**；后端只保存 DeepSeek Key 和必要配置。日志和 API 响应永不回显凭证。
 5. **Webhook 必验签**：验签、防重放、限制时间窗；失败的请求不进入业务逻辑。
 6. **失败可观测**：同步记录保存状态、错误码、时间；不静默吞错。
 
-### 1.1 运行环境与方向校正（2026-12-11）
+### 1.1 运行环境与方向校正（2026-12-11，ADR-0009）
 
 **审计事实**：
 
-- 本仓库**不存在** PC / Windows 钉钉消息读取实现。`backend/apps/integrations/`、`backend/apps/external_messages/`、`backend/apps/tasks/` 均只有 `apps.py`；全仓库没有 Windows API、DLL、`pywin32`、`uiautomation`、桌面客户端 Hook 或钉钉本地数据库读取代码。
-- Android 目前也只有骨架：没有 `NotificationListenerService`、没有 `collector/` 包、没有 WorkManager 依赖，Manifest 仅声明 `INTERNET`。
-- 文档中的钉钉 OpenAPI / DWS / Webhook 均为**设计假设或待验证项**，不是既有实现。
+- **外部 DWS 已确认存在**：[DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)，Go 项目，Apache 2.0；已具备历史消息读取、实时订阅、OAuth/token 刷新、分页去重、SafeChat 解密。
+- **MindFlow 仓库内没有 DWS 代码**：`backend/apps/integrations/`、`external_messages/`、`tasks/` 仍只有 `apps.py`；Android 也只有骨架，没有 `collector/`、`NotificationListenerService`、WorkManager 依赖。
+- 不能再说“不存在可迁移的钉钉读取项目”；正确说法是“DWS 在外部仓库，是首选技术基础”。
 
 **方向**：
 
-1. 消息采集以 **Android 手机**为运行环境；PC / Windows 仅用于开发与本地基础设施。
-2. 不假设存在可迁移的 PC 读取器；若未来在仓库外发现相关实现，先单独审计，不得直接宣称可移植。
-3. Android 采集只使用官方、用户可见、可撤销的能力：通知监听、系统分享；官方 SDK / 开放平台接口须先验证。
-4. 采集范围由用户选择；默认不采集第三方应用；通知监听不是完整聊天记录。
+1. 最终采集运行环境是 **Android 手机**；PC / Windows 用于开发与 DWS 研究。
+2. **DWS 历史消息 + 实时订阅是核心**；Android 通知监听/系统分享是补充能力，不得替代 DWS。
+3. Android 迁移路线未验证：DWS 有 OpenHarmony/ARM64 先例，但**没有 Android 构建目标**；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 均需 spike。
+4. 采集范围由用户选择（指定群聊/私聊），默认不采集全部聊天；认证只走 DWS 官方流程。
 5. 现有 `/api/v1/` 契约保持稳定；缺口字段先记录，不静默新增。
 
 ---
@@ -37,60 +37,113 @@
 > 下表是**待验证假设**，不是承诺。任何“支持/不支持”的结论都必须附验证记录。
 > 验证记录模板见第 7 节。
 
-| 能力 | Android 通知监听 | Android 系统分享 | 钉钉 | 飞书 |
+| 能力 | Android 通知监听 | Android 系统分享 | DWS（历史 + 实时） | 飞书 |
 | --- | --- | --- | --- | --- |
-| 触发方式 | 系统通知到达 | 用户主动分享 | 机器人事件 / OpenAPI / DWS（待验证） | 事件订阅 / OpenAPI |
-| 能拿到用户私人聊天全量 | 否 | 否 | **待验证（通常否）** | **待验证（通常否）** |
-| 能由用户选择指定群聊/私聊 | **部分**：只能按通知中的会话标题/包名过滤；未通知或历史消息不可得 | 否（用户逐次分享） | 待验证（取决于权限/机器人所在会话） | 待验证 |
-| 能拿到机器人所在群消息 | 否（只看通知摘要） | 否 | 待验证 | 待验证 |
-| 能拿到 @机器人 的消息 | 否 | 否 | 待验证 | 待验证 |
-| 历史消息回溯 | 否 | 否 | 待验证（可能受企业存档能力限制） | 待验证（受权限限制） |
-| 需要企业管理员审批 | 否 | 否 | 视应用类型 | 视应用类型 |
-| 需要用户授予系统权限 | 是（通知使用权） | 否（每次分享） | 否 | 否 |
-| 内容完整性 | 可能被截断/折叠 | 用户选择的内容 | 取决于 API | 取决于 API |
-| 离线可用 | 是（本地先存） | 是（本地预览） | 否 | 否 |
+| 触发方式 | 系统通知到达 | 用户主动分享 | CLI/MCP 拉取 + Stream WebSocket | 事件订阅 / OpenAPI |
+| 能拿到用户私人聊天全量 | 否 | 否 | **待验证**；取决于授权、企业策略、搜索权益 | 待验证 |
+| 能由用户选择指定群聊/私聊 | **部分**：只能按通知中的会话标题/包名过滤 | 否（用户逐次分享） | **支持指定会话**（`chat message list` / `list-all` / `by-sender` / `group`），权限待验证 | 待验证 |
+| 能拿到机器人所在群消息 | 否（只看通知摘要） | 否 | 支持指定群（DWS 以用户身份读取，非机器人） | 待验证 |
+| 能拿到 @我 的消息 | 否 | 否 | 支持（`list-mentions`、`+listen-im --kind at-me`） | 待验证 |
+| 历史消息回溯 | 否 | 否 | **支持**（分页、游标、去重、完整性标记） | 待验证 |
+| 实时消息订阅 | 否 | 否 | **支持**（`event +listen-im`，NDJSON，重连 1s–30s） | 待验证 |
+| 加密消息正文 | 否 | 否 | SafeChat CGO 可尝试；Issue #1091 需目标企业实测 | 待验证 |
+| 附件/媒体 | 否 | 用户分享 | `mediaId` 可下载；`fileId` 需其它命令；类型有限 | 待验证 |
+| 需要企业管理员审批 | 否 | 否 | 视应用类型/权限 | 视应用类型 |
+| 需要用户授予系统权限 | 是（通知使用权） | 否（每次分享） | 否（OAuth/设备授权） | 否 |
+| 内容完整性 | 可能被截断/折叠 | 用户选择的内容 | 分页/解密失败会标记 `partial`；不保证全量 | 取决于 API |
+| 离线可用 | 是（本地先存） | 是（本地预览） | 部分（本地缓存；实时需网络） | 否 |
 
-已知事实（不依赖平台 API）：
+已知事实：
 
-- Android `NotificationListenerService` 只能读取**通知**，不能读取应用内聊天历史；通知内容可能被系统或应用折叠、截断，用户也可能关闭通知。
+- **DWS 是外部 Go 项目**：历史读取与实时订阅都有源码实现（详见 §2.2），但企业权限、消息加密、搜索权益、附件访问仍需实测。
+- Android `NotificationListenerService` 只能读取**通知**，不能读取应用内聊天历史；通知可能被折叠、截断或关闭，**只能作为补充**。
 - Android Sharesheet 只能处理用户**主动分享**的内容，不能后台抓取。
-- 因此，**Android 本地采集是 MVP 最可靠的信息入口**；平台 OpenAPI 是增强，不是前置条件。
+- 因此 MVP 应以 **DWS 历史 + 实时**为核心，通知/分享作为降级路径；不能再用“通知监听是最可靠入口”作为结论。
 
 ### 2.1 采集范围与用户授权模型
 
-产品要求支持“用户选择指定群聊、指定私聊，不默认采集所有聊天”。在 Android 通知监听路径下，必须区分**访问能力**与**过滤策略**：
+产品要求“用户选择指定群聊、指定私聊，不默认采集所有聊天”。DWS 路径与通知监听路径的能力不同：
 
-| 层级 | 能做到 | 不能做到 |
+| 路径 | 能做到 | 不能做到 |
 | --- | --- | --- |
-| 来源包允许列表 | 用户选择启用哪些应用（如钉钉、飞书）；默认关闭 | 不能读取未产生通知的消息 |
-| 会话过滤 | 按通知标题/发送者/会话名匹配用户配置的群聊或私聊关键词 | 不能读取被用户关闭通知、被系统折叠或应用未发出的消息 |
-| 内容范围 | 只处理通知中实际出现的标题/正文/大文本 | 不能补全应用内历史、撤回消息或未通知内容 |
-| 授权撤销 | 用户可随时关闭监听、删除本地缓存、停止上传 | 已上传数据需通过删除接口单独清理 |
+| DWS 历史读取 | 授权后按会话 ID 读取历史；支持分页、游标、去重、完整性标记 | 不能绕过企业权限、消息加密、搜索权益；不能保证全量 |
+| DWS 实时订阅 | 按 `kind/chat-id/sender` 订阅指定范围；NDJSON；断线重连 | 不能订阅未授权范围；长连接受 Android 后台限制 |
+| 会话选择 | 通过 DWS 的群/会话查询命令列出候选，用户选择后保存 conversation_id 允许列表 | 不默认拉取所有会话；不在服务端保存钉钉 token |
+| 通知监听（补充） | 按通知标题/来源包做过滤 | 不能读取历史、未通知消息或被关闭的通知 |
+| 授权撤销 | 用户可退出 DWS 授权、删除本地缓存与游标 | 已上传数据需通过 MindFlow 删除接口清理 |
 
 实现约束：
 
-1. 允许列表保存在 Android 本地（DataStore/Room），默认空；不得在服务端默认开启任何来源。
-2. 过滤发生在写入 outbox 之前；未命中允许列表的通知直接丢弃，不产生上传请求。
-3. 服务端只接收已经过用户授权的条目；不提供“按用户拉取全量消息”的接口。
-4. 不得用无障碍服务、Hook、Root 或破解协议绕过钉钉权限；官方 Android SDK / 开放平台接口须先验证。
-5. 产品文案必须写明：通知监听只能采集通知文本，可能不完整；用户选择范围不等于保证采集到该会话的全部消息。
+1. 允许列表（群/私聊 conversation_id）保存在 Android 本地（Room/DataStore），默认空；不得在服务端默认开启全量。
+2. DWS 的历史读取与实时订阅都只使用用户选择的会话；范围外不请求、不上传。
+3. **钉钉 token 只存 Android Keystore**；MindFlow 后端不接收、不保存钉钉 token。
+4. 不使用无障碍服务、Hook、Root 或破解协议绕过钉钉权限；只走 DWS 官方授权。
+5. 加密消息无法解密时，返回稳定错误/状态并标记 `partial`；不得用通知文本伪造正文。
+6. 产品文案必须写明：DWS 能力受企业权限、消息加密、搜索权益限制；用户选择范围不等于保证全量。
 
-### 关于钉钉 DWS
+### 2.2 DWS 源码审计（2026-12-11）
 
-**本仓库没有 DWS 实现，也不确认其运行环境（可能是桌面 / CLI 工具）。** 不得假设它能在 Android 运行，或能从 PC 直接移植；在官方文档与实际测试完成前，只能作为研究项，不能作为采集方案。
+**项目身份**
 
-需要先验证 Dingtalk Workspace CLI（DWS）的以下事项：
+| 项 | 值 |
+| --- | --- |
+| 名称 | DingTalk Workspace CLI（DWS） |
+| GitHub | https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli |
+| 审计提交 | `6d7c05c95429d3cbdfd95fa8afaeea5c975f6032` |
+| 语言/模块 | Go 1.26.7；`github.com/DingTalk-Real-AI/dingtalk-workspace-cli` |
+| 许可证 | Apache License 2.0 |
 
-- 获取渠道、许可证、部署环境与版本要求。
-- 认证/授权模型：个人账号、企业应用、管理员授权分别能做什么。
-- 能力边界：能否读取目标会话消息、历史消息、@ 消息，还是只能发送/管理。
-- 回调/事件机制、速率限制、数据保留与合规要求。
-- 与官方开放平台（机器人、事件订阅、企业内部应用）的能力差异。
+**历史消息读取**（`internal/helpers/chat.go`、`internal/shortcut/chat/chat_message.go`、`internal/shortcut/chatmsg/`）：
 
-在验证完成前：
+- `chat message list`：`list_conversation_message_v2` / `list_individual_chat_message`；
+- `chat message list-all`：`search_messages_by_time_range`；
+- `chat message list-by-sender`：`search_messages_by_sender`；
+- `chat message list-mentions`：`search_at_me_message`；
+- `chat thread list-replies`：`list_topic_replies`；
+- `chat message search`：`search_messages_by_keyword`。
 
-- 不得在文档、Demo 或对用户的说明中使用“DWS 已接入/支持读取消息”的表述。
-- 若 DWS 不可用或不满足需求，退回官方开放平台能力，并如实记录限制。
+分页与完整性（`internal/helpers/chat_message_page_all.go`）：
+
+- 服务端毫秒 `nextCursor` → 下一次 `time` 边界；按稳定 `messageId` 去重；
+- 输出 `complete`、`hasMore`、`nextPage`、`stopReason`、`truncatedByPageLimit`；
+- 游标停滞/缺 `hasMore`/当前页为空时，不把部分结果称为完整。
+
+**实时订阅**（`internal/app/event_listen_im.go`、`internal/event/source/`）：
+
+- `event +listen-im --kind at-me|sender|group|all-direct|all-group`；
+- `--events message|reaction|read|recall`；输出 NDJSON；
+- 使用 `github.com/open-dingtalk/dingtalk-stream-sdk-go` + `gorilla/websocket`；
+- ticket endpoint 建连；重连退避 1s–30s；401 尝试刷新 token；`internal/event/dedup/lru.go` 去重。
+
+**认证与凭证**（`internal/app/auth_command.go`、`internal/auth/`、`internal/keychain/`）：
+
+- OAuth / 扫码 / 设备流 / `--token`；`auth status/logout`；profile 管理；token 刷新；
+- macOS：System Keychain + AES-256-GCM；
+- Linux / OpenHarmony：文件 DEK + AES-256-GCM；
+- Windows：DPAPI + HKCU 注册表；
+- **没有 Android Keystore 实现**。
+
+**加密消息 / Issue #1091**：
+
+- `internal/msgcrypto/cipher_safechat.go`：SafeChat 仅在 `cgo && (darwin|linux|windows|openharmony) && (amd64|arm64)` 编译；其他平台走 `cipher_stub.go`（`ErrUnavailable`，fail-closed）。
+- 原生库目录只有 darwin/linux/openharmony/windows；**没有 Android**。
+- 读取路径按 policy 尝试 SafeChat + 钉钉批量解密；失败进入 `decryptFailures` 并标记 `partial`（`internal/shortcut/chatmsg/decrypt.go`）。
+- Issue #1091：报告企业加密会话只能拿元数据、正文不可读；**已关闭但关闭者是报告者本人、0 条公开评论、无可见维护者回复**；不能视为已修复。必须用目标企业、当前版本、真实加密会话重测。
+
+**附件**：
+
+- `internal/shortcut/chatmsg/chatmsg.go` 的 `Resources` 提取 `mediaId` / `fileId`，给出下载引用；
+- `chat message download-media` 只支持 `mediaId`（`internal/helpers/chat.go`），先取临时 URL 再 HTTP GET；
+- `fileId` 需钉盘/其它命令；图片/视频/语音等类型支持有限。
+
+**Android 相关结论**：
+
+- DWS 已有 `openharmony/arm64` 构建（`docs/openharmony.md`、`scripts/dev/build-openharmony.sh`），但**没有 Android 目标**；
+- `keychain_linux.go` 的 build tag 是 `linux || openharmony`，Android 不匹配 → 直接编译会缺 `platformGet/Set/Remove`；
+- `runtimepayload.LibraryName` 只接受 darwin/linux/windows；Android 不支持原生 payload；
+- 没有 gomobile/JNI/AAR 封装；长连接需要 Android 前台服务与电池优化策略。
+
+**结论**：DWS 的**源码能力已确认**；**Android 可运行性、企业权限、加密消息、附件完整性均待验证**。不得把“源码存在”写成“Android 已可用”，也不得用通知监听替代 DWS。
 
 ### 关于飞书
 
@@ -113,15 +166,15 @@
 
 ### 3.1 统一接口
 
-后端：`backend/apps/integrations/`
+**钉钉 DWS 核心不在后端运行。** Android 侧新增 `collector/dws/`：Kotlin 壳 + DWS 核心（候选 Go 原生库/JNI）；后端只接收标准化后的消息。`backend/apps/integrations/` 仅保留未来平台 Webhook/连接管理的接口位置，不是 DWS 运行位置。
 
 ```
 apps/integrations/
 ├── base.py                 # PlatformAdapter 协议、NormalizedMessage
-├── dingtalk/
-│   ├── adapter.py          # 实现 PlatformAdapter
-│   ├── client.py           # OpenAPI/DWS 调用封装
-│   ├── auth.py             # token 获取与刷新
+├── dingtalk/               # 未来平台 Webhook/OAuth 预留；DWS 核心运行在 Android
+│   ├── adapter.py          # 实现 PlatformAdapter（非 DWS 运行位置）
+│   ├── client.py           # 仅后端侧平台调用
+│   ├── auth.py             # 仅后端侧平台凭证
 │   └── webhook.py          # 验签与事件解析
 ├── feishu/
 │   ├── adapter.py
@@ -155,56 +208,82 @@ received_at（UTC）
 metadata（平台原始字段，白名单）
 ```
 
-### 3.2 Android 采集层
+### 3.2 Android 采集层（DWS 核心 + 通知/分享补充）
 
-`android/.../collector/notification/` 与 `collector/share/` 产出与契约一致的 `ingest` 条目：
+```
+android/.../collector/
+├── dws/                 # 核心：Kotlin Adapter + DWS Go 核心（JNI/gomobile）
+│   ├── auth/            # DWS 授权、token 刷新、Keystore 凭证
+│   ├── history/         # 指定会话历史拉取、游标、去重
+│   ├── realtime/        # Stream 订阅、重连、前台服务
+│   ├── parse/           # 消息解析、标准化、加密状态
+│   └── scope/           # 用户选择群聊/私聊的允许列表
+├── notification/        # 补充：NotificationListenerService
+└── share/               # 补充：ACTION_SEND
+```
 
-- `source`：`android_notification` / `android_share`
-- `external_id`：`<source>:<package>:<stable_hash>`
-- `client_message_id`：客户端 UUID，用于幂等
-- 不把原始 `Bundle` 全量上传；只保留白名单字段。
-- 钉钉相关解析与范围过滤可放在 `collector/dingtalk/`（或 `collector/notification/dingtalk/`），复用同一 outbox 与上传通道，不新建第二套网络栈。
-- 允许列表（来源包、群聊、私聊、会话标题）在写入 outbox **之前**过滤；默认关闭。
-- 当前 Android 代码尚未实现上述 collector；这里是设计约束，不是既有功能。
+DWS 路径产出：
+
+- `source`：`dingtalk`（表示 DWS 采集，不是通知）；
+- `external_id`：DWS 消息 ID（缺失时稳定哈希）；
+- `client_message_id`：客户端 UUID，用于上传幂等；
+- `conversation_id`、`sender_id/name`、`content/type`、`received_at`、`metadata` 白名单；
+- 历史与实时共用同一 Room outbox / WorkManager 上传通道，不新建第二套网络栈；
+- 加密消息无法解密时保留 `encryptionState`/失败原因，正文不伪造。
+
+补充路径产出（仅 DWS 不可用/未授权时）：
+
+- `source`：`android_notification` / `android_share`；
+- `external_id`：`<source>:<package>:<stable_hash>`；
+- 只保留通知/分享的白名单字段；不把原始 `Bundle` 全量上传。
+
+约束：
+
+- 允许列表（conversation_id）在写入 outbox **之前**过滤；默认空。
+- DWS 历史与实时分别验收；不能只完成一条。
+- 当前 Android 代码尚未实现 DWS/通知/分享 collector；这里是设计约束，不是既有功能。
+- 不做无障碍/Hook/Root；只走 DWS 官方授权。
 
 ### 3.3 凭证管理
 
-- Android 不保存钉钉/飞书 Secret。
-- 后端 `platform_connections.credentials_encrypted` 使用 Fernet（`FIELD_ENCRYPTION_KEY`）加密。
-- 支持密钥轮换：`FIELD_ENCRYPTION_KEY_PREVIOUS` 用于解密旧数据，再重新加密。
+- **DWS 的钉钉 token 只存 Android Keystore**；不上传 MindFlow 后端；不复制 Windows DPAPI 注册表/凭证文件。
+- DWS 现有 Keychain 仅覆盖 macOS/Linux/OpenHarmony/Windows；Android 需要新增 Keystore/文件 DEK 后端（待验证）。
+- 后端 `platform_connections.credentials_encrypted` 仅用于未来飞书/其它平台连接；**不承载钉钉用户 token**。
 - 响应中永不返回 Secret；只返回连接状态、账号显示名、最近验证时间。
-- 日志中禁止打印凭证、token、签名原文。
+- 日志中禁止打印凭证、token、签名原文；退出登录时清理本地 token/DEK 与缓存。
 
 ---
 
 ## 4. 接入流程
 
-### 4.1 钉钉（目标流程，待验证）
+### 4.1 钉钉 DWS（目标流程，待验证）
 
 ```mermaid
 sequenceDiagram
   participant User as 用户
-  participant App as Android
-  participant API as Django
+  participant App as Android MindFlow
+  participant DWS as DWS 核心
   participant DT as 钉钉
+  participant API as Django
   participant DB as PostgreSQL
 
-  User->>App: 在设置页添加钉钉连接
-  App->>API: POST /integrations/connections
-  API->>DB: 加密保存凭证，状态 pending
-  API->>DT: 获取/校验 token（具体方式待验证）
-  DT-->>API: 成功/失败
-  API->>DB: 状态 active/error
-  API-->>App: 连接状态（不含凭证）
-  DT->>API: Webhook 事件（验签）
-  API->>DB: 规范化入库 + 异步分析
+  User->>App: 发起钉钉授权
+  App->>DWS: 官方 OAuth / 设备流
+  DWS->>DT: 认证
+  DT-->>DWS: token
+  DWS-->>App: token 存 Android Keystore（不上传后端）
+  User->>App: 选择指定群聊/私聊
+  App->>DWS: chat message list / event +listen-im
+  DWS-->>App: 历史消息 / 实时事件（NDJSON）
+  App->>API: POST /messages/ingest（标准化 + 去重键）
+  API->>DB: 幂等入库 + 异步 AI
 ```
 
 前置条件：
 
-- 明确应用类型（企业内部应用/机器人/第三方应用）与可用 API。
-- 企业管理员授权、IP 白名单、回调地址备案（如平台要求）。
-- 确认是否支持目标会话类型、是否能读取历史、速率限制。
+- DWS Android 适配 spike 通过（编译、Keychain、SafeChat、长连接）。
+- 企业权限允许读取目标会话；消息加密策略与搜索权益已确认。
+- 用户明确选择会话范围；默认不采集全部聊天。
 
 ### 4.2 飞书（目标流程，待验证）
 
@@ -246,8 +325,8 @@ sequenceDiagram
 
 | 统一字段 | 现有契约 / 模型字段 | 状态 |
 | --- | --- | --- |
-| `platform` | `source`（`android_notification` / `android_share` / `dingtalk` / `feishu`）；平台来源另有 `message_sources.kind`、`platform_connections.platform` | 已有；注意“采集通道”与“平台”语义不同 |
-| `conversation_id` | `external_messages.conversation_id` | 已有；MVP 通知/分享可能为空 |
+| `platform` | `source`（`android_notification` / `android_share` / `dingtalk` / `feishu`）；`dingtalk` 表示 DWS 采集；平台来源另有 `message_sources.kind`、`platform_connections.platform` | 已有；注意“采集通道”与“平台”语义不同 |
+| `conversation_id` | `external_messages.conversation_id` | 已有；DWS 可提供；通知/分享可能为空 |
 | `conversation_type` | — | **缺口**：当前契约无群聊/私聊字段；需契约 + 迁移后才能落库 |
 | `message_id` | `external_id`（平台/采集端稳定 ID） | 已有 |
 | `sender_id` | `external_messages.sender_id` | 已有；通知路径通常拿不到 |
@@ -269,10 +348,10 @@ sequenceDiagram
 
 ## 6. 安全与合规
 
-- Webhook 验签：签名、时间戳、随机数；拒绝过期请求（建议 5 分钟窗口）。
+- Webhook 验签（未来飞书/其它平台）：签名、时间戳、随机数；拒绝过期请求（建议 5 分钟窗口）。
 - 回调接口只接受平台来源；必要时限制 IP（平台 IP 段会变化，不能作为唯一手段）。
-- 平台 token 过期：标记连接 `expired`，暂停同步，提示用户重新授权。
-- 企业数据：遵守企业管理员授权范围；不跨会话、不跨用户读取。
+- **DWS 钉钉 token**：只存 Android Keystore；过期由 Adapter 刷新，失败提示重新授权；**不上传 MindFlow 后端**；不复制 Windows DPAPI 凭证。
+- 企业数据：遵守企业管理员授权范围；不跨会话、不跨用户读取；只采集用户选择的会话。
 - 个人信息保护：采集内容用于用户本人服务；提供删除能力；AI 传输最小化。
 - 平台条款：确认是否允许将消息内容传给第三方模型（DeepSeek）。**这是上线前必须确认的合规项。**
 - 用户可见的隐私说明必须写明：采集哪些数据、存多久、发送给谁（模型供应商）、如何删除。
@@ -323,8 +402,10 @@ sequenceDiagram
 
 ## 9. 当前结论
 
-- **消息采集运行环境是 Android 手机**；PC / Windows 仅用于开发，仓库内不存在可迁移的 PC 钉钉读取实现。
-- Android 通知监听与系统分享是 MVP 可依赖的采集方式，但受系统与用户设置限制；用户选择范围只是过滤策略，不等于能读取该会话的全部或历史消息。
-- 钉钉/飞书能否读取真实消息，**必须在目标企业实际验证**；不能以接口存在推断能力；DWS 的运行环境与 Android 可用性未验证。
-- 平台接入在 MVP 中的定位：先完成连接管理、适配器骨架、Webhook 验签和可行性验证；真实消息读取按验证结果决定是否进入 P0/P1。
-- 详细排期见 [MVP_ROADMAP.md](../MVP_ROADMAP.md)。
+- **最终采集运行环境是 Android 手机**；PC / Windows 用于开发与 DWS 研究。
+- **DWS 是钉钉采集核心**：外部 Go 项目已具备历史消息读取与实时订阅源码；MindFlow 仓库内没有 DWS 代码。不能再说“不存在可迁移项目”。
+- **Android 迁移未验证**：没有 Android 构建目标；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 都需要 spike。
+- **通知监听/系统分享是补充**：不能替代 DWS，也不能描述为完整聊天记录。
+- **企业加密消息（Issue #1091）必须重测**：无法解密时标记 `partial`，不伪造正文。
+- 平台接入在 MVP 中的定位：DWS 适配层优先；飞书/其它平台按需验证；真实消息能力以目标企业实测为准。
+- 详细排期见 [MVP_ROADMAP.md](../MVP_ROADMAP.md) 与 [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)。

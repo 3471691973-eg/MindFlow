@@ -2,7 +2,7 @@
 
 > 状态：Windows 开发机已完成真实联调；**生产 4 核/4GB 服务器尚未部署**
 > 最后更新：2026-12-11
-> 说明：本文的 Windows 仅指**开发机**；消息采集运行环境是 Android 手机，不是 Windows。
+> 说明：本文的 Windows 仅指**开发机**；DWS 可在 Windows 上研究，但最终消息采集运行环境是 Android 手机。
 > 相关：[记忆模块](../modules/memory.md) · [E2E 测试报告](../MEMORY_E2E_TEST_REPORT.md) · [性能报告](../MEMORY_PERFORMANCE_REPORT.md) · [Embedding 服务](../../backend/tools/embed_server/README.md)
 
 ## 1. 版本与实测基线

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,18 +56,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.mindflow.app.data.model.SessionState
+import com.mindflow.app.data.model.UserProfile
 import com.mindflow.app.ui.screens.ApprovalsScreen
 import com.mindflow.app.ui.screens.AssistantScreen
 import com.mindflow.app.ui.screens.DailyBriefScreen
 import com.mindflow.app.ui.screens.DeliveryScreen
 import com.mindflow.app.ui.screens.DevicesScreen
 import com.mindflow.app.ui.screens.ExecutionScreen
+import com.mindflow.app.ui.screens.LoginScreen
 import com.mindflow.app.ui.screens.MemoryScreen
 import com.mindflow.app.ui.screens.MessagesScreen
 import com.mindflow.app.ui.screens.ProfileScreen
@@ -131,11 +136,28 @@ private val drawerGroups = listOf(
 fun MindFlowApp() {
     val navController = rememberNavController()
     val viewModel: MindFlowViewModel = viewModel()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+
+    when (session) {
+        SessionState.Checking -> {
+            SessionLoading()
+            return
+        }
+
+        SessionState.LoggedOut -> {
+            LoginScreen(viewModel = viewModel)
+            return
+        }
+
+        is SessionState.LoggedIn -> Unit
+    }
+
+    val user = (session as SessionState.LoggedIn).user
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.ASSISTANT
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var entered by rememberSaveable { mutableStateOf(false) }
+    var entered by rememberSaveable(user.id) { mutableStateOf(false) }
 
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val closeDrawer: () -> Unit = { scope.launch { drawerState.close() } }
@@ -158,7 +180,11 @@ fun MindFlowApp() {
     }
 
     if (!entered) {
-        WelcomeScreen(viewModel = viewModel, onEnter = { entered = true })
+        WelcomeScreen(
+            viewModel = viewModel,
+            userName = user.displayName,
+            onEnter = { entered = true },
+        )
         return
     }
 
@@ -174,6 +200,7 @@ fun MindFlowApp() {
             ) {
                 DrawerContent(
                     currentRoute = route,
+                    user = user,
                     onNavigate = navigate,
                     onClose = closeDrawer,
                 )
@@ -185,6 +212,7 @@ fun MindFlowApp() {
             topBar = {
                 MindFlowTopBar(
                     title = titleFor(route),
+                    initial = user.displayInitial,
                     showBack = route == Routes.TASK_DETAIL,
                     onBack = { navController.popBackStack() },
                     onMenu = openDrawer,
@@ -230,6 +258,7 @@ fun MindFlowApp() {
 @Composable
 private fun DrawerContent(
     currentRoute: String,
+    user: UserProfile,
     onNavigate: (String) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -319,12 +348,26 @@ private fun DrawerContent(
                 Modifier.size(32.dp).background(MindFlowMint, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("林", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    user.displayInitial,
+                    color = MindFlowInk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                )
             }
             Spacer(Modifier.width(8.dp))
             Column {
-                Text("林深", color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("个人版 · Aurora", color = MindFlowTextTertiary, fontSize = 9.sp)
+                Text(
+                    user.displayName,
+                    color = MindFlowText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    "个人版 · ${user.timezone}",
+                    color = MindFlowTextTertiary,
+                    fontSize = 9.sp,
+                )
             }
         }
     }
@@ -333,6 +376,7 @@ private fun DrawerContent(
 @Composable
 private fun MindFlowTopBar(
     title: String,
+    initial: String,
     showBack: Boolean,
     onBack: () -> Unit,
     onMenu: () -> Unit,
@@ -382,9 +426,29 @@ private fun MindFlowTopBar(
                 .background(MindFlowMint, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text("林", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(initial, color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
         Spacer(Modifier.width(6.dp))
+    }
+}
+
+@Composable
+private fun SessionLoading() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MindFlowBg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                strokeWidth = 2.dp,
+                color = MindFlowMint,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("正在恢复登录状态…", color = MindFlowTextTertiary, fontSize = 11.sp)
+        }
     }
 }
 

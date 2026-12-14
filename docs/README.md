@@ -2,7 +2,7 @@
 
 本目录是 MindFlow 的唯一文档中心。任何新文档都必须能从本页或上下游文档到达。
 
-> **方向校正（2026-12-11）**：消息采集的运行环境是 **Android 手机**；PC / Windows 仅用于开发。仓库内不存在 PC / Windows 钉钉读取实现，不得假设存在可迁移代码。详见 [ADR-0008](decisions/0008-android-first-message-collection.md)。
+> **方向校正（2026-12-11）**：最终消息采集运行环境是 **Android 手机**；PC / Windows 用于开发与 DWS 研究。外部项目 **DWS**（DingTalk Workspace CLI，Go）是钉钉历史消息与实时订阅的核心技术来源；MindFlow 仓库内没有 DWS 代码。详见 [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md)。
 
 ## 阅读路径
 
@@ -30,8 +30,8 @@
 
 | 路径 | 内容 | 状态 |
 | --- | --- | --- |
-| `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计（2026-12-11 Android-first 校正） |
-| `architecture/INTEGRATIONS.md` | 钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（Android-first；平台能力待验证） |
+| `architecture/OVERVIEW.md` | 系统架构、容器、流程、职责边界、失败处理 | 已设计（2026-12-11 DWS 核心校正） |
+| `architecture/INTEGRATIONS.md` | DWS/钉钉/飞书/Android 采集能力、适配器、验证记录 | 已设计（DWS 核心；Android 迁移待验证） |
 | `api/API_CONVENTIONS.md` | 认证、响应、错误码、分页、全部核心接口与示例 | 已设计（M1 已实现） |
 | `api/openapi.yaml` | drf-spectacular 生成的机器可读快照 | 已生成（2026-12-10） |
 | `database/DATABASE.md` | 数据库规范、ER、表结构、索引、去重、隔离 | 已设计（M1 表已实现，迁移待执行） |
@@ -49,11 +49,12 @@
 | `modules/INDEX.md` | 模块清单、状态、负责人、文档链接 | 维护中 |
 | `modules/_TEMPLATE.md` | 模块开发记录模板 | 已设计 |
 | `modules/project-scaffold.md` | M0 工程骨架实现与验证记录 | 已测试（真机通过） |
-| `modules/auth.md` | M1 用户认证实现记录 | 已测试（后端） |
-| `modules/ai-chat.md` | M1 AI 对话实现记录 | 已测试（后端 Mock） |
-| `modules/memory.md` | 长期记忆（自动写入 / Dreaming / 向量混合检索） | 已测试（后端 Mock + 真实 Qdrant/ONNX；真实模型按 E2E 报告） |
+| `modules/auth.md` | M1 用户认证实现记录 | 已测试（后端）；Android 登录页已实现（未联调） |
+| `modules/ai-chat.md` | M1 AI 对话实现记录 | 已测试（后端 Mock）；Android 对话页已接入（未联调） |
+| `modules/memory.md` | 长期记忆（自动写入 / Dreaming / 向量混合检索） | 已测试（后端 Mock + 真实 Qdrant/ONNX；Android 记忆页已接入，未联调） |
 | `decisions/0007-memory-automation-and-vector-recall.md` | 记忆自动化与向量召回决策 | 已确定 |
-| `decisions/0008-android-first-message-collection.md` | Android 手机作为消息采集入口；PC/Windows 仅开发 | 已确定 |
+| `decisions/0008-android-first-message-collection.md` | Android 手机作为消息采集入口；PC/Windows 仅开发 | 已被 ADR-0009 部分修订 |
+| `decisions/0009-dws-as-dingtalk-collection-core.md` | DWS 作为钉钉采集核心；Android 迁移路线待验证 | 已确定（DWS 核心）/ 待验证（Android 路线） |
 | `screenshots/preview/index.html` | 五页面 Robolectric JVM 渲染预览（非模拟器截图） | 已生成 |
 | `MVP_ROADMAP.md` | P0/P1/P2 范围、依赖、验收 | 已设计 |
 | `decisions/` | ADR 技术决策记录 | 已设计 |

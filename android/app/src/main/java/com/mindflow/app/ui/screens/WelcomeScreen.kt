@@ -87,6 +87,7 @@ import java.util.Locale
 @Composable
 fun WelcomeScreen(
     viewModel: MindFlowViewModel,
+    userName: String = "林深",
     onEnter: () -> Unit,
 ) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
@@ -236,7 +237,7 @@ fun WelcomeScreen(
                 }
                 Spacer(Modifier.height(9.dp))
                 Text(
-                    "你好，林深。",
+                    "你好，$userName。",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MindFlowText,
                 )

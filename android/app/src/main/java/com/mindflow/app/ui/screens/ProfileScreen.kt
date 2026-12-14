@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.MemoryStatus
+import com.mindflow.app.data.model.SessionState
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.MindFlowCard
@@ -53,6 +55,7 @@ import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
+import com.mindflow.app.ui.theme.MindFlowRed
 import com.mindflow.app.ui.theme.MindFlowSurface
 import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
 import com.mindflow.app.ui.theme.MindFlowText
@@ -66,10 +69,13 @@ fun ProfileScreen(
 ) {
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val user = (session as? SessionState.LoggedIn)?.user
     var autoExtract by remember { mutableStateOf(true) }
     var useMemory by remember { mutableStateOf(true) }
     var dailyBrief by remember { mutableStateOf(true) }
     var infoText by remember { mutableStateOf<String?>(null) }
+    var logoutConfirm by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
@@ -83,14 +89,23 @@ fun ProfileScreen(
                         .background(MindFlowMint, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("林", color = MindFlowInk, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        user?.displayInitial ?: "M",
+                        color = MindFlowInk,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("林深", style = MaterialTheme.typography.headlineMedium, color = MindFlowText)
+                    Text(
+                        user?.displayName ?: "未登录",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MindFlowText,
+                    )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "个人版 · Aurora 项目",
+                        user?.let { "@${it.username} · ${it.timezone}" } ?: "个人版",
                         style = MaterialTheme.typography.bodySmall,
                         color = MindFlowTextTertiary,
                     )
@@ -165,11 +180,16 @@ fun ProfileScreen(
                 }
                 MenuDivider()
                 MenuRow(Icons.Outlined.Lock, "隐私与数据", "采集范围、导出、删除数据") {
-                    infoText = "当前演示版本只使用本地 Mock 数据。正式版本将支持采集范围管理、数据导出、删除与账号注销。"
+                    infoText = "登录、AI 对话与长期记忆已接入后端；任务与消息仍为本地演示数据。" +
+                        "记忆可在记忆中心逐条删除。采集范围管理与账号注销将在后续版本开放。"
                 }
                 MenuDivider()
                 MenuRow(Icons.Outlined.Info, "关于 MindFlow", "版本 0.9.3 · 个人 AI 助手") {
-                    infoText = "MindFlow AI 0.9.3\n个人 AI 助手 MVP\n当前数据仅用于产品演示。"
+                    infoText = "MindFlow AI 0.9.3\n个人 AI 助手 MVP\n任务/消息为演示数据，对话与记忆来自后端。"
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.Logout, "退出登录", "清除本机令牌并返回登录页") {
+                    logoutConfirm = true
                 }
             }
         }
@@ -204,6 +224,35 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(onClick = { infoText = null }) {
                     Text("知道了", color = MindFlowMint)
+                }
+            },
+            containerColor = MindFlowSurface,
+        )
+    }
+
+    if (logoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { logoutConfirm = false },
+            title = { Text("退出登录？") },
+            text = {
+                Text(
+                    "本机的 access / refresh 令牌会被清除，并返回登录页。服务端保存的对话与记忆不会被删除。",
+                    color = MindFlowTextSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        logoutConfirm = false
+                        viewModel.logout()
+                    },
+                ) {
+                    Text("退出登录", color = MindFlowRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { logoutConfirm = false }) {
+                    Text("取消", color = MindFlowTextSecondary)
                 }
             },
             containerColor = MindFlowSurface,

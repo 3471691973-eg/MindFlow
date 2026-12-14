@@ -22,25 +22,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,33 +43,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.R
+import com.mindflow.app.data.model.ChatMessage
 import com.mindflow.app.data.model.EventStatus
 import com.mindflow.app.data.model.MemoryStatus
+import com.mindflow.app.data.model.SessionState
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
-import com.mindflow.app.ui.components.SourceChip
-import com.mindflow.app.ui.components.StatusChip
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowInk
-import com.mindflow.app.ui.theme.MindFlowLine
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
+import com.mindflow.app.ui.theme.MindFlowRed
 import com.mindflow.app.ui.theme.MindFlowSurface
-import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
 import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
 import com.mindflow.app.ui.theme.MindFlowTextTertiary
-import com.mindflow.app.util.timeAgo
 
-private data class ChatMessage(val fromUser: Boolean, val text: String)
-
+/**
+ * AI 对话页。消息经后端 /api/v1/ai/conversations/{id}/messages/ 收发，
+ * 客户端不直接调用模型，也不持有模型密钥。
+ */
 @Composable
 fun AssistantScreen(
     viewModel: MindFlowViewModel,
@@ -85,8 +78,13 @@ fun AssistantScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val chatBusy by viewModel.chatBusy.collectAsStateWithLifecycle()
+    val chatError by viewModel.chatError.collectAsStateWithLifecycle()
+    val session by viewModel.session.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
+    val userName = (session as? SessionState.LoggedIn)?.user?.displayName.orEmpty()
     val pendingTasks = tasks.filter {
         it.status == TaskStatus.WAITING_CONFIRMATION ||
             it.status == TaskStatus.WAITING_REVIEW ||
@@ -98,66 +96,28 @@ fun AssistantScreen(
     } else {
         "今天有 ${pendingTasks.size} 件事等你决定：${pendingTasks.take(2).joinToString("、") { it.title }}"
     }
-    val dailyBrief = "你好，林深。$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
+    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
 
-    val chat = rememberSaveable(
-        saver = listSaver<SnapshotStateList<ChatMessage>, String>(
-            save = { list -> list.map { (if (it.fromUser) "u:" else "a:") + it.text } },
-            restore = { saved ->
-                mutableStateListOf(
-                    *saved.map { entry ->
-                        ChatMessage(
-                            fromUser = entry.startsWith("u:"),
-                            text = entry.substring(2),
-                        )
-                    }.toTypedArray(),
-                )
-            },
-        ),
-    ) { mutableStateListOf(ChatMessage(fromUser = false, text = dailyBrief)) }
-    LaunchedEffect(pendingTasks.size, events.size) {
-        if (chat.size == 1) {
-            chat[0] = ChatMessage(fromUser = false, text = dailyBrief)
+    val displayMessages = remember(chat, dailyBrief) {
+        if (chat.isEmpty()) {
+            listOf(ChatMessage(id = "greeting", fromUser = false, text = dailyBrief))
+        } else {
+            chat
         }
     }
+
     var input by remember { mutableStateOf("") }
-
-    fun answer(question: String): String = when {
-        question.contains("总结") || question.contains("消息") -> {
-            val important = events.take(3).joinToString("；") { it.title }
-            "今天共 ${events.size} 条消息，${events.count { it.status.name == "PENDING" }} 条待处理。重点：$important。需要我把它们合并成一份摘要吗？"
-        }
-        question.contains("任务") -> {
-            val open = tasks.filter { it.status !in DONE_STATUSES }
-            val titles = open.take(3).joinToString("；") { "${it.id} ${it.title}" }
-            "当前有 ${open.size} 个未完成任务：$titles。其中 ${open.count { it.risk.name == "HIGH" }} 个为高风险，建议优先处理。"
-        }
-        question.contains("退款") || question.contains("MF-2041") -> {
-            val task = tasks.firstOrNull { it.id == "MF-2041" }
-            if (task == null) {
-                "没有找到 MF-2041，可能已被归档。"
-            } else {
-                "MF-2041「${task.title}」当前状态：${task.status.label}，影响 ${task.impacts.size} 项，其中 ${task.impacts.count { it.relation.name == "CONFIRMED" }} 项有直接证据。下一步建议先确认 M-007 的运费口径，再审核代码差异。"
-            }
-        }
-        question.contains("记忆") || question.contains("项目") -> {
-            val conflict = memories.firstOrNull { it.status == MemoryStatus.CONFLICT }
-            "当前有 ${memories.size} 条记忆，其中 ${memories.count { it.status == MemoryStatus.ACTIVE }} 条有效。${conflict?.let { "注意：${it.id} 与其他记忆存在冲突，建议先确认。" } ?: "记忆状态正常。"}"
-        }
-        else -> "我在当前项目上下文里找到了 ${memories.size} 条记忆和相关任务。你可以问我「总结今天的消息」「提取任务」或「继续处理退款」。"
-    }
 
     fun send(text: String) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
-        chat.add(ChatMessage(fromUser = true, text = trimmed))
-        chat.add(ChatMessage(fromUser = false, text = answer(trimmed)))
+        if (trimmed.isEmpty() || chatBusy) return
+        viewModel.sendChat(trimmed)
         input = ""
     }
 
-    LaunchedEffect(chat.size) {
-        if (chat.isNotEmpty()) {
-            listState.animateScrollToItem(chat.lastIndex)
+    LaunchedEffect(displayMessages.size, chatBusy) {
+        if (displayMessages.isNotEmpty()) {
+            listState.animateScrollToItem(displayMessages.lastIndex)
         }
     }
 
@@ -192,12 +152,12 @@ fun AssistantScreen(
                 Column(Modifier.weight(1f)) {
                     Text("MindFlow AI", style = MaterialTheme.typography.titleLarge, color = MindFlowText)
                     Text(
-                        "基于你的项目记忆回答",
+                        "由后端模型基于你的长期记忆回答",
                         style = MaterialTheme.typography.labelSmall,
                         color = MindFlowTextTertiary,
                     )
                 }
-                Chip("在线", MindFlowGreen)
+                Chip(if (chatBusy) "思考中" else "在线", MindFlowGreen)
             }
             Spacer(Modifier.height(12.dp))
             Row(
@@ -217,10 +177,27 @@ fun AssistantScreen(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(chat) { message ->
+            items(displayMessages, key = { it.id }) { message ->
                 ChatBubble(message)
             }
 
+            if (chatBusy) {
+                item { TypingBubble() }
+            }
+
+            chatError?.takeIf { it.isNotBlank() }?.let { error ->
+                item {
+                    Text(
+                        error,
+                        color = MindFlowRed,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MindFlowRed.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
 
             item {
                 Row(
@@ -265,11 +242,14 @@ fun AssistantScreen(
                     focusedContainerColor = MindFlowSurface,
                     unfocusedContainerColor = MindFlowSurface,
                     cursorColor = MindFlowMint,
+                    focusedTextColor = MindFlowText,
+                    unfocusedTextColor = MindFlowText,
                 ),
             )
             Spacer(Modifier.width(8.dp))
             IconButton(
                 onClick = { send(input) },
+                enabled = !chatBusy,
                 modifier = Modifier
                     .size(46.dp)
                     .background(MindFlowMint, CircleShape),
@@ -310,25 +290,63 @@ private fun ChatBubble(message: ChatMessage) {
             }
             Spacer(Modifier.width(8.dp))
         }
-        Box(
-            modifier = Modifier
-                .background(
-                    if (message.fromUser) MindFlowMint else MindFlowSurface,
-                    RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomStart = if (message.fromUser) 18.dp else 5.dp,
-                        bottomEnd = if (message.fromUser) 5.dp else 18.dp,
-                    ),
+        Column(horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start) {
+            Box(
+                modifier = Modifier
+                    .background(
+                        when {
+                            message.failed -> MindFlowRed.copy(alpha = 0.14f)
+                            message.fromUser -> MindFlowMint
+                            else -> MindFlowSurface
+                        },
+                        RoundedCornerShape(
+                            topStart = 18.dp,
+                            topEnd = 18.dp,
+                            bottomStart = if (message.fromUser) 18.dp else 5.dp,
+                            bottomEnd = if (message.fromUser) 5.dp else 18.dp,
+                        ),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                Text(
+                    message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = when {
+                        message.failed -> MindFlowRed
+                        message.fromUser -> MindFlowInk
+                        else -> MindFlowTextSecondary
+                    },
                 )
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+            }
+            if (message.failed) {
+                Text(
+                    "发送失败",
+                    color = MindFlowRed,
+                    fontSize = 9.sp,
+                    modifier = Modifier.padding(top = 3.dp, end = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypingBubble() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(26.dp)
+                .background(Color.White, CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                message.text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (message.fromUser) MindFlowInk else MindFlowTextSecondary,
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 1.6.dp,
+                color = MindFlowInk,
             )
         }
+        Spacer(Modifier.width(8.dp))
+        Text("正在思考…", color = MindFlowTextTertiary, fontSize = 11.sp)
     }
 }
 
@@ -344,8 +362,7 @@ private fun PromptChip(label: String, onClick: () -> Unit) {
             label,
             color = MindFlowTextSecondary,
             fontSize = 11.sp,
-            modifier = Modifier
-                .padding(1.dp),
+            modifier = Modifier.padding(1.dp),
         )
     }
 }

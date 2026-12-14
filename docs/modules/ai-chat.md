@@ -1,6 +1,6 @@
 # 模块：AI 对话（M1-B）
 
-> 状态：已测试（后端，Mock LLM）；真实 DeepSeek 未验证；Android 对话页尚未接入
+> 状态：已测试（后端，Mock LLM）；真实 DeepSeek 未验证；Android 对话页已接入（未联调）
 > 优先级：P0
 > 最后更新：2026-12-10
 > 相关：[API §9](../api/API_CONVENTIONS.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [架构 §5.2](../architecture/OVERVIEW.md)
@@ -45,3 +45,5 @@
 - 候选提取仍需一次模型调用，但已移出聊天请求线程；必须单独运行 Worker。
 - 开发库尚未执行 `ai.0001`、`ai.0002` 迁移。
 - 未实现每日 AI 配额（仅限流），未建 `ai_usage_logs`。
+- Android 对话页已接真实接口（会话创建、历史加载、发送消息、`client_message_id` 幂等）；尚未与真实后端联调，错误态按 503/502/504 文案展示。
+- Android 侧当前只维护一个本地 conversation_id，未实现会话列表/切换与流式回复。

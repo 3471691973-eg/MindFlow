@@ -7,14 +7,14 @@
 
 ## 当前项目状态（2026-12-11）
 
-- 阶段：**M0 骨架 + M1 后端（认证/AI 对话/长期记忆）已实现**；Android 仅骨架，M1 业务页面与采集层均未接入。
-- **方向校正**：消息采集的运行环境是 **Android 手机**，PC / Windows 仅用于开发。仓库内**不存在** PC / Windows 钉钉读取实现，不存在可直接迁移的采集器。详见 [ADR-0008](docs/decisions/0008-android-first-message-collection.md)。
+- 阶段：**M0 骨架 + M1 后端（认证/AI 对话/长期记忆）已实现**；Android 已接入登录、AI 对话与记忆（编译与 DTO 单元测试通过，**尚未与真实后端联调**），采集层未接入。
+- **方向校正**：消息采集的最终运行环境是 **Android 手机**；PC / Windows 是开发与 DWS 研究环境。外部项目 **DWS**（DingTalk Workspace CLI，Go）是钉钉历史消息与实时订阅的核心技术来源；MindFlow 仓库内没有 DWS 代码，但不能说“不存在可迁移项目”。详见 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md)。
 - 已存在：`backend/` 的 `users`、`ai`、`memory` 模型/服务/API/测试；`docs/api/openapi.yaml`；M1 迁移文件。`external_messages`、`tasks`、`integrations` 仍只是空 app 壳。
 - 已验证：后端 `pytest` **156 passed**；`manage.py check` 通过；OpenAPI 0 errors；Android 13 测试、iQOO Neo6 真机启动/健康检查通过。
 - **长期记忆已升级**：自动写入（confidence/关系）、Dreaming、幂等操作队列、Qdrant 混合检索、审计与向量状态 API。真实 PostgreSQL + Qdrant 1.20.3 + BGE ONNX + 真实 DeepSeek 已在独立 `mindflow_e2e` 库完成端到端联调（30 次模型调用 / 22,208 tokens）；`MEMORY_VECTOR_ENABLED` 默认关闭。
 - **迁移状态**：M1 迁移与 `memory.0003` 已生成，但**尚未对开发数据库执行**；测试使用隔离 PostgreSQL 测试库，真实联调使用独立 `mindflow_e2e` 库。不要在开发库未迁移时声称登录/对话/记忆接口可用。
-- **未验证**：4 核/4GB 生产部署、Android 登录/对话/记忆页面、Android 通知监听/分享/outbox、模拟器启动；复合事实部分更新与反讽/引用语义仍需后续增强。
-- **不存在/未开始**：Android 采集层（`NotificationListenerService`、系统分享、Room outbox、WorkManager 上传）；后端消息/任务/平台接入 app；CI；真实钉钉/飞书调用。
+- **未验证**：4 核/4GB 生产部署、Android 登录/对话/记忆与真实后端联调、Android 通知监听/分享/outbox、模拟器启动；DWS Android 编译/运行、SafeChat Android 库、企业加密消息；复合事实部分更新与反讽/引用语义仍需后续增强。
+- **不存在/未开始**：DWS Android 适配（Go 核心、JNI/gomobile、SafeChat Android 库、Keystore）；Android 采集层（通知监听、系统分享、Room outbox、WorkManager）；后端消息/任务/平台接入 app；CI；真实钉钉/飞书调用。
 - 当前 Git 工作区含 M1/记忆等**大量未提交变更**；未经用户明确授权，不要创建提交或推送。
 - 区分“Mock 测试 / JVM 渲染 / 真机骨架 / 真实模型调用”，不要把四者混为“已验收”。
 
@@ -22,13 +22,15 @@
 
 ## 运行环境与采集方向（强制）
 
-- **采集端：Android 手机**。Kotlin + Compose + Room + WorkManager；通知监听与系统分享是当前可依赖的入口。
-- **PC / Windows：仅开发环境**。用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是产品采集运行路径。
-- **仓库审计事实**：没有 PC / Windows 钉钉读取实现，没有 Windows API / DLL / 桌面 Hook 代码；`external_messages`、`tasks`、`integrations` 为空壳。不要假设存在可移植代码。
-- **采集范围**：必须由用户选择来源包、群聊、私聊或会话标题；默认不采集第三方应用；支持撤销与清理。
-- **能力边界**：`NotificationListenerService` 只能读取通知，不能读取应用内聊天历史；通知可能被折叠、截断或关闭。不得描述为“读取全部钉钉消息”。
-- **平台能力**：钉钉 OpenAPI / DWS / Webhook 及 Android 官方 SDK 均**待验证**；未验证前不得作为已实现能力写入文档或产品说明。
-- 本方向由 [ADR-0008](docs/decisions/0008-android-first-message-collection.md) 固化；修改方向需新增/更新 ADR。
+- **最终采集端：Android 手机**。Kotlin + Compose + Room + WorkManager + 前台服务。
+- **DWS 是核心**：外部项目 [DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）提供历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密。它不在 MindFlow 仓库内，但**不是“不存在”或“未验证假设”**。
+- **PC / Windows：开发与 DWS 研究环境**。用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding、测试；不是最终产品采集入口。
+- **通知监听/系统分享是补充**：用于 DWS 不可用或用户未授权场景；不得替代 DWS，也不得描述为完整聊天记录读取。
+- **Android 迁移未验证**：DWS 支持 OpenHarmony/ARM64，但**没有 Android 构建目标**；Keychain、SafeChat 原生库、runtime payload、gomobile/JNI 都需要 spike。未验证前不得宣称“可直接编译/运行”。
+- **认证安全**：只走 DWS 官方授权；Android 用 Keystore 保存 token；**钉钉 token 不上传 MindFlow 后端**；不复制 Windows DPAPI 文件；禁止 Root/Hook/破解协议。
+- **采集范围**：用户选择指定群聊/私聊；默认不采集全部聊天；支持撤销与清理。
+- **加密消息**：Issue #1091 的“只能拿元数据、正文不可读”必须重新实测；无法解密时明确标记，不伪造正文。
+- 本方向由 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md) 固化；[ADR-0008](docs/decisions/0008-android-first-message-collection.md) 已被部分修订。
 
 ---
 
@@ -68,9 +70,10 @@
 | 消息去重 | 服务端唯一约束 + 客户端 `client_message_id` 幂等 |
 | 消息域 app | 代码名 `apps.external_messages`（避免与 `django.contrib.messages` 冲突）；API 路径仍为 `/messages` |
 | 平台接入 | 必须走适配器，不得写入消息核心业务 |
-| 消息采集运行环境 | Android 手机；PC / Windows 仅用于开发，不是采集运行路径 |
-| 采集范围 | 用户选择来源包/群聊/私聊或会话标题；默认不采集第三方应用 |
-| 通知监听边界 | 只能读通知，不能读聊天历史；可能折叠/截断/关闭 |
+| 消息采集运行环境 | Android 手机为最终入口；PC / Windows 用于开发与 DWS 研究 |
+| 钉钉采集核心技术 | 外部 DWS（Go）：历史消息 + 实时订阅；不是 MindFlow 仓库内代码 |
+| 采集范围 | 用户选择指定群聊/私聊；默认不采集全部聊天 |
+| 通知监听边界 | 补充能力；只能读通知，不能读聊天历史；不能替代 DWS |
 | 任务提取 | AI 结果默认 `suggested`，用户确认后才 `todo` |
 | 文档状态 | 只用“未开始/已设计/开发中/已实现/已测试/已验收” |
 
@@ -173,6 +176,8 @@ cd android
 - 不把未验证功能标为完成。
 - 不在 Android 中直连 DeepSeek 或持有平台 Secret。
 - 不把平台逻辑塞进消息核心模块。
-- 不把 PC / Windows 作为消息采集运行环境，不假设仓库内存在可迁移的 PC 钉钉读取实现。
-- 不把 Android 通知监听 / 系统分享描述为完整聊天记录读取。
-- 不默认采集全部应用通知；采集范围必须由用户选择并可撤销。
+- 不把“MindFlow 仓库内没有 DWS 代码”误写成“不存在可迁移的钉钉读取项目”；DWS 是外部核心项目。
+- 不把 Android 通知监听 / 系统分享当作 DWS 的替代品，或描述为完整聊天记录读取。
+- 未完成 Android spike 前，不宣称 DWS 已可直接编译/运行在 Android。
+- 不把钉钉 token 上传 MindFlow 后端，或把 Windows DPAPI 凭证文件复制到 Android。
+- 不默认采集全部聊天；采集范围必须由用户选择并可撤销。

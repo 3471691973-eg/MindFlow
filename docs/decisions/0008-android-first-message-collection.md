@@ -1,21 +1,24 @@
 # ADR-0008: Android 手机作为消息采集入口
 
-- 状态：已确定
+- 状态：已修订（被 [ADR-0009](0009-dws-as-dingtalk-collection-core.md) 部分取代）
 - 日期：2026-12-11
 - 决策者：项目负责人 / AI Agent 协作
 - 相关：[平台接入](../architecture/INTEGRATIONS.md) · [总体架构](../architecture/OVERVIEW.md) · [MVP 路线图](../MVP_ROADMAP.md) · [Android 规范](../development/ANDROID.md)
+
+> **修订说明（2026-12-11）**：本 ADR 的“Android 是最终采集运行环境”仍然有效；但其中“仓库内不存在可迁移的钉钉读取实现”“Android 通知监听/分享是主要采集方式”的结论已被 [ADR-0009](0009-dws-as-dingtalk-collection-core.md) 修订。
+>
+> 正确结论：外部开源项目 **DWS**（DingTalk Workspace CLI，Go）已具备历史消息读取与实时订阅能力，是首选技术基础；Android 通知监听/系统分享降级为补充能力。阅读本 ADR 时，请以 ADR-0009 为准。
 
 ## 背景
 
 2026-12-11 对仓库做了实际源码审计，结论如下：
 
-1. **仓库内不存在 PC / Windows 钉钉消息读取实现。**
+1. **MindFlow 仓库内没有 DWS 代码**（当时只审计本仓库，误以为不存在外部项目）。
    - `backend/apps/integrations/`、`backend/apps/external_messages/`、`backend/apps/tasks/` 均只有 `apps.py`，没有模型、迁移、服务或 API。
    - 全仓库没有 `pywin32`、`uiautomation`、Windows API、DLL、桌面客户端 Hook、DingTalk 本地数据库读取等代码。
-   - 文档中出现的钉钉能力（OpenAPI、DWS、Webhook）均为**设计假设或待验证项**，不是已实现功能。
 2. **Windows 在仓库中的角色仅是开发工具链**：后端 venv 激活、便携版 PostgreSQL、Qdrant Windows 二进制、Local Embedding 服务。没有任何 Windows 运行时采集逻辑。
-3. **Android 当前也只有骨架**：健康检查、五页面占位、Room 基础实体；没有 `NotificationListenerService`、没有 `collector/` 包、没有 WorkManager 依赖，Manifest 仅声明 `INTERNET`。
-4. 原项目方向描述中“以 PC / Windows 读取钉钉消息”的说法，在本仓库没有可审计的实现依据；不能据此假设存在可移植代码。
+3. **Android 当时只有骨架**：健康检查、五页面占位、Room 基础实体；没有 `NotificationListenerService`、没有 `collector/` 包、没有 WorkManager 依赖，Manifest 仅声明 `INTERNET`。
+4. **当时错误结论**：“不存在可迁移的钉钉读取实现”。实际外部项目 DWS 已确认存在，见 [ADR-0009](0009-dws-as-dingtalk-collection-core.md)。
 
 因此需要一条明确的架构决策，防止后续 Agent 继续把 PC / Windows 当作默认采集运行环境，或把“设计中的钉钉能力”误当作既有实现。
 
@@ -23,10 +26,10 @@
 
 1. **消息采集的运行环境是 Android 手机**，不是 PC / Windows。
 2. **PC / Windows 仅用于开发**：运行 Django、Gradle 构建、本地 PostgreSQL / Qdrant / Embedding 服务、测试与文档。不得把 Windows 采集脚本作为产品运行路径。
-3. **不假设存在可迁移的 PC 钉钉读取器**。后续若发现仓库外确有此类实现，必须先单独审计其技术、依赖、许可证与合规性，再决定是否作为研究参考；不得直接宣称可移植到 Android。
-4. **Android 采集以官方、用户可见、可撤销的能力为限**：
-   - 第一优先：`NotificationListenerService` 读取用户授权应用的通知文本；
-   - 第二优先：`ACTION_SEND` 系统分享，用户逐次确认；
+3. **~~不假设存在可迁移的 PC 钉钉读取器~~** → **已修订（ADR-0009）**：外部项目 DWS（DingTalk Workspace CLI，Go）已确认存在，具备历史消息读取与实时订阅能力，是首选技术基础；不再按“从零设计通知监听”处理。PC/Windows 仍只是开发/DWS 研究环境。
+4. **Android 采集以官方、用户可见、可撤销的能力为限**（**已由 ADR-0009 调整优先级**）：
+   - **核心**：DWS 的历史消息读取 + 实时消息订阅，迁移/适配到 Android；
+   - **补充**：`NotificationListenerService` 读取用户授权应用的通知文本；`ACTION_SEND` 系统分享，用户逐次确认；
    - 官方 Android SDK / 开放平台接口：仅在查证官方文档并完成真机/企业验证后接入；
    - 不使用无障碍自动化、Hook、Root、破解协议等非官方手段。
 5. **采集范围由用户选择**：按来源包、群聊、私聊或会话标题建立允许列表；默认不采集任何第三方应用；用户可随时撤销授权并清理本地数据。
@@ -35,7 +38,7 @@
 
 ## 理由
 
-- **可行性**：Android 通知监听与系统分享是当前唯一无需企业审批、可由个人用户授权完成的采集路径。
+- **可行性（当时结论，已被 ADR-0009 修订）**：Android 通知监听与系统分享无需企业审批、可由个人用户授权完成；但 DWS 已提供历史/实时能力，通知监听只能作为补充。
 - **合规与隐私**：用户主动授权、最小必要、可撤销，比桌面端读取客户端数据库或 Hook 更可控。
 - **安全边界**：Android 不持有平台 Secret 与 DeepSeek Key；采集内容经后端统一处理。
 - **成本**：现有后端契约已覆盖通知/分享上报的主要字段，可复用；无需为“PC 迁移”重写。

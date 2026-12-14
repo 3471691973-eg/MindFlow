@@ -19,10 +19,12 @@ alwaysApply: true
 - 不伪造测试结果；未验证的功能不得标记为完成。
 - 不在 Android 中持有 DeepSeek Key 或第三方平台 Secret。
 - 不把第三方平台逻辑写入消息核心业务模块。
-- **消息采集运行环境是 Android 手机；PC / Windows 仅用于开发。** 仓库内不存在可迁移的 PC 钉钉读取实现，不得假设其存在。
-- **通知监听/系统分享只能读取用户授权范围内的通知或分享内容**，不等于完整聊天记录；不得写成“读取全部钉钉消息”。
-- 采集范围必须由用户选择（来源包、群聊、私聊或会话标题），默认不采集第三方应用，并支持撤销与清理。
-- 钉钉 OpenAPI / DWS / Android 官方 SDK 能力均待验证；未验证前不得作为已实现能力。
+- **最终采集端是 Android 手机；PC / Windows 仅用于开发与 DWS 研究。**
+- **DWS（DingTalk Workspace CLI，Go）是钉钉采集核心**：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli 。MindFlow 仓库内没有 DWS 代码，但不得说“不存在可迁移项目”。
+- **通知监听/系统分享是补充能力**，不能替代 DWS，也不能描述为完整聊天记录。
+- DWS Android 迁移路线（编译、SafeChat 库、Keychain、JNI/gomobile）未验证；未完成 spike 前不得宣称可直接运行。
+- 采集范围必须由用户选择（指定群聊/私聊），默认不采集全部聊天，并支持撤销与清理。
+- 钉钉 token 不上传 MindFlow 后端；Android 用 Keystore 保存，不复制 Windows DPAPI 凭证。
 - 只改任务范围内的文件，不顺手重构。
 
 复杂任务（跨模块、改契约、改数据模型、接入平台）先输出只读审计与实施计划，等待用户确认后再编码。

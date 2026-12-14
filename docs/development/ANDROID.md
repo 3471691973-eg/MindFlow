@@ -92,9 +92,9 @@ com.mindflow.app/
 │   ├── memory/
 │   └── settings/
 └── collector/
-    ├── notification/             # NotificationListenerService + 解析
-    ├── dingtalk/                 # 钉钉通知解析/范围过滤（可选适配层）
-    └── share/                    # ACTION_SEND 接收 + 预览上传
+    ├── dws/                      # 核心：Kotlin Adapter + DWS Go 核心（历史/实时）
+    ├── notification/             # 补充：NotificationListenerService
+    └── share/                    # 补充：ACTION_SEND
 ```
 
 ### 2.1 功能包内部结构
@@ -282,9 +282,9 @@ outbox_messages
 
 ---
 
-## 9. 通知监听服务
+## 9. 通知监听服务（补充）
 
-> **实现状态（2026-12-11）**：本节是设计约束，不是既有功能。当前 Android 代码只有骨架，没有 `collector/` 包、`NotificationListenerService`、WorkManager 依赖；Manifest 仅声明 `INTERNET`。验收时必须区分“设计”与“已实现”。
+> **实现状态（2026-12-11）**：通知监听仍是设计约束，不是既有功能。当前 Android 已接入部分业务页面（认证/对话/记忆，未联调），但**没有 `collector/` 包、`NotificationListenerService`、DWS 适配或 WorkManager 采集链路**。验收时必须区分“设计”与“已实现”。
 
 ### 9.1 声明
 
@@ -334,33 +334,51 @@ onNotificationPosted
   → POST /messages/ingest
 ```
 
-### 9.4 钉钉采集适配与范围选择（2026-12-11）
+### 9.4 DWS Android 适配（核心）与范围选择（2026-12-11）
 
-**方向**：消息采集运行在 Android 手机；PC / Windows 只用于开发。仓库内没有 PC / Windows 钉钉读取实现，不存在可直接移植的采集器，详见 [ADR-0008](../decisions/0008-android-first-message-collection.md)。
+**方向**：最终采集运行环境是 Android 手机；PC / Windows 用于开发与 DWS 研究。外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）是钉钉历史消息与实时订阅的核心技术来源；通知监听/系统分享只作补充。详见 [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)。
 
 **模块职责**：
 
-- `collector/dingtalk/` 只做钉钉通知的解析、字段归一化与范围过滤；复用 `collector/notification/` 的监听服务和同一套 Room outbox / WorkManager 上传通道，不新建第二套网络栈。
-- 如果未来接入钉钉官方 Android SDK / 开放平台接口，必须通过 `collector/` 内的适配器接口进入，不污染消息中心与网络层。
+```
+collector/dws/
+├── auth/        # DWS 官方授权、token 刷新、Android Keystore
+├── history/     # 指定会话历史拉取、游标、去重、完整性
+├── realtime/    # event +listen-im 订阅、重连、前台服务
+├── parse/       # 消息解析、标准化、加密状态
+└── scope/       # 用户选择的群聊/私聊允许列表
+```
 
-**范围选择（用户授权）**：
+- DWS 核心（Go）通过 **gomobile / c-shared + JNI** 封装为 Android 可调用库（候选方案，未验证）；Kotlin 壳负责权限、生命周期、Room、WorkManager、前台服务。
+- 历史与实时共用同一 Room outbox / WorkManager 上传通道，不新建第二套网络栈。
+- 如果 Go 核心无法在 Android 稳定运行，退路是 Kotlin 适配层复用 DWS 的接口语义与数据结构；不得重写整套钉钉协议。
+- 通知监听/系统分享保留为补充：`source=android_notification/android_share`；DWS 采集使用 `source=dingtalk`。
 
-- 来源包允许列表：默认空；用户显式开启“钉钉”后才处理 `com.alibaba.android.rimet` 的通知（包名仍需真机确认，可配置）。
-- 会话允许列表：按通知标题/发送者/会话名匹配用户选择的群聊或私聊；支持群聊/私聊类型偏好。
-- 排除列表：验证码、银行、支付等敏感通知默认排除，用户可追加。
-- 允许列表保存在本地（DataStore/Room），不默认上传；用户可随时关闭监听、清空缓存、停止上传。
-- 过滤必须在写入 outbox **之前**完成；未命中的通知直接丢弃，不产生上传请求。
+**认证与范围**：
 
-**能力边界（必须向用户说明）**：
+- 只走 DWS 官方 OAuth/设备流；**钉钉 token 只存 Android Keystore**，不上传 MindFlow 后端，不复制 Windows DPAPI 文件。
+- 用户通过 DWS 查询群/私聊列表，选择 conversation_id 允许列表；默认空，不采集全部聊天。
+- 允许列表与游标存本地（Room/DataStore）；退出登录清理 token、DEK、缓存与游标。
 
-- 通知监听只能看到系统实际发出的通知；不能读取应用内历史、撤回消息、被关闭通知或未通知的消息。
-- 用户选择“指定群聊/私聊”只是过滤策略，**不保证**该会话的全部消息被采集。
-- 不得使用无障碍服务、Hook、Root、破解协议等非官方手段补全消息。
-- 通知正文可能被折叠/截断；单条正文仍按 20,000 字符上限处理。
+**能力与限制（必须向用户说明）**：
+
+- 历史读取与实时订阅是两条独立链路，必须分别验收；只完成一条不得宣称迁移成功。
+- 企业权限、消息加密（Issue #1091）、搜索权益、附件访问都可能限制结果；无法解密时标记 `partial`，不伪造正文。
+- DWS 的 `chat message download-media` 仅支持 `mediaId`；`fileId` 需其它命令；图片/文件/语音类型支持有限。
+- Android 后台长连接受系统限制，需要前台服务、通知与电池优化引导；断线重连退避参考 DWS（1s–30s）。
+- 不得使用无障碍服务、Hook、Root、破解协议；不得用通知文本替代 DWS 历史消息。
+
+**Android 迁移待验证项**：
+
+- `GOOS=android GOARCH=arm64` 编译（含/不含 CGO）；
+- DWS Keychain 的 Android 后端（Keystore/文件 DEK）；
+- SafeChat Android ABI 静态库与许可证；缺失时只能 fail-closed；
+- runtime payload 在 Android 不支持，需替代方案；
+- gomobile/JNI 封装、前台服务、长连接稳定性。
 
 **契约缺口**：
 
-- 当前 `/messages/ingest` 没有 `conversation_type`、`attachments`、`source_device` 字段；不得在客户端静默添加。
+- 当前 `/messages/ingest` 没有 `conversation_type`、`attachments`、`source_device` 字段；DWS 能提供更多字段，但不得静默添加。
 - `source_device` 可临时放入 `metadata` 白名单；其余字段需先改 [API 契约](../api/API_CONVENTIONS.md) 与 [数据库文档](../database/DATABASE.md)，再走 migration 与双端 DTO。
 
 ---
@@ -540,6 +558,7 @@ onNotificationPosted
 - 把消息正文写进日志。
 - 为每个页面复制一套网络/错误处理代码。
 - 未经确认就采集全部应用通知（应默认最小化）。
-- 把 PC / Windows 工具当作 Android 采集实现，或假设仓库内存在可移植的钉钉读取器。
-- 把通知监听 / 系统分享描述为完整聊天记录读取。
+- 把通知监听 / 系统分享当作 DWS 的替代品，或描述为完整聊天记录读取。
+- 在 Android spike 完成前宣称 DWS 已可直接编译/运行；DWS 有 OpenHarmony 先例，不等于 Android 可用。
+- 把钉钉 token 上传 MindFlow 后端，或复制 Windows DPAPI 凭证到 Android。
 - 默认采集全部群聊/私聊；采集范围必须由用户选择并可撤销。

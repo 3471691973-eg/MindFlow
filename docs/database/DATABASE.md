@@ -1,6 +1,6 @@
 # MindFlow 数据库设计规范
 
-> 状态：已设计（2026-12-11 Android-first 校正；消息/任务表尚未实现）
+> 状态：已设计（2026-12-11 DWS 校正；消息/任务表尚未实现）
 > 数据库：**PostgreSQL 16**（决策见 [ADR-0001](../decisions/0001-use-postgresql.md)）
 > ORM：Django ORM + migrations
 > 相关：[API 契约](../api/API_CONVENTIONS.md) · [总体架构](../architecture/OVERVIEW.md) · [安全规范](../security/SECURITY.md)
@@ -248,14 +248,14 @@ CHECK：`content_type IN ('text')`（P1 扩展时用新 migration）；`ai_statu
 
 > metadata GIN 索引暂不建（MVP 不按 metadata 查询），P1 需要时再加。
 
-> **统一消息事件字段缺口（2026-12-11）**：产品希望保留 `conversation_type`、`attachments`、`source_device`、`sync_status`。当前表**没有**这些字段：
+> **统一消息事件字段缺口（2026-12-11，DWS 校正）**：DWS 可提供比通知更完整的字段（`conversation_id`、`messageId`、`sender`、`content`、时间、`mediaId` 等），但产品还希望保留 `conversation_type`、`attachments`、`source_device`、`sync_status`；当前表**没有**这些字段：
 >
 > - `conversation_type`（群聊/私聊）：需新增字段或契约扩展，不能靠猜测；
-> - `attachments`：MVP 仅 `content_type=text`，附件需对象存储与迁移；
+> - `attachments`：MVP 仅 `content_type=text`；DWS 的 `mediaId/fileId` 需对象存储与迁移；
 > - `source_device`：可临时放入 `metadata` 白名单，但只作非权威辅助信息；
-> - `sync_status`：客户端 outbox 本地状态，不等同于服务端 `ai_status`，不入业务表。
+> - `sync_status`：客户端 outbox/DWS 游标状态，不等同于服务端 `ai_status`，不入业务表。
 >
-> 字段映射详见 [INTEGRATIONS §5.1](../architecture/INTEGRATIONS.md#51-统一消息事件字段映射)。任何落库变更必须先改 API 契约与本文档，再提供 migration 与回滚说明。
+> DWS 采集消息应使用 `source=dingtalk` 的 `message_sources` 记录；**不保存钉钉 token**（token 只在 Android Keystore）。字段映射详见 [INTEGRATIONS §5.1](../architecture/INTEGRATIONS.md#51-统一消息事件字段映射)。任何落库变更必须先改 API 契约与本文档，再提供 migration 与回滚说明。
 
 ### 5.5 `sync_records` — 同步记录
 

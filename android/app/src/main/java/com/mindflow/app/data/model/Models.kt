@@ -86,7 +86,37 @@ enum class MemoryKind(val label: String) {
 enum class MemoryStatus(val label: String) {
     ACTIVE("有效"),
     CONFLICT("冲突待确认"),
+    ARCHIVED("已归档"),
+    SUPERSEDED("已替换"),
     EXPIRED("已过期"),
+}
+
+/**
+ * 后端记忆分类（docs/api/API_CONVENTIONS.md §4.2）。
+ * 与本地演示用的 [MemoryKind] 并存：MemoryKind 仍用于任务卡片着色。
+ */
+@Serializable
+enum class MemoryCategory(val wire: String, val label: String) {
+    IDENTITY("identity", "身份"),
+    STUDY("study", "学习"),
+    GOALS("goals", "目标"),
+    PREFERENCE("preference", "偏好"),
+    PEOPLE("people", "人物"),
+    CONSTRAINT("constraint", "约束"),
+    STACK("stack", "技术栈"),
+    PROJECT("project", "项目"),
+    ;
+
+    fun toKind(): MemoryKind = when (this) {
+        PREFERENCE -> MemoryKind.PREFERENCE
+        CONSTRAINT -> MemoryKind.DECISION
+        else -> MemoryKind.FACT
+    }
+
+    companion object {
+        fun fromWire(value: String?): MemoryCategory =
+            entries.firstOrNull { it.wire.equals(value, ignoreCase = true) } ?: PROJECT
+    }
 }
 
 @Serializable
@@ -271,6 +301,35 @@ data class MemoryItem(
     val credibility: Float,
     val status: MemoryStatus = MemoryStatus.ACTIVE,
     val related: List<String> = emptyList(),
+    val category: MemoryCategory? = null,
+)
+
+// ---------------------------------------------------------------
+// 会话与对话（服务端状态，不做本地序列化缓存）
+// ---------------------------------------------------------------
+
+data class UserProfile(
+    val id: Long,
+    val username: String,
+    val displayName: String,
+    val email: String?,
+    val timezone: String,
+) {
+    val displayInitial: String
+        get() = displayName.ifBlank { username }.take(1).uppercase()
+}
+
+sealed interface SessionState {
+    data object Checking : SessionState
+    data object LoggedOut : SessionState
+    data class LoggedIn(val user: UserProfile) : SessionState
+}
+
+data class ChatMessage(
+    val id: String,
+    val fromUser: Boolean,
+    val text: String,
+    val failed: Boolean = false,
 )
 
 @Serializable

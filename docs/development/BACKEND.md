@@ -108,10 +108,12 @@ apps/integrations/
 ├── selectors.py
 ├── services.py
 ├── tasks.py
-├── dingtalk/
+├── dingtalk/                      # 未来平台 Webhook/OAuth 预留；不是 DWS 运行位置
 ├── feishu/
 └── api/
 ```
+
+> 钉钉 DWS 核心运行在 Android 采集层（`collector/dws/`），不放进 Django 后端。后端 `integrations` 只负责未来平台连接/Webhook 或必要的服务端适配；钉钉 token 不进后端。
 
 ---
 

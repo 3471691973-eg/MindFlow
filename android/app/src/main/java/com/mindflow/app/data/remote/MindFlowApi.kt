@@ -1,48 +1,100 @@
 package com.mindflow.app.data.remote
 
-import com.mindflow.app.data.model.Task
+import com.mindflow.app.data.remote.dto.AuthResponse
+import com.mindflow.app.data.remote.dto.ChatRequest
+import com.mindflow.app.data.remote.dto.ChatResponse
+import com.mindflow.app.data.remote.dto.ConversationCreateRequest
+import com.mindflow.app.data.remote.dto.ConversationDto
+import com.mindflow.app.data.remote.dto.LoginRequest
+import com.mindflow.app.data.remote.dto.MemoryEntryCreateRequest
+import com.mindflow.app.data.remote.dto.MemoryEntryDto
+import com.mindflow.app.data.remote.dto.MessageDto
+import com.mindflow.app.data.remote.dto.Page
+import com.mindflow.app.data.remote.dto.RefreshRequest
+import com.mindflow.app.data.remote.dto.RegisterRequest
+import com.mindflow.app.data.remote.dto.TokenPair
+import com.mindflow.app.data.remote.dto.UserDto
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import com.mindflow.app.BuildConfig
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Response
 import retrofit2.Retrofit
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 /**
  * 与 Django / DRF 后端的接口约定。
- * 任务状态只由后端推进，客户端只提交用户决策，避免多端状态冲突。
+ * 任务与事件目前仍是本地演示数据，后端尚未实现对应接口，因此不在此声明。
  */
-interface MindFlowApi {
+interface AuthApi {
 
-    @GET("api/v1/tasks")
-    suspend fun getTasks(): List<Task>
+    @POST("auth/register/")
+    suspend fun register(@Body body: RegisterRequest): AuthResponse
 
-    @GET("api/v1/events")
-    suspend fun getEvents(): List<com.mindflow.app.data.model.EventItem>
+    @POST("auth/login/")
+    suspend fun login(@Body body: LoginRequest): AuthResponse
 
-    @POST("api/v1/tasks/{id}/approve")
-    suspend fun approveTask(@Path("id") taskId: String): Task
+    @POST("auth/token/refresh/")
+    suspend fun refresh(@Body body: RefreshRequest): TokenPair
 
-    @POST("api/v1/tasks/{id}/reject")
-    suspend fun rejectTask(@Path("id") taskId: String, @Body body: DecisionRequest): Task
+    @POST("auth/logout/")
+    suspend fun logout(@Body body: RefreshRequest): Response<Unit>
 
-    @POST("api/v1/tasks/{id}/review")
-    suspend fun reviewTask(@Path("id") taskId: String, @Body body: ReviewRequest): Task
-
-    @POST("api/v1/events/{id}/convert")
-    suspend fun convertEvent(@Path("id") eventId: String): Task
+    @GET("auth/me/")
+    suspend fun me(): UserDto
 }
 
-@kotlinx.serialization.Serializable
-data class DecisionRequest(val reason: String = "")
+interface AiApi {
 
-@kotlinx.serialization.Serializable
-data class ReviewRequest(val decision: String, val note: String = "")
+    @GET("ai/conversations/")
+    suspend fun conversations(@Query("page_size") pageSize: Int = 20): Page<ConversationDto>
+
+    @POST("ai/conversations/")
+    suspend fun createConversation(@Body body: ConversationCreateRequest): ConversationDto
+
+    @GET("ai/conversations/{id}/messages/")
+    suspend fun messages(
+        @Path("id") conversationId: Long,
+        @Query("page_size") pageSize: Int = 100,
+    ): Page<MessageDto>
+
+    @POST("ai/conversations/{id}/messages/")
+    suspend fun send(
+        @Path("id") conversationId: Long,
+        @Body body: ChatRequest,
+    ): ChatResponse
+}
+
+interface MemoryApi {
+
+    @GET("memory/entries/")
+    suspend fun entries(
+        @Query("page_size") pageSize: Int = 100,
+        @Query("ordering") ordering: String = "-importance",
+    ): Page<MemoryEntryDto>
+
+    @POST("memory/entries/")
+    suspend fun createEntry(@Body body: MemoryEntryCreateRequest): MemoryEntryDto
+
+    @DELETE("memory/entries/{id}/")
+    suspend fun deleteEntry(@Path("id") entryId: Long): Response<Unit>
+}
+
+/** 一次构建、全应用复用；token 由 AuthInterceptor / TokenAuthenticator 统一维护。 */
+class MindFlowApis(
+    val auth: AuthApi,
+    val ai: AiApi,
+    val memory: MemoryApi,
+    val tokenStore: TokenStore,
+)
 
 object ApiFactory {
 
@@ -52,21 +104,44 @@ object ApiFactory {
         explicitNulls = false
     }
 
-    fun create(baseUrl: String): MindFlowApi {
+    fun create(baseUrl: String, tokenStore: TokenStore): MindFlowApis {
+        val normalizedBaseUrl = ensureTrailingSlash(baseUrl)
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
+            // 仅 debug 记录方法 / URL / 状态码，不记录请求与响应正文。
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
-        val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+        val baseClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(75, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(logging)
             .build()
 
-        return Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        val authApi = retrofit(normalizedBaseUrl, baseClient).create(AuthApi::class.java)
+
+        val authedClient = baseClient.newBuilder()
+            .addInterceptor(AuthInterceptor(tokenStore))
+            .authenticator(TokenAuthenticator(tokenStore, authApi))
             .build()
-            .create(MindFlowApi::class.java)
+
+        return MindFlowApis(
+            auth = authApi,
+            ai = retrofit(normalizedBaseUrl, authedClient).create(AiApi::class.java),
+            memory = retrofit(normalizedBaseUrl, authedClient).create(MemoryApi::class.java),
+            tokenStore = tokenStore,
+        )
     }
+
+    private fun retrofit(baseUrl: String, client: OkHttpClient): Retrofit = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+
+    private fun ensureTrailingSlash(url: String): String =
+        if (url.endsWith("/")) url else "$url/"
 }

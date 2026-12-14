@@ -13,19 +13,20 @@
 
 MindFlow 是个人 AI 助手，处理用户的消息、任务和长期记忆。这些数据高度敏感。任何“先实现再说”“先跑通再补安全”的做法都不被接受。
 
-### 0.1 运行环境与消息采集方向（2026-12-11 强制校正）
+### 0.1 运行环境与消息采集方向（2026-12-11 校正，ADR-0009）
 
-1. **消息采集的运行环境是 Android 手机，不是 PC / Windows。**
-2. **PC / Windows 仅用于开发**：Django 后端、Gradle 构建、本地 PostgreSQL / Qdrant / Embedding 服务、测试与文档。不得把 Windows 脚本或桌面客户端读取当作产品运行路径。
-3. **本仓库不存在 PC / Windows 钉钉读取实现**。审计依据见 [ADR-0008](docs/decisions/0008-android-first-message-collection.md)。不得假设存在可移植代码，也不得凭项目名称或历史描述虚构“原 PC 实现”。
-4. Android 采集只允许使用官方、用户可见、可撤销的能力：
-   - `NotificationListenerService` 读取用户授权应用的通知文本；
-   - `ACTION_SEND` 系统分享，用户逐次确认；
-   - 官方 Android SDK / 开放平台接口，必须在查证官方文档并完成真机/企业验证后接入；
-   - 禁止无障碍自动化、Hook、Root、破解协议等非官方手段。
-5. **采集范围由用户选择**：来源包、群聊、私聊或会话标题允许列表；默认不采集任何第三方应用；支持随时撤销与清理。
-6. **通知监听不等于完整消息读取**：不能保证历史消息、不能保证所有消息、不能保证正文完整。文档、Demo 与产品文案必须如实描述，不得写成“读取全部钉钉消息”。
-7. 平台 API / DWS 的能力、权限、运行环境均**待验证**；不得假设其可在 Android 运行，也不得把“接口存在”当作“功能可用”。
+1. **消息采集的最终运行环境是 Android 手机**；PC / Windows 是开发环境与 DWS 研究环境，不是最终产品采集入口。
+2. **DWS 是钉钉消息采集的核心技术来源**：
+   - 项目：DingTalk Workspace CLI（DWS）；
+   - GitHub：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli；
+   - 语言：Go；已具备历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密。
+3. **MindFlow 仓库内没有 DWS 代码**，但**不得因此说“不存在可迁移的钉钉读取项目”**。DWS 是外部项目，是首选迁移基础；不要把 MindFlow 与 DWS 混为一谈。
+4. **Android 通知监听 / 系统分享是补充能力**，用于 DWS 不可用或用户未授权的场景；**不得替代 DWS**，也不得把通知监听描述为“完整聊天记录读取”。
+5. **DWS Android 迁移路线尚未验证**：不能因为 DWS 支持 OpenHarmony/ARM64 就宣称可直接编译到 Android。SafeChat 原生库、Keychain、runtime payload、gomobile/JNI 都需要单独 spike。
+6. **认证只走 DWS 官方授权流程**：Android 使用 Keystore 保护 token；**不把钉钉 token 上传到 MindFlow 后端**；不复制 Windows DPAPI 凭证文件；禁止 Root、Hook、破解协议。
+7. **采集范围由用户选择**：指定群聊、私聊或会话范围；默认不采集全部聊天；支持撤销与清理。
+8. **加密消息必须如实处理**：Issue #1091 报告的“只能拿到元数据、正文不可读”必须在目标企业/当前版本重新验证；无法解密时明确标记，不伪造正文。
+9. 历史消息与实时订阅是两条独立链路，验收必须分别完成；只完成一条不得宣称迁移成功。
 
 ---
 
@@ -70,8 +71,10 @@ MindFlow 是个人 AI 助手，处理用户的消息、任务和长期记忆。�
 8. 虚构钉钉、飞书、Android 或其他第三方 API 的能力、权限或限制。
 9. 将未验证的功能标记为“已完成”“已测试”“已验收”。
 10. 将密钥、Token、用户消息原文、个人数据写入代码、日志、提交或外部服务。
-11. 以 PC / Windows 作为消息采集运行环境，或假设仓库内存在可直接迁移的 PC 钉钉读取实现。
-12. 把 Android 通知监听 / 系统分享描述为完整聊天记录读取。
+11. 把“MindFlow 仓库内没有 DWS 代码”误写成“不存在可迁移的钉钉读取项目”；DWS 是外部核心项目。
+12. 把 Android 通知监听 / 系统分享当作 DWS 的替代品，或描述为完整聊天记录读取。
+13. 在 Android spike 完成前宣称 DWS 已可直接编译/运行在 Android。
+14. 把钉钉 token 上传到 MindFlow 后端，或把 Windows DPAPI 凭证文件复制到 Android。
 
 ---
 
@@ -149,6 +152,7 @@ MindFlow 的产品承诺高度依赖外部平台能力，必须杜绝“想当�
 4. 明确区分：官方文档声称支持、沙箱验证通过、真实账号验证通过、生产可用。
 5. 不得把“机器人能收到 @ 消息”夸大为“能读取用户全部聊天记录”。
 6. 平台审批、企业管理员授权、合规存档等前置条件必须写入风险清单。
+7. **DWS**：能力结论必须基于其源码与实际运行，不得只看 README 或命令名；Android 可运行性、SafeChat 原生库、企业加密消息均标注“待验证”。Issue #1091 关闭不等于修复。
 
 详细能力矩阵见 `docs/architecture/INTEGRATIONS.md`。
 
