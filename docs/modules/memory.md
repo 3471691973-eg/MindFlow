@@ -1,84 +1,157 @@
-# 模块：长期记忆（M1-C）
+# 模块：长期记忆
 
-> 状态：已测试（后端）；Android 记忆页尚未接入
+> 状态：已测试（后端 Mock + 真实 PostgreSQL/Qdrant/BGE ONNX 联调；真实 DeepSeek 与生产部署未验证）
 > 优先级：P0
-> 最后更新：2026-12-10
-> 相关：[API §12](../api/API_CONVENTIONS.md) · [数据库 §5.10](../database/DATABASE.md) · [AI 规范 §4.3](../ai/AI_GUIDELINES.md)
+> 最后更新：2026-12-11
+> 相关：[API §12](../api/API_CONVENTIONS.md) · [数据库 §5.10–5.23](../database/DATABASE.md) · [AI 规范 §4.3](../ai/AI_GUIDELINES.md) · [部署运维](../development/MEMORY_DEPLOYMENT.md) · [ADR 0007](../decisions/0007-memory-automation-and-vector-recall.md) · [E2E 测试](../MEMORY_E2E_TEST_REPORT.md) · [性能](../MEMORY_PERFORMANCE_REPORT.md) · [验收](../MEMORY_E2E_ACCEPTANCE.md)
 
 ## 1. 模块目标
 
-建立三层长期记忆：常驻 Profile、结构化条目、原始对话档案；支持候选确认、检索、模式切换和四种遗忘。
+三层长期记忆：常驻 Profile、结构化条目、原始对话档案。在 M1 基础上补齐：
 
-## 2. 实现
+- 自动记忆（免确认写入）；
+- 新旧关系识别与自动更新；
+- Dreaming 增量整理；
+- 幂等操作队列；
+- 本地 Embedding + Qdrant 语义召回 + 混合检索；
+- 完整用户控制（查看/修改/归档/逻辑删除/遗忘/模式/审计）。
 
-- 模型：`MemoryEntry`、`MemoryProfile`、`MemoryProfileSnapshot`、`MemorySettings`、`MemoryCandidate`、`MemoryNeverMention`、`MemoryAuditLog`；迁移 `memory.0001_initial`。
-- Profile：由 active、未过期、未 `never_mention` 条目生成；≤1200 字符；版本 + 快照；客户端只读。
-- 条目：8 分类、4 状态、keywords、importance、source/evidence、expires、never_mention、superseded_by、conflict_group。
-- 写入：精确 hash + 关键词近似查重；近似返回 409；容量默认 200；敏感检测拒写；审计不存正文。
-- 检索：PostgreSQL + 关键词/bigram + importance/recency，Top-K 默认 8；无向量库。
-- 候选：对话后提取 → pending → 用户确认/拒绝/修改；确认后才 active 并重建 Profile。
-- 模式：normal/readonly/off；off 不检索/不写/不生成候选。
-- 遗忘：entry 归档、turn 归档该轮派生记忆、never_mention、disable；原话不随普通归档删除。
-- 彻底删除服务 `purge_user_data` 已实现但未暴露危险接口。
+PostgreSQL 是唯一事实源；向量索引可重建。
 
-## 3. 测试
+## 2. 架构
 
-`tests/test_memory.py`、`tests/test_joint_flow.py`：
+```mermaid
+flowchart LR
+  Msg[Message] --> Extract[提取 Worker]
+  Extract --> Conf[confidence.py]
+  Conf -->|高| Rel[relations.py]
+  Conf -->|中| Cand[MemoryCandidate]
+  Conf -->|低| Drop[丢弃]
+  Rel --> Auto[auto_write.py]
+  Auto --> Write[write.py 唯一写入口]
+  Write --> Entry[MemoryEntry]
+  Write --> Outbox[MemoryVectorDoc]
+  Outbox --> Sync[vector/sync.py] --> Qdrant[(Qdrant)]
+  Dream[Dreaming] --> Ops[MemoryOperation] --> Auto
+  Entry --> Profile[MemoryProfile]
+  Profile --> Context[对话上下文]
+  Qdrant --> Retrieval[retrieval.py 混合检索] --> Context
+```
 
-- 写入/幂等/近似重复/非法分类/重要度/容量。
-- Profile 生成、1200 限制、快照、归档排除。
-- 敏感信息（手机号、密码、身份证、健康）拒写。
-- 候选提取/确认/拒绝/修改/不重复建议。
-- 四种遗忘、never_mention、模式切换、跨用户 API 隔离。
-- 并发相同写入只保留一条 active。
-- 记忆检索失败时 AI 对话降级；off 不注入。
-- 联合流程：注册→登录→对话→候选→确认→Profile→下一轮召回。
+## 3. 实现
 
-实际：全量 **91 passed**；记忆相关 36 个。
+### 3.1 模型（`apps/memory/models.py`）
 
-## 4. 候选提取 Worker 运维
+- `MemoryEntry`：新增 `confidence`（0–1）；保留 8 分类、4 状态、keywords、importance、来源、evidence、expires、never_mention、superseded_by、conflict_group、deleted_at。
+- `MemoryProfile` / `MemoryProfileSnapshot`：由有效条目派生，≤1200 字符，版本 + 快照。
+- `MemorySettings`：`mode` + 可空的每用户覆盖（自动写入、阈值、Dreaming、Top-K、容量）。
+- `MemoryCandidate`：新增 `confidence`、`basis`、`scope`；中等置信度/冲突/关系不明的落点。
+- `MemoryNeverMention`、`MemoryAuditLog`、`MemoryExtractionJob`：沿用。
+- 新增 `MemoryDreamingState`（游标）、`MemoryDreamingRun`（运行记录）、`MemoryOperation`（幂等队列）、`MemoryVectorDoc`（向量 outbox）。
+- 迁移：`memory.0003_memorydreamingrun_memorydreamingstate_and_more`（全新增，可反向）。
 
-聊天成功后只创建 `memory_extraction_jobs`，不等待第二次 LLM 调用。Worker 是独立管理命令，不需要 Celery/Redis 队列：
+### 3.2 自动记忆
+
+- `services/candidates.py`：`extract_raw_candidates` 只调用一次 LLM，返回结构化候选；`extract_from_turn` 保留为“只生成候选”的旧路径。
+- `services/confidence.py`：确定性评分。信号：第一/第三人称、显式记忆指令、长期/一次性、证据是否原文、分类、冲突。阈值默认 0.85 / 0.60，可被用户设置覆盖。
+- `services/relations.py`：`add / supplement / update / conflict / pending / noop`。精确/近似重复判 noop；时间更新词判 update；补充词判 supplement；不确定进 pending。
+- `services/auto_write.py`：`decide`（只读）与 `apply`（写入）。高置信度直接写入，中等进候选，低丢弃；更新时新条目写入后旧条目 `superseded`；补充时旧条目保留；冲突进候选。
+- 所有写入复用 `write.create_entry`：敏感检测、精确/近似查重、容量、字段校验、归属校验、事务、审计、Profile 重建。重复不会让 Worker 失败。
+- 敏感检测异常时 fail-closed：`refusal()` 抛异常视为拒绝自动写入。
+
+### 3.3 Dreaming
+
+- 游标：`Message.id` 为 `BigAutoField`，`id > cursor` 增量；同时保存 `created_at` 便于未来扩展。
+- 每用户一个 `MemoryDreamingState`；`MemoryDreamingRun` 部分唯一约束保证同一用户只有一个 pending/running。
+- 每批最多 `MEMORY_DREAMING_MAX_MESSAGES` 条消息；逐条调用提取；候选通过 `MemoryOperation` 幂等执行。
+- 维护：过期条目置 `expired`；近重复（文本 Jaccard ≥ 0.90）按重要度/新旧保留一条，另一条 `superseded`。
+- **游标只在整批成功后推进**；失败/崩溃保持原值，重跑幂等。
+- 单用户失败不影响其他用户。
+
+### 3.4 操作队列
+
+`services/operations.py`：`enqueue_candidate` / `enqueue` / `claim_operation` / `execute_operation`。
+
+- 幂等键：`sha256(user, type, source_message_id, content_hash)`，数据库 UNIQUE。
+- `SELECT ... FOR UPDATE SKIP LOCKED` 领取；processing 超时回收；attempts 达到上限停止。
+- 执行经 `auto_write` / `write`；archive/delete 也走 `write`。
+
+### 3.5 向量检索
+
+- Embedding：`services/vector/embeddings.py` 调用本地 OpenAI 兼容服务（BGE-small-zh-v1.5，512 维），**不发送到第三方**。
+- Qdrant：`services/vector/qdrant.py`，Server/HTTP 模式；单 collection + `user_id` payload 过滤。
+- 同步：`services/vector/sync.py` 读写 `memory_vector_docs`（outbox）。写入/更新/归档/逻辑删除在同一事务标记；Worker 执行 upsert/delete；失败重试。
+- 重建/对账：`reconcile.py` 检测缺失/过期/应删文档并修复；`rebuild_user` 单用户重建。
+- 检索：`retrieval.py` 关键词/bigram + 向量召回 + RRF；命中回查 PostgreSQL（当前用户、active、未过期、未删除、未 never_mention）；向量异常自动降级关键词。
+- 默认 `MEMORY_VECTOR_ENABLED=false`；未部署 Qdrant/Embedding 时行为与 M1 一致。
+
+### 3.6 上下文注入
+
+- `ai/services/context.py`：Profile + Top-K（去重 Profile 已含条目）+ 近期对话；记忆字符预算 `MEMORY_CONTEXT_MAX_CHARS`。
+- `ai/services/chat.py`：对话成功后才入队提取；提取/记忆失败不影响回答。
+
+### 3.7 遗忘与控制
+
+- `entry` 归档、`turn` 归档该轮派生记忆、`never_mention`、`allow_mention`、`disable` 保留。
+- 新增 `DELETE /memory/entries/{id}/` 逻辑删除（`deleted_at`），与归档/永久删除区分。
+- `purge_user_data` 扩展：清理 Profile/候选/审计/Dreaming/操作队列/向量 outbox，并 best-effort 删除 Qdrant points；即使 Qdrant 删除失败，PostgreSQL 已删除，向量命中因回查失败而不会被召回。
+
+## 4. 后台 Worker
 
 ```bash
-# 处理一批后退出（适合 systemd timer / cron）
-cd backend
-.venv/Scripts/python.exe manage.py process_memory_extraction_jobs --once
+# 记忆提取（聊天后）
+python manage.py process_memory_extraction_jobs --once
+python manage.py process_memory_extraction_jobs --loop --limit 20 --sleep 5
 
-# 常驻模式（适合 systemd service）
-.venv/Scripts/python.exe manage.py process_memory_extraction_jobs --loop --limit 20 --sleep 5
+# 幂等操作队列
+python manage.py process_memory_operations --once
+python manage.py process_memory_operations --loop --sleep 5
+
+# Dreaming
+python manage.py run_memory_dreaming --once                # 处理已排队运行
+python manage.py run_memory_dreaming --once --enqueue      # 定时任务：先入队再处理
+python manage.py run_memory_dreaming --loop --enqueue --sleep 300
+python manage.py run_memory_dreaming --user-id 7           # 单用户同步执行
+
+# 向量同步 / 对账
+python manage.py sync_memory_vectors --once
+python manage.py sync_memory_vectors --loop --limit 50 --sleep 10
+python manage.py reconcile_memory_vectors --dry-run
+python manage.py reconcile_memory_vectors --user-id 7 --rebuild
 ```
 
-- 停止：向进程发送 SIGTERM/SIGINT；正在处理的 job 若被中断，超过 `MEMORY_EXTRACTION_STALE_MINUTES` 后转为 failed，可再次领取。
-- 并发：多个 Worker 可同时运行；`claim_job` 使用 PostgreSQL `select_for_update(skip_locked=True)`，不会重复领取同一行（PostgreSQL 9.5+，当前 16.16 支持）。
-- 幂等：`user_message_id` 为 OneToOne，同一消息只创建一个 job；候选写入继续由现有查重逻辑兜底。
-- 重试：`attempts` 达到 `MEMORY_EXTRACTION_MAX_ATTEMPTS` 后不再领取；失败记录 `error_code`，可通过管理命令或数据库查看。
-- 未运行 Worker：job 保持 pending，不会静默消失；聊天本身不受影响。
-- 监控：查看 `memory_extraction_jobs` 的 pending/failed 数量和 Worker 输出统计。
+所有 Worker：幂等、并发安全（`SKIP LOCKED`）、超时回收、SIGINT/SIGTERM 退出、`close_old_connections()`、结构化计数日志。systemd 示例见 [部署运维](../development/MEMORY_DEPLOYMENT.md)。
 
-systemd 示例（仅文档，未部署）：
+## 5. 测试
 
-```ini
-[Unit]
-Description=MindFlow memory extraction worker
-After=network.target postgresql.service redis.service
+新增测试文件：
 
-[Service]
-WorkingDirectory=/srv/mindflow/backend
-EnvironmentFile=/srv/mindflow/backend/.env
-ExecStart=/srv/mindflow/backend/.venv/bin/python manage.py process_memory_extraction_jobs --loop
-Restart=always
-KillSignal=SIGTERM
+- `tests/test_auto_memory.py`：自动写入/候选/丢弃、第三人称、推断、显式指令、敏感、重复、update/supplement/conflict、容量。
+- `tests/test_dreaming.py`：增量游标、幂等、失败不推进、跨用户隔离、单活跃运行、Profile 重建。
+- `tests/test_operations.py`：幂等键、执行一次、重试上限、超时回收、archive/delete。
+- `tests/test_vector.py`：outbox、同步、更新覆盖、归档/删除清理、用户隔离、PG 回查、向量故障降级、对账、重建、purge。
+- `tests/test_hybrid_retrieval.py`：向量补充关键词、关闭时纯关键词、Top-K、用户隔离。
+- `tests/test_memory_extended_api.py`：Dreaming API、审计、搜索、逻辑删除、设置扩展、向量状态。
+- `tests/test_confidence.py`：确定性评分的纯单元测试（不依赖数据库）。
+- 既有 `tests/test_memory.py`、`test_extraction_worker.py`、`test_joint_flow.py`、`test_ai_chat.py` 已按新行为调整。
 
-[Install]
-WantedBy=multi-user.target
-```
+全部 LLM/Embedding/Qdrant 使用 Mock；不消耗真实额度。
 
-## 5. 已知问题
+实际（2026-12-11）：`pytest` **156 passed in 4.57s**（隔离测试库）。
 
-- 开发库尚未执行 `memory.0001` 迁移。
-- 无 pgvector/向量检索；近似判断基于关键词/bigram，不是语义模型。
-- 无完整 Dreaming 夜间整理、自动合并和容量整理 UI；只有基础服务与数据结构。
-- 候选提取依赖 LLM，Mock 验证；真实模型提取质量未验证；Worker 必须单独启动。
-- 彻底删除未提供 HTTP 接口，需额外确认流程。
-- Android 记忆页尚未开发。
+**真实基础设施联调**（独立 `mindflow_e2e` 库、Qdrant 1.20.3、BGE ONNX 量化模型）：
+场景 A–I 全部通过；Qdrant 重启后 12/12 point 保留；Qdrant/Embedding 宕机时关键词回退；
+并发更新与同步检测为 `stale`；Dreaming 重跑幂等。详见 [E2E 测试报告](../MEMORY_E2E_TEST_REPORT.md)。
+
+## 6. 已知问题
+
+- **真实 Qdrant 1.20.3、本地 BGE ONNX、真实 DeepSeek 均已验证**（Windows 开发机；30 次真实模型调用 / 22,208 tokens）。
+- `MEMORY_VECTOR_ENABLED` 默认关闭；未部署 Qdrant/Embedding 时走关键词。
+- 开发库尚未执行 `memory.0003` 迁移；真实联调使用独立 `mindflow_e2e` 库。
+- 向量同步是最终一致：写入后到 Worker 执行前，语义召回可能短暂缺失（关键词仍可用，且不会召回错误数据）。
+- Dreaming 每条消息一次 LLM 调用，消息量大时成本较高；受 `MEMORY_DREAMING_MAX_MESSAGES` 限制。
+- 近重复合并阈值 0.90 偏保守，仍可能漏合并；不自动删除有冲突的历史事实。
+- 量化 BGE 的相似度区间较窄（相关 ≈0.59、无关 ≈0.53），未设向量分数阈值；依赖 RRF + PG 回查。
+- 真实模型已验证假设（丢弃）、否定（保存）、纠正（更新）、重复（noop）、第三人称（pending）；反讽/引用与复合事实部分更新仍未覆盖。
+- Android 记忆页尚未接入新 API。
+- 生产 4 核/4GB 尚未部署；容量规划见 [性能报告](../MEMORY_PERFORMANCE_REPORT.md) 与 [部署文档](../development/MEMORY_DEPLOYMENT.md)。

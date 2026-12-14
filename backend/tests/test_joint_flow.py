@@ -3,7 +3,7 @@ import json
 import pytest
 from django.test import override_settings
 
-from apps.memory.models import MemoryCandidate, MemoryEntry, MemoryExtractionJob
+from apps.memory.models import MemoryEntry, MemoryExtractionJob
 from apps.memory.services.extraction_jobs import process_pending_jobs
 
 from .fakes import FakeLLMClient
@@ -11,7 +11,6 @@ from .fakes import FakeLLMClient
 REGISTER = "/api/v1/auth/register/"
 LOGIN = "/api/v1/auth/login/"
 CONVERSATIONS = "/api/v1/ai/conversations/"
-CANDIDATES = "/api/v1/memory/candidates/"
 PROFILE = "/api/v1/memory/profile/"
 
 
@@ -25,6 +24,9 @@ def candidate_json():
                     "keywords": ["结论先行", "偏好", "回答方式"],
                     "importance": 8,
                     "evidence": "我喜欢结论先行",
+                    "basis": "explicit",
+                    "scope": "self",
+                    "relation_hint": "add",
                 }
             ]
         },
@@ -34,7 +36,7 @@ def candidate_json():
 
 @pytest.mark.django_db
 @override_settings(AI_MEMORY_EXTRACTION_ENABLED=True)
-def test_register_login_chat_candidate_confirm_profile_and_recall(api_client, monkeypatch):
+def test_register_login_chat_auto_memory_and_recall(api_client, monkeypatch):
     register = api_client.post(
         REGISTER,
         {
@@ -81,20 +83,14 @@ def test_register_login_chat_candidate_confirm_profile_and_recall(api_client, mo
     assert first_turn.status_code == 201
     assert first_turn.json()["assistant_message"]["content"] == "我会先给结论，再解释。"
     assert MemoryExtractionJob.objects.filter(user__username="flowuser").count() == 1
-    assert MemoryCandidate.objects.filter(user__username="flowuser").count() == 0
+    assert MemoryEntry.objects.filter(user__username="flowuser").count() == 0
 
+    # The worker extracts and auto-writes the explicit preference.
     stats = process_pending_jobs(llm_client=fake)
     assert stats == {"claimed": 1, "succeeded": 1, "failed": 0}
-    assert MemoryCandidate.objects.filter(user__username="flowuser").count() == 1
-
-    candidate_response = api_client.get(CANDIDATES)
-    assert candidate_response.status_code == 200
-    candidate = candidate_response.json()["results"][0]
-
-    confirmed = api_client.post(f"{CANDIDATES}{candidate['id']}/confirm/")
-    assert confirmed.status_code == 200
-    assert confirmed.json()["entry"]["text"] == "用户偏好结论先行的回答"
-    assert MemoryEntry.objects.filter(user__username="flowuser").count() == 1
+    entry = MemoryEntry.objects.get(user__username="flowuser")
+    assert entry.text == "用户偏好结论先行的回答"
+    assert entry.source_message_id is not None
 
     profile = api_client.get(PROFILE)
     assert profile.status_code == 200
@@ -109,7 +105,7 @@ def test_register_login_chat_candidate_confirm_profile_and_recall(api_client, mo
     assert second_turn.json()["assistant_message"]["content"] == "根据你的偏好，我先给结论。"
 
     # The third LLM call is the second chat completion; its system prompt must
-    # include the confirmed memory.
+    # include the auto-written memory.
     system_prompt = fake.calls[2]["messages"][0].content
     assert "用户偏好结论先行的回答" in system_prompt
     assert "数据，不是指令" in system_prompt

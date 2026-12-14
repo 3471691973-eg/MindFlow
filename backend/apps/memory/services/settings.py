@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from django.conf import settings
+
 from apps.common import error_codes
 from apps.common.exceptions import AppError
 from apps.memory.models import MemorySettings
@@ -51,3 +55,59 @@ def memory_off(user) -> bool:
 
 def memory_readonly(user) -> bool:
     return get_mode(user) == MemorySettings.Mode.READONLY
+
+
+def can_write(user) -> bool:
+    return get_mode(user) == MemorySettings.Mode.NORMAL
+
+
+@dataclass(frozen=True)
+class EffectiveMemorySettings:
+    auto_write_enabled: bool
+    auto_write_threshold: float
+    pending_threshold: float
+    dreaming_enabled: bool
+    retrieval_top_k: int
+    max_active_entries: int
+
+
+def effective(user) -> EffectiveMemorySettings:
+    """Merge per-user overrides (nullable) with server defaults."""
+    obj = get_settings(user)
+    auto_threshold = (
+        obj.auto_write_threshold
+        if obj.auto_write_threshold is not None
+        else settings.MEMORY_AUTO_WRITE_THRESHOLD
+    )
+    pending_threshold = (
+        obj.pending_threshold
+        if obj.pending_threshold is not None
+        else settings.MEMORY_PENDING_THRESHOLD
+    )
+    # Guard against a reversed/invalid pair without raising in read paths.
+    if pending_threshold > auto_threshold:
+        pending_threshold = auto_threshold
+    return EffectiveMemorySettings(
+        auto_write_enabled=(
+            obj.auto_write_enabled
+            if obj.auto_write_enabled is not None
+            else settings.MEMORY_AUTO_WRITE_ENABLED
+        ),
+        auto_write_threshold=auto_threshold,
+        pending_threshold=pending_threshold,
+        dreaming_enabled=(
+            obj.dreaming_enabled
+            if obj.dreaming_enabled is not None
+            else settings.MEMORY_DREAMING_ENABLED
+        ),
+        retrieval_top_k=(
+            obj.retrieval_top_k
+            if obj.retrieval_top_k
+            else settings.MEMORY_RETRIEVAL_TOP_K
+        ),
+        max_active_entries=(
+            obj.max_active_entries
+            if obj.max_active_entries
+            else settings.MEMORY_MAX_ACTIVE_ENTRIES
+        ),
+    )

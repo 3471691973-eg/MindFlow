@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.memory.models import MemoryExtractionJob
-from apps.memory.services.candidates import extract_from_turn
+from apps.memory.services.auto_write import ingest_from_turn
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +74,10 @@ def claim_job() -> MemoryExtractionJob | None:
 def process_job(job: MemoryExtractionJob, *, llm_client=None) -> bool:
     """Process a claimed job; persist success/failure for retry visibility."""
     try:
-        extract_from_turn(
+        ingest_from_turn(
             job.user,
             job.user_message,
             llm_client=llm_client,
-            raise_on_error=True,
         )
     except Exception as exc:  # noqa: BLE001 - persisted failure is the contract
         code = getattr(exc, "code", "MEMORY_EXTRACTION_FAILED")

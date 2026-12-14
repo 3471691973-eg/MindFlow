@@ -11,6 +11,15 @@ def clear_throttle_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def reset_vector_overrides():
+    from apps.memory.services.vector import reset_overrides
+
+    reset_overrides()
+    yield
+    reset_overrides()
+
+
 @pytest.fixture
 def api_client():
     return APIClient()

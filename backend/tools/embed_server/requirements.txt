@@ -1,0 +1,8 @@
+# Standalone embedding service; NOT installed by the Django app.
+# Versions are pinned for Python 3.11 / CPU-only servers. Verify on the target
+# host before deploying; this file is not imported by Django.
+fastapi==0.115.6
+uvicorn==0.34.0
+onnxruntime==1.20.1
+tokenizers==0.21.0
+numpy==2.1.3

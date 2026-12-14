@@ -132,15 +132,33 @@ apps/ai/prompts/
 - 单条正文超过 2,000 字符时截断并标记，避免上下文爆炸。
 - 明确告知模型当前时间与时区，用于解析“明天”“下周一”。
 
-### 4.3 长期记忆（M1）
+### 4.3 长期记忆
 
-- 三层：常驻 Profile（≤1200 字符）、active MemoryEntry、原始 Conversation/Message。
-- 每轮注入 Profile + Top-K（默认 8）相关 active 记忆；不注入候选记忆。
+- 三层：常驻 Profile（≤1200 字符，由有效条目派生）、active MemoryEntry、原始 Conversation/Message。
 - 分类固定为：identity/study/goals/preference/people/constraint/stack/project。
-- AI 可以从用户原话提取**候选**，但候选必须经用户确认后才写入正式记忆；确认前不是用户事实。
-- 只有 active、未过期、未 `never_mention` 的条目进入 Profile/检索。
-- 记忆模式 normal/readonly/off；off 不检索、不生成候选、不写入。
-- 记忆检索失败不影响对话，只记录警告并降级到 Profile/关键词。
+- 每轮注入 Profile + Top-K（默认 8）相关 active 记忆；Profile 已包含的条目不重复注入。
+- 只有 active、未过期、未逻辑删除、未 `never_mention` 的条目进入 Profile/检索。
+
+**自动记忆（M1 升级）**
+
+- 提取只分析用户原话，不分析助手回复；模型输出只作为候选，不直接写库。
+- 服务端计算确定性 `confidence`（不信任模型自报概率）：`>= 0.85` 自动写入，`0.60–0.85` 进入候选，`< 0.60` 丢弃；阈值可由用户设置覆盖。
+- 第三人称、纯推断、一次性事件不得自动写成用户事实；"我朋友的…"最多进入候选。
+- 关系判定：`add` / `supplement`（保留旧条目）/ `update`（旧条目 `superseded`）/ `conflict` / `pending` / `noop`；不确定时进入候选，不覆盖。
+- 所有自动写入与手动写入共用同一套敏感检测、查重、容量、归属校验和审计；敏感检测异常时 fail-closed（拒绝自动写入）。
+- 用户明确说"记住…"提高置信度，但**不能绕过**敏感检测。
+
+**Dreaming 与向量**
+
+- Dreaming 是增量维护：读取上次游标后的用户消息，做提取、关系判定、过期标记、近重复合并；游标只在整批成功后推进。
+- 每用户同一时刻只有一个有效 Dreaming；单用户失败不影响其他用户。
+- 向量检索（Qdrant）只做语义召回，PostgreSQL 是唯一事实源；命中必须回查当前状态。向量/Embedding 不可用时自动降级为关键词检索。
+- 用户记忆正文不得发送到第三方 Embedding API；使用本地 BGE-small-zh-v1.5 服务。
+
+**模式与降级**
+
+- normal/readonly/off：readonly 可读不可写；off 不检索、不写入、不生成候选、不 Dreaming。
+- 记忆读取/向量检索失败不影响对话；记忆写入失败不改变已经成功的 AI 回答。
 
 ---
 

@@ -260,7 +260,9 @@ def test_profile_and_memory_are_injected_into_system_prompt(auth_client, user, m
     assert response.status_code == 201
     system_prompt = fake.calls[0]["messages"][0].content
     assert entry.text in system_prompt
-    assert "长期记忆" in system_prompt
+    assert "长期画像" in system_prompt
+    # The same fact must not be stacked in both the profile and the memory block.
+    assert system_prompt.count(entry.text) == 1
 
 
 @pytest.mark.django_db

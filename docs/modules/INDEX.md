@@ -1,9 +1,11 @@
 # 模块索引
 
-> 最后更新：2026-12-10
+> 最后更新：2026-12-11
 > 状态定义见 [docs/README.md](../README.md#状态定义)。
 >
-> M0 与 M1 后端模块已落地；Android 认证/对话/记忆页面仍待接入。
+> **方向校正**：消息采集运行环境是 Android 手机；PC / Windows 仅用于开发。仓库内不存在 PC / Windows 钉钉读取实现，不得假设可迁移。详见 [ADR-0008](../decisions/0008-android-first-message-collection.md)。
+>
+> M0、M1、M6 后端已落地；Android 页面与采集层未接入；M3/M4/M5/M7 仍未开始。
 > 模块状态为“已测试”时，以模块文档中的测试证据为准。
 
 ## P0 模块
@@ -16,7 +18,7 @@
 | 通知采集 + 消息中心（M3） | 未开始 | P0 | M1 | [API §10](../api/API_CONVENTIONS.md#10-消息接口) · [平台接入](../architecture/INTEGRATIONS.md) | 待创建 | 真机验证 |
 | 系统分享（M4） | 未开始 | P0 | M1、M3 | [API §10.3](../api/API_CONVENTIONS.md#103-消息上报通知与分享) | 待创建 | 文本分享 |
 | 任务提取 + 任务管理（M5） | 未开始 | P0 | M2、M3 | [API §9.6](../api/API_CONVENTIONS.md#96-任务提取) · [API §11](../api/API_CONVENTIONS.md#11-任务接口) | 待创建 | 用户确认 |
-| 基础记忆（M6） | 已测试（后端） | P0 | M1、M2 | [API §12](../api/API_CONVENTIONS.md#12-记忆接口) | [memory.md](memory.md) | 三层/候选/遗忘/检索；Android 未开始 |
+| 基础记忆（M6） | 已测试（后端） | P0 | M1、M2 | [API §12](../api/API_CONVENTIONS.md#12-记忆接口) | [memory.md](memory.md) | 自动写入/Dreaming/向量混合检索；真实基础设施按 E2E 报告；Android 未接入 |
 | 平台连接骨架 + 验证（M7） | 未开始 | P0/P1 | M1、M3 | [平台接入](../architecture/INTEGRATIONS.md) · [API §13](../api/API_CONVENTIONS.md#13-平台连接接口骨架) | 待创建 | 真实读取待验证 |
 | 部署与安全（M8） | 未开始 | P0 | M0–M6 | [WORKFLOW 部署流程](../development/WORKFLOW.md) · [安全](../security/SECURITY.md) | 待创建 | HTTPS |
 

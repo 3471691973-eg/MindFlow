@@ -57,6 +57,12 @@ def build_content(entries: list[MemoryEntry]) -> tuple[str, list[int]]:
         text = " ".join((entry.text or "").split())
         if not text or text in seen:
             continue
+        if any(
+            len(text) >= 8 and (text in existing or existing in text)
+            for existing in lines
+        ):
+            # Avoid stacking a shorter duplicate of an already-included fact.
+            continue
         addition = len(text) + (1 if lines else 0)
         if total + addition > limit:
             continue

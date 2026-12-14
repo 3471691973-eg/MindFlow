@@ -301,6 +301,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
           description: ''
+  /api/v1/memory/audit/:
+    get:
+      operationId: memory_audit_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemoryAuditLog'
+          description: ''
   /api/v1/memory/candidates/:
     get:
       operationId: memory_candidates_list
@@ -408,6 +424,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryCandidate'
           description: ''
+  /api/v1/memory/dreaming/:
+    get:
+      operationId: memory_dreaming_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemoryDreamingRun'
+          description: ''
+    post:
+      operationId: memory_dreaming_trigger
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryDreamingRun'
+          description: ''
+  /api/v1/memory/dreaming/{run_id}/:
+    get:
+      operationId: memory_dreaming_detail
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryDreamingRun'
+          description: ''
   /api/v1/memory/entries/:
     get:
       operationId: memory_entries_list
@@ -505,6 +570,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryEntry'
           description: ''
+    delete:
+      operationId: memory_entry_delete
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/memory/entries/{entry_id}/archive/:
     post:
       operationId: memory_entry_archive
@@ -566,6 +646,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryProfile'
           description: ''
+  /api/v1/memory/search/:
+    get:
+      operationId: memory_search
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/memory/settings/:
     get:
       operationId: memory_settings_get
@@ -603,6 +698,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemorySettings'
+          description: ''
+  /api/v1/memory/vector/status/:
+    get:
+      operationId: memory_vector_status
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryVectorStatus'
           description: ''
 components:
   schemas:
@@ -770,6 +879,34 @@ components:
           minLength: 1
       required:
       - refresh
+    MemoryAuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        target_type:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          readOnly: true
+        details:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - created_at
+      - details
+      - id
+      - target_id
+      - target_type
     MemoryCandidate:
       type: object
       properties:
@@ -791,6 +928,16 @@ components:
           readOnly: true
         importance:
           type: integer
+          readOnly: true
+        confidence:
+          type: number
+          format: double
+          readOnly: true
+        basis:
+          type: string
+          readOnly: true
+        scope:
+          type: string
           readOnly: true
         evidence:
           type: string
@@ -818,12 +965,15 @@ components:
           format: date-time
           readOnly: true
       required:
+      - basis
       - category
+      - confidence
       - created_at
       - evidence
       - id
       - importance
       - keywords
+      - scope
       - source_conversation_id
       - source_message_id
       - source_type
@@ -840,6 +990,77 @@ components:
         * `pending` - pending
         * `confirmed` - confirmed
         * `rejected` - rejected
+    MemoryDreamingRun:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MemoryDreamingRunStatusEnum'
+          readOnly: true
+        trigger:
+          allOf:
+          - $ref: '#/components/schemas/TriggerEnum'
+          readOnly: true
+        cursor_from:
+          type: integer
+          readOnly: true
+          nullable: true
+        cursor_to:
+          type: integer
+          readOnly: true
+          nullable: true
+        counts:
+          readOnly: true
+        error_code:
+          type: string
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - counts
+      - created_at
+      - cursor_from
+      - cursor_to
+      - error_code
+      - finished_at
+      - id
+      - started_at
+      - status
+      - trigger
+      - updated_at
+    MemoryDreamingRunStatusEnum:
+      enum:
+      - pending
+      - running
+      - succeeded
+      - failed
+      - partial
+      type: string
+      description: |-
+        * `pending` - pending
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `partial` - partial
     MemoryEntry:
       type: object
       properties:
@@ -861,6 +1082,10 @@ components:
           readOnly: true
         importance:
           type: integer
+          readOnly: true
+        confidence:
+          type: number
+          format: double
           readOnly: true
         status:
           allOf:
@@ -905,6 +1130,7 @@ components:
           readOnly: true
       required:
       - category
+      - confidence
       - conflict_group
       - created_at
       - evidence
@@ -939,6 +1165,12 @@ components:
           maximum: 10
           minimum: 1
           default: 5
+        confidence:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+          default: 1.0
         evidence:
           type: string
           maxLength: 120
@@ -979,12 +1211,54 @@ components:
       properties:
         mode:
           $ref: '#/components/schemas/ModeEnum'
+        auto_write_enabled:
+          type: boolean
+          nullable: true
+        auto_write_threshold:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+        pending_threshold:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+        dreaming_enabled:
+          type: boolean
+          nullable: true
+        retrieval_top_k:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        max_active_entries:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
         updated_at:
           type: string
           format: date-time
           readOnly: true
       required:
       - updated_at
+    MemoryVectorStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        available:
+          type: boolean
+        counts:
+          type: object
+          additionalProperties: {}
+      required:
+      - available
+      - counts
+      - enabled
     Message:
       type: object
       properties:
@@ -1102,6 +1376,34 @@ components:
       properties:
         mode:
           $ref: '#/components/schemas/ModeEnum'
+        auto_write_enabled:
+          type: boolean
+          nullable: true
+        auto_write_threshold:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+        pending_threshold:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+        dreaming_enabled:
+          type: boolean
+          nullable: true
+        retrieval_top_k:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        max_active_entries:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
     RefreshRequestRequest:
       type: object
       properties:
@@ -1225,6 +1527,14 @@ components:
       - access
       - expires_in
       - token_type
+    TriggerEnum:
+      enum:
+      - manual
+      - scheduled
+      type: string
+      description: |-
+        * `manual` - manual
+        * `scheduled` - scheduled
     User:
       type: object
       properties:

@@ -1,0 +1,7 @@
+# Optional vector-retrieval dependency.
+# Install only when MEMORY_VECTOR_ENABLED=true and a Qdrant server is available:
+#   pip install -r requirements/vector.txt
+# The application imports qdrant_client lazily; without it the Noop adapter is
+# used and retrieval falls back to PostgreSQL keywords.
+-r base.txt
+qdrant-client==1.20.0

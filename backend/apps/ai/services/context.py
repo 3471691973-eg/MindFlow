@@ -29,6 +29,28 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text))
 
 
+def _select_memories(profile_content: str, memories, max_chars: int):
+    """Drop entries already verbatim in the profile and enforce a char budget."""
+    profile_lines = {
+        " ".join(line.split())
+        for line in (profile_content or "").splitlines()
+        if line.strip()
+    }
+    selected = []
+    used = 0
+    seen: set[str] = set()
+    for entry in memories:
+        text = " ".join((entry.text or "").split())
+        if not text or text in seen or text in profile_lines:
+            continue
+        if used + len(text) > max_chars:
+            break
+        selected.append(entry)
+        seen.add(text)
+        used += len(text)
+    return selected
+
+
 def build_context(
     *,
     user,
@@ -49,6 +71,11 @@ def build_context(
             logger.warning("memory_profile_read_failed: %s", exc.__class__.__name__)
         try:
             memories = retrieve(user, current_message.content)
+            memories = _select_memories(
+                profile_content,
+                memories,
+                settings.MEMORY_CONTEXT_MAX_CHARS,
+            )
         except Exception as exc:  # noqa: BLE001
             logger.warning("memory_retrieval_failed: %s", exc.__class__.__name__)
             memories = []

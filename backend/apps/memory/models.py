@@ -42,6 +42,7 @@ class MemoryEntry(models.Model):
         blank=True,
     )
     importance = models.PositiveSmallIntegerField(default=5)
+    confidence = models.FloatField(default=1.0)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     source_type = models.CharField(
         max_length=30,
@@ -91,6 +92,10 @@ class MemoryEntry(models.Model):
             models.CheckConstraint(
                 condition=Q(importance__gte=1, importance__lte=10),
                 name="ck_memory_entry_importance",
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence__gte=0, confidence__lte=1),
+                name="ck_memory_entry_confidence",
             ),
             models.CheckConstraint(
                 condition=Q(category__in=["identity", "study", "goals", "preference", "people", "constraint", "stack", "project"]),
@@ -171,6 +176,13 @@ class MemorySettings(models.Model):
         related_name="memory_settings",
     )
     mode = models.CharField(max_length=20, choices=Mode.choices, default=Mode.NORMAL)
+    # Nullable per-user overrides; ``null`` means "use the server default".
+    auto_write_enabled = models.BooleanField(null=True, blank=True)
+    auto_write_threshold = models.FloatField(null=True, blank=True)
+    pending_threshold = models.FloatField(null=True, blank=True)
+    dreaming_enabled = models.BooleanField(null=True, blank=True)
+    retrieval_top_k = models.PositiveSmallIntegerField(null=True, blank=True)
+    max_active_entries = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -180,6 +192,18 @@ class MemorySettings(models.Model):
             models.CheckConstraint(
                 condition=Q(mode__in=["normal", "readonly", "off"]),
                 name="ck_memory_settings_mode",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    auto_write_threshold__isnull=True
+                )
+                | Q(auto_write_threshold__gte=0, auto_write_threshold__lte=1),
+                name="ck_memory_settings_auto_threshold",
+            ),
+            models.CheckConstraint(
+                condition=Q(pending_threshold__isnull=True)
+                | Q(pending_threshold__gte=0, pending_threshold__lte=1),
+                name="ck_memory_settings_pending_threshold",
             ),
         ]
 
@@ -203,6 +227,9 @@ class MemoryCandidate(models.Model):
         blank=True,
     )
     importance = models.PositiveSmallIntegerField(default=5)
+    confidence = models.FloatField(default=0.0)
+    basis = models.CharField(max_length=20, default="explicit")
+    scope = models.CharField(max_length=20, default="self")
     evidence = models.CharField(max_length=120, blank=True, default="")
     source_type = models.CharField(
         max_length=30,
@@ -242,6 +269,10 @@ class MemoryCandidate(models.Model):
             models.CheckConstraint(
                 condition=Q(importance__gte=1, importance__lte=10),
                 name="ck_memory_candidate_importance",
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence__gte=0, confidence__lte=1),
+                name="ck_memory_candidate_confidence",
             ),
         ]
         indexes = [
@@ -338,4 +369,200 @@ class MemoryAuditLog(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["user", "created_at"], name="idx_mem_audit_user_created"),
+        ]
+
+
+class MemoryDreamingState(models.Model):
+    """Per-user dreaming cursor. ``last_message_id`` is the id of the last
+    user message fully processed; it only advances after a successful run."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="memory_dreaming_state",
+    )
+    last_message_id = models.BigIntegerField(null=True, blank=True)
+    last_message_created_at = models.DateTimeField(null=True, blank=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "memory_dreaming_states"
+
+    def __str__(self) -> str:
+        return f"dreaming-state:{self.user_id}:{self.last_message_id}"
+
+
+class MemoryDreamingRun(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        RUNNING = "running", "running"
+        SUCCEEDED = "succeeded", "succeeded"
+        FAILED = "failed", "failed"
+        PARTIAL = "partial", "partial"
+
+    class Trigger(models.TextChoices):
+        MANUAL = "manual", "manual"
+        SCHEDULED = "scheduled", "scheduled"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="memory_dreaming_runs",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    trigger = models.CharField(max_length=20, choices=Trigger.choices, default=Trigger.MANUAL)
+    cursor_from = models.BigIntegerField(null=True, blank=True)
+    cursor_to = models.BigIntegerField(null=True, blank=True)
+    counts = models.JSONField(default=dict, blank=True)
+    error_code = models.CharField(max_length=50, blank=True, default="")
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "memory_dreaming_runs"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(status__in=["pending", "running"]),
+                name="uq_memory_dreaming_active_run",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=["pending", "running", "succeeded", "failed", "partial"]),
+                name="ck_memory_dreaming_status",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "created_at"], name="idx_mem_dream_user_created"),
+            models.Index(fields=["status", "updated_at"], name="idx_mem_dream_status_updated"),
+        ]
+
+
+class MemoryOperation(models.Model):
+    """Idempotent, retryable ledger for memory mutations produced asynchronously
+    (currently Dreaming). Every mutation still goes through ``write.py``."""
+
+    class OpType(models.TextChoices):
+        ADD = "add", "add"
+        UPDATE = "update", "update"
+        ARCHIVE = "archive", "archive"
+        DELETE = "delete", "delete"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        PROCESSING = "processing", "processing"
+        SUCCEEDED = "succeeded", "succeeded"
+        FAILED = "failed", "failed"
+        SKIPPED = "skipped", "skipped"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="memory_operations",
+    )
+    operation_type = models.CharField(max_length=20, choices=OpType.choices)
+    target_entry = models.ForeignKey(
+        MemoryEntry,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    source_message = models.ForeignKey(
+        "ai.Message",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    payload = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=120, blank=True, default="")
+    idempotency_key = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=3)
+    error_code = models.CharField(max_length=50, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "memory_operations"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    operation_type__in=["add", "update", "archive", "delete"]
+                ),
+                name="ck_memory_operation_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=["pending", "processing", "succeeded", "failed", "skipped"]
+                ),
+                name="ck_memory_operation_status",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "status"], name="idx_mem_op_user_status"),
+            models.Index(fields=["status", "updated_at"], name="idx_mem_op_status_updated"),
+        ]
+
+
+class MemoryVectorDoc(models.Model):
+    """Outbox/sync state between PostgreSQL (source of truth) and Qdrant."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "pending"
+        DELETE_PENDING = "delete_pending", "delete_pending"
+        PROCESSING = "processing", "processing"
+        SYNCED = "synced", "synced"
+        DELETED = "deleted", "deleted"
+        FAILED = "failed", "failed"
+
+    entry = models.OneToOneField(
+        MemoryEntry,
+        on_delete=models.CASCADE,
+        related_name="vector_doc",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="memory_vector_docs",
+    )
+    point_id = models.CharField(max_length=64)
+    content_hash = models.CharField(max_length=64, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    error_code = models.CharField(max_length=50, blank=True, default="")
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "memory_vector_docs"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=[
+                        "pending",
+                        "delete_pending",
+                        "processing",
+                        "synced",
+                        "deleted",
+                        "failed",
+                    ]
+                ),
+                name="ck_memory_vector_status",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "status"], name="idx_mem_vec_user_status"),
+            models.Index(fields=["status", "updated_at"], name="idx_mem_vec_status_updated"),
+            models.Index(fields=["content_hash"], name="idx_mem_vec_content_hash"),
         ]

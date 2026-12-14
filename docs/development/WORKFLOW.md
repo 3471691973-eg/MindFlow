@@ -304,6 +304,21 @@ cd /srv/mindflow/backend
 - 可用 `--once` 配合 systemd timer/cron；多 Worker 可并行。
 - 未运行 Worker 时 job 保持 pending，不会丢失；不会导致聊天失败。
 
+### 7.7 记忆体系的其他 Worker
+
+除提取外，记忆体系还有三个 DB 队列 Worker，均使用 `SKIP LOCKED` 领取、幂等、超时回收：
+
+```bash
+python manage.py process_memory_operations --once     # Dreaming 产生的幂等操作
+python manage.py run_memory_dreaming --once --enqueue # 定时 Dreaming（建议每日 03:30）
+python manage.py sync_memory_vectors --once           # Qdrant 同步（需 MEMORY_VECTOR_ENABLED=true）
+python manage.py reconcile_memory_vectors --dry-run   # 一致性检查/重建
+```
+
+- 建议全部用 systemd timer 以 `--once` 运行，避免多个常驻进程占用 4GB 内存。
+- 向量/Embedding 不可用时记忆写入与聊天不受影响；任务保留待重试。
+- 部署细节与 systemd 模板见 [MEMORY_DEPLOYMENT.md](MEMORY_DEPLOYMENT.md)。
+
 ## 8. 文档更新流程
 
 代码变更后逐项检查：

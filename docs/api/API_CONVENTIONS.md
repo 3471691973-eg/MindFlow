@@ -129,6 +129,10 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 | `MEMORY_LIMIT_REACHED` | 409 | 有效记忆数量达上限 | 合并/归档 |
 | `MEMORY_SENSITIVE_REJECTED` | 422 | 敏感信息禁止写入 | 不重试 |
 | `MEMORY_STATE_INVALID` | 409 | 记忆状态不允许该操作 | 刷新 |
+| `MEMORY_DREAMING_RUNNING` | 409 | 该用户已有 Dreaming 在排队/运行 | 稍后查询状态 |
+| `MEMORY_DREAMING_DISABLED` | 409 | 该用户 Dreaming 已关闭 | 在设置中开启 |
+| `MEMORY_DREAMING_NOT_FOUND` | 404 | Dreaming 记录不存在或不属于当前用户 | 返回列表 |
+| `MEMORY_OPERATION_FAILED` | 500 | 记忆操作执行失败（Worker 内部） | 查看审计/重试 |
 | `IDEMPOTENCY_CONFLICT` | 409 | 相同幂等键但请求体不同 | 视为客户端 bug，上报 |
 | `RATE_LIMITED` | 429 | 触发限流 | 按 `Retry-After` 退避 |
 | `AI_QUOTA_EXCEEDED` | 429 | 用户 AI 配额用尽 | 提示次日/联系管理员 |
@@ -936,6 +940,7 @@ Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
   "text": "用户偏好结论先行的回答",
   "keywords": ["结论先行", "偏好", "回答方式"],
   "importance": 8,
+  "confidence": 0.93,
   "status": "active",
   "source_type": "user_stated",
   "source_conversation_id": 22,
@@ -952,6 +957,7 @@ Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
 
 `category` 只能是：`identity` / `study` / `goals` / `preference` / `people` / `constraint` / `stack` / `project`。
 `status` 只能是：`active` / `archived` / `superseded` / `expired`。
+`confidence` 为 0–1 的服务端确定性评分，不是模型自报概率。
 
 ### 12.3 记忆列表
 
@@ -976,6 +982,7 @@ Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
 - `text` 目标 40 汉字，硬上限 120 字符。
 - `keywords` 2–5 个；缺省时服务端生成。
 - `importance` 1–10。
+- `confidence` 可选，0–1，默认 1.0（客户端显式写入视为可信）。
 - 完全相同内容返回 `200` + 已有条目；语义相近返回 `409 MEMORY_DUPLICATE`。
 - 敏感内容返回 `422 MEMORY_SENSITIVE_REJECTED`，不做静默脱敏。
 - 有效条目达到上限返回 `409 MEMORY_LIMIT_REACHED`。
@@ -984,25 +991,40 @@ Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
 
 - `GET /api/v1/memory/entries/{id}/`
 - `PATCH /api/v1/memory/entries/{id}/`，可改 `text/category/keywords/importance/evidence/never_mention/expires_at/status`
+- `DELETE /api/v1/memory/entries/{id}/`，逻辑删除（`deleted_at`）；返回 `204`。与归档不同，逻辑删除后不再出现在任何列表/Profile/检索中。**永久删除**不通过此接口。
 - `POST /api/v1/memory/entries/{id}/archive/`，归档；原话不删除
 
 不存在或不属于当前用户 → `404 MEMORY_NOT_FOUND`。
 
 ### 12.6 记忆设置
 
-`GET /api/v1/memory/settings/` → `{"mode": "normal", "updated_at": "..."}`
-
-`PATCH /api/v1/memory/settings/`：
+`GET /api/v1/memory/settings/`
 
 ```json
-{"mode": "normal"}
+{
+  "mode": "normal",
+  "auto_write_enabled": null,
+  "auto_write_threshold": null,
+  "pending_threshold": null,
+  "dreaming_enabled": null,
+  "retrieval_top_k": null,
+  "max_active_entries": null,
+  "updated_at": "2026-12-11T09:00:00Z"
+}
 ```
 
-`mode` 只能是 `normal` / `readonly` / `off`：
+`PATCH /api/v1/memory/settings/` 可修改任意子集：
 
-- `normal`：检索、生成候选、确认写入。
-- `readonly`：允许读取，禁止写入/候选。
-- `off`：停止检索、候选与写入；不删除历史数据。
+```json
+{"mode": "normal", "auto_write_threshold": 0.9, "pending_threshold": 0.5}
+```
+
+- `mode` 只能是 `normal` / `readonly` / `off`：
+  - `normal`：检索、自动写入、生成候选、Dreaming。
+  - `readonly`：允许读取，禁止写入/候选/Dreaming。
+  - `off`：停止检索、候选、写入与 Dreaming；不删除历史数据。
+- 其余字段为**每用户覆盖**；`null` 表示使用服务端默认值。
+- `pending_threshold` 不能大于 `auto_write_threshold`，否则 `400 VALIDATION_ERROR`。
 
 ### 12.7 记忆候选
 
@@ -1012,8 +1034,11 @@ Profile 由有效记忆条目生成；客户端**不能**直接修改正文。
 - `POST /api/v1/memory/candidates/{id}/confirm/`
 - `POST /api/v1/memory/candidates/{id}/reject/`
 
-候选不会进入 Profile 或正式检索；确认后才写入 `memory_entries` 并重建 Profile。
-AI 推断/提取的候选必须经用户确认；确认前不是用户事实。
+候选对象额外包含 `confidence`（0–1）、`basis`（explicit/inferred）、`scope`（self/other/general）。
+
+- 候选不会进入 Profile 或正式检索；确认后才写入 `memory_entries` 并重建 Profile。
+- 自动记忆开启时，高置信度条目直接写入，只有中等置信度、冲突或关系不明确的信息进入候选。
+- AI 推断/提取的候选即使进入候选，确认前也不是用户事实。
 
 ### 12.8 遗忘
 
@@ -1039,10 +1064,63 @@ AI 推断/提取的候选必须经用户确认；确认前不是用户事实。
 
 - 写入前做精确 hash 查重 + 关键词/近似查重；相同事实不重复。
 - 冲突/近似内容返回 409，优先修改原记录；保留 `superseded_by`、`conflict_group` 扩展位。
-- 敏感信息第一层检测（凭据、证件、金融账号、手机号、精确住址、健康诊断、敏感身份），命中拒写。
-- 容量默认 200 条 active；达到上限时拒绝新增并提示合并/归档。
-- Profile/条目/候选/设置/审计均按用户隔离；跨用户 404。
-- 彻底删除服务已设计（`purge_user_data`），本阶段未暴露危险删除接口。
+- 敏感信息第一层检测（凭据、证件、金融账号、手机号、精确住址、健康诊断、敏感身份），命中拒写；检测异常时自动写入 fail-closed（拒绝自动写入）。
+- 容量默认 200 条 active，可按用户覆盖；达到上限时拒绝新增并提示合并/归档。
+- Profile/条目/候选/设置/审计/Dreaming/向量状态均按用户隔离；跨用户 404。
+- 逻辑删除（`DELETE /entries/{id}/`）与归档、永久删除是三种不同语义。
+- 彻底删除服务 `purge_user_data` 已扩展为同时清理 Dreaming/操作队列/向量 outbox/Qdrant points；**本阶段仍未暴露危险删除 HTTP 接口**，需要额外的确认流程。
+
+### 12.10 自动记忆与关系
+
+聊天成功后，Worker 对用户原话执行：敏感检测 → 确定性置信度 → 关系判定 → 自动写入 / 进入候选 / 丢弃。
+
+- 服务端**不信任**模型自报的置信度；`confidence` 由第一/第三人称、显式指令、长期性、证据、冲突等信号计算。
+- 关系：`add`（新增）、`supplement`（补充，保留旧条目）、`update`（替代，旧条目 `superseded`）、`conflict`/`pending`（进入候选）、`noop`（重复）。
+- 自动写入复用与手动写入相同的校验链；遇到重复不会让 Worker 失败。
+
+### 12.11 Dreaming
+
+- `GET /api/v1/memory/dreaming/`：最近 20 次运行记录（当前用户）。
+- `POST /api/v1/memory/dreaming/`：入队一次手动 Dreaming，返回 `202` + `pending` 运行记录；同一用户已有 pending/running 时返回 `409 MEMORY_DREAMING_RUNNING`。
+- `GET /api/v1/memory/dreaming/{id}/`：运行详情；不存在或非本人返回 `404 MEMORY_DREAMING_NOT_FOUND`。
+
+运行记录字段：`id/status/trigger/cursor_from/cursor_to/counts/error_code/started_at/finished_at/created_at/updated_at`。
+`status`：`pending/running/succeeded/failed/partial`。运行由后台 Worker（`run_memory_dreaming`）执行。
+
+### 12.12 审计
+
+`GET /api/v1/memory/audit/?action=entry_created&page=1&page_size=20`
+
+返回分页审计记录：`id/action/target_type/target_id/details/created_at`。
+`details` 只含动作、ID、哈希、字段名、置信度等，不含记忆正文、密码或 Token。
+
+### 12.13 混合检索
+
+`GET /api/v1/memory/search/?q=咖啡&limit=8`
+
+```json
+{
+  "query": "咖啡",
+  "results": [
+    {"entry": {"id": 9, "text": "用户喜欢喝咖啡", "...": "..."}, "score": 0.032}
+  ]
+}
+```
+
+- `q` 必填，缺失返回 `400 VALIDATION_ERROR`。
+- 关键词/bigram 检索与向量语义检索合并（RRF）；向量不可用时自动降级为关键词。
+- 每条命中都会回查 PostgreSQL 当前状态；`archived/expired/deleted/never_mention` 不会返回。
+- `limit` 1–50，缺省使用用户/服务端 Top-K。
+
+### 12.14 向量同步状态
+
+`GET /api/v1/memory/vector/status/`
+
+```json
+{"enabled": false, "available": false, "counts": {"pending": 0, "synced": 0, "failed": 0, "processing": 0, "deleted": 0, "delete_pending": 0}}
+```
+
+仅统计当前用户的 `memory_vector_docs`。`available=false` 表示 Qdrant 客户端不可用或服务未启用。
 
 ---
 

@@ -103,6 +103,13 @@ def _find_near_duplicate(
     return None
 
 
+def _mark_vector(entry) -> None:
+    """Record a vector outbox row inside the caller's transaction."""
+    from apps.memory.services.vector import mark_entry_dirty
+
+    mark_entry_dirty(entry)
+
+
 def create_entry(
     user,
     *,
@@ -110,16 +117,20 @@ def create_entry(
     category: str,
     keywords=None,
     importance: int = 5,
+    confidence: float = 1.0,
     source_type: str = MemoryEntry.SourceType.USER_STATED,
     source_conversation=None,
     source_message=None,
     evidence: str = "",
     never_mention: bool = False,
     expires_at=None,
+    metadata: dict | None = None,
+    enforce_capacity: bool = True,
 ):
     memory_settings.ensure_write_allowed(user)
     category = _validate_category(category)
     importance = _validate_importance(importance)
+    confidence = min(1.0, max(0.0, float(confidence)))
     normalized = _validate_text(text)
     evidence = normalize_text(evidence)[:60]
     _ensure_safe(normalized, evidence)
@@ -154,15 +165,16 @@ def create_entry(
             details={"existing_entry_id": duplicate.id},
         )
 
+    capacity_limit = memory_settings.effective(user).max_active_entries
     active_count = active_entries(user).count()
-    if active_count >= settings.MEMORY_MAX_ACTIVE_ENTRIES:
+    if enforce_capacity and active_count >= capacity_limit:
         raise AppError(
             code=error_codes.MEMORY_LIMIT_REACHED,
             message="有效记忆数量已达上限，请先合并、归档或清理",
             status=409,
             details={
                 "active_entries": active_count,
-                "limit": settings.MEMORY_MAX_ACTIVE_ENTRIES,
+                "limit": capacity_limit,
             },
         )
 
@@ -173,6 +185,7 @@ def create_entry(
             text=normalized,
             keywords=normalized_keywords,
             importance=importance,
+            confidence=confidence,
             status=MemoryEntry.Status.ACTIVE,
             source_type=source_type,
             source_conversation=source_conversation,
@@ -181,6 +194,7 @@ def create_entry(
             never_mention=never_mention,
             expires_at=expires_at,
             content_hash=content_hash,
+            metadata=metadata or {},
         )
         log_action(
             user=user,
@@ -189,6 +203,7 @@ def create_entry(
             target_id=entry.id,
             details={"category": category, "hash": content_hash},
         )
+        _mark_vector(entry)
         rebuild_profile(user, reason="entry_created")
     return entry, True
 
@@ -299,6 +314,7 @@ def update_entry(user, entry: MemoryEntry, **fields) -> MemoryEntry:
     try:
         with transaction.atomic():
             entry.save()
+            _mark_vector(entry)
     except IntegrityError as exc:
         raise AppError(
             code=error_codes.MEMORY_DUPLICATE,
@@ -322,6 +338,7 @@ def archive_entry(user, entry: MemoryEntry) -> MemoryEntry:
         raise AppError(code=error_codes.MEMORY_NOT_FOUND, message="记忆不存在", status=404)
     entry.status = MemoryEntry.Status.ARCHIVED
     entry.save(update_fields=["status", "updated_at"])
+    _mark_vector(entry)
     log_action(
         user=user,
         action="entry_archived",
@@ -405,6 +422,7 @@ def supersede_entry(user, old: MemoryEntry, new: MemoryEntry) -> MemoryEntry:
     old.status = MemoryEntry.Status.SUPERSEDED
     old.superseded_by = new
     old.save(update_fields=["status", "superseded_by", "updated_at"])
+    _mark_vector(old)
     log_action(
         user=user,
         action="entry_superseded",
@@ -430,6 +448,8 @@ def forget_turn(user, message_id: int) -> dict:
         )
         entry_ids = list(entries.values_list("id", flat=True))
         entries.update(status=MemoryEntry.Status.ARCHIVED, updated_at=timezone.now())
+        for entry in MemoryEntry.objects.filter(id__in=entry_ids):
+            _mark_vector(entry)
         candidates = MemoryCandidate.objects.filter(
             user=user,
             source_message_id=message.id,
@@ -446,3 +466,48 @@ def forget_turn(user, message_id: int) -> dict:
         )
         rebuild_profile(user, reason="forget_turn")
     return {"archived_entries": len(entry_ids), "rejected_candidates": len(candidate_ids)}
+
+
+def soft_delete_entry(user, entry: MemoryEntry) -> MemoryEntry:
+    """Logical delete: hidden everywhere but not purged. Distinct from archive."""
+    memory_settings.ensure_write_allowed(user)
+    if entry.user_id != user.id:
+        raise AppError(code=error_codes.MEMORY_NOT_FOUND, message="记忆不存在", status=404)
+    entry.deleted_at = timezone.now()
+    entry.save(update_fields=["deleted_at", "updated_at"])
+    _mark_vector(entry)
+    log_action(
+        user=user,
+        action="entry_deleted",
+        target_type="memory_entry",
+        target_id=entry.id,
+        details={"source_message_id": entry.source_message_id},
+    )
+    rebuild_profile(user, reason="entry_deleted")
+    return entry
+
+
+def expire_due_entries(user) -> int:
+    """Mark expired entries; returns the number transitioned."""
+    now = timezone.now()
+    due = MemoryEntry.objects.filter(
+        user=user,
+        status=MemoryEntry.Status.ACTIVE,
+        deleted_at__isnull=True,
+        expires_at__lte=now,
+    )
+    ids = list(due.values_list("id", flat=True))
+    if not ids:
+        return 0
+    due.update(status=MemoryEntry.Status.EXPIRED, updated_at=now)
+    for entry in MemoryEntry.objects.filter(id__in=ids):
+        _mark_vector(entry)
+    log_action(
+        user=user,
+        action="entries_expired",
+        target_type="memory_entry",
+        target_id="",
+        details={"count": len(ids)},
+    )
+    rebuild_profile(user, reason="entries_expired")
+    return len(ids)
