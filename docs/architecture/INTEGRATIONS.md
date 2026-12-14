@@ -1,6 +1,6 @@
 # 外部平台接入设计
 
-> 状态：已设计（2026-12-11 DWS 核心校正）；**DWS 源码已审计；Android 迁移与企业能力待验证**
+> 状态：已设计（2026-12-14 DWS Android 实施）；**纯 Go 编译/真机、Keystore、真实 DWS Runtime 桥（Native vdev/未登录）已验证；前台服务与 AI 候选已实现待真机验证；真实钉钉认证/历史/Stream、SafeChat/JNI 待验证**
 > 相关：[总体架构](OVERVIEW.md) · [安全规范](../security/SECURITY.md) · [API 契约](../api/API_CONVENTIONS.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)
 
 ---
@@ -18,7 +18,7 @@
 
 **审计事实**：
 
-- **外部 DWS 已确认存在**：[DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)，Go 项目，Apache 2.0；已具备历史消息读取、实时订阅、OAuth/token 刷新、分页去重、SafeChat 解密。
+- **外部 DWS 已确认存在**：[DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)，Go 项目，Apache 2.0；已具备历史消息读取、实时订阅、OAuth/token 刷新、分页去重、SafeChat 解密（**源码能力；Android 当前为 stub**）。
 - **MindFlow 仓库内没有 DWS 代码**：`backend/apps/integrations/`、`external_messages/`、`tasks/` 仍只有 `apps.py`；Android 也只有骨架，没有 `collector/`、`NotificationListenerService`、WorkManager 依赖。
 - 不能再说“不存在可迁移的钉钉读取项目”；正确说法是“DWS 在外部仓库，是首选技术基础”。
 
@@ -26,7 +26,7 @@
 
 1. 最终采集运行环境是 **Android 手机**；PC / Windows 用于开发与 DWS 研究。
 2. **DWS 历史消息 + 实时订阅是核心**；Android 通知监听/系统分享是补充能力，不得替代 DWS。
-3. Android 迁移路线未验证：DWS 有 OpenHarmony/ARM64 先例，但**没有 Android 构建目标**；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 均需 spike。
+3. Android 迁移**部分验证（2026-12-14 Spike）**：纯 Go 完整 CLI 在临时 build tag 补丁 + `CGO_ENABLED=0` 下编译并在 Android 15/arm64 真机运行；Android Keystore、App 内 Go 探针进程 IPC 通过。SafeChat Android ABI、JNI/gomobile/AAR、完整 CLI App 内执行、真实钉钉历史/实时、前台服务仍未验证。
 4. 采集范围由用户选择（指定群聊/私聊），默认不采集全部聊天；认证只走 DWS 官方流程。
 5. 现有 `/api/v1/` 契约保持稳定；缺口字段先记录，不静默新增。
 
@@ -46,7 +46,7 @@
 | 能拿到 @我 的消息 | 否 | 否 | 支持（`list-mentions`、`+listen-im --kind at-me`） | 待验证 |
 | 历史消息回溯 | 否 | 否 | **支持**（分页、游标、去重、完整性标记） | 待验证 |
 | 实时消息订阅 | 否 | 否 | **支持**（`event +listen-im`，NDJSON，重连 1s–30s） | 待验证 |
-| 加密消息正文 | 否 | 否 | SafeChat CGO 可尝试；Issue #1091 需目标企业实测 | 待验证 |
+| 加密消息正文 | 否 | 否 | **Android 当前 stub，不可解密**；保留元数据并标记正文不可读；Issue #1091 需目标企业实测 | 不支持/待验证 |
 | 附件/媒体 | 否 | 用户分享 | `mediaId` 可下载；`fileId` 需其它命令；类型有限 | 待验证 |
 | 需要企业管理员审批 | 否 | 否 | 视应用类型/权限 | 视应用类型 |
 | 需要用户授予系统权限 | 是（通知使用权） | 否（每次分享） | 否（OAuth/设备授权） | 否 |
@@ -121,7 +121,7 @@
 - macOS：System Keychain + AES-256-GCM；
 - Linux / OpenHarmony：文件 DEK + AES-256-GCM；
 - Windows：DPAPI + HKCU 注册表；
-- **没有 Android Keystore 实现**。
+- **没有 Android Keystore 专用后端**；文件 DEK 路径在 Android 可编译运行（Spike 已验），但保护弱于 Keystore。
 
 **加密消息 / Issue #1091**：
 
@@ -138,12 +138,13 @@
 
 **Android 相关结论**：
 
-- DWS 已有 `openharmony/arm64` 构建（`docs/openharmony.md`、`scripts/dev/build-openharmony.sh`），但**没有 Android 目标**；
-- `keychain_linux.go` 的 build tag 是 `linux || openharmony`，Android 不匹配 → 直接编译会缺 `platformGet/Set/Remove`；
+- DWS 已有 `openharmony/arm64` 构建（`docs/openharmony.md`、`scripts/dev/build-openharmony.sh`），但**没有上游 Android 目标**；
+- **Go 的 `android` 同时满足 `linux` tag**：Android 会编译 `runtimecontext/native_unix.go` 与 `agent_native.go`，引入需要 CGO 的 purego；`CGO_ENABLED=0` 直接编译失败。Spike 用临时 build tag 补丁排除 Android 的 native payload 路径后，完整 CLI 可编译并真机运行。
+- `keychain_linux.go` 的 build tag 是 `linux || openharmony`；因此 Android 会编译文件 DEK 路径。Spike 已验证文件 DEK 可运行；但没有 Android Keystore 专用后端，DEK 与密文同目录，保护弱于 Keystore。
 - `runtimepayload.LibraryName` 只接受 darwin/linux/windows；Android 不支持原生 payload；
 - 没有 gomobile/JNI/AAR 封装；长连接需要 Android 前台服务与电池优化策略。
 
-**结论**：DWS 的**源码能力已确认**；**Android 可运行性、企业权限、加密消息、附件完整性均待验证**。不得把“源码存在”写成“Android 已可用”，也不得用通知监听替代 DWS。
+**结论**：DWS 的**源码能力已确认**；2026-12-14 Spike 已验证**纯 Go Android 编译/真机运行、Mock、Keystore、App 内 Go 探针进程 IPC**，实施已验证**真实 DWS Runtime 桥（Native vdev/未登录）**。**企业权限、SafeChat Android ABI、JNI/gomobile、完整 CLI App 内执行、真实钉钉历史/实时、附件完整性仍待验证**；前台服务已实现但未做锁屏/Doze/OEM 真机验证。不得把“源码存在/编译通过/Mock 通过”写成“真实钉钉已接入”，也不得用通知监听替代 DWS。
 
 ### 关于飞书
 
@@ -247,7 +248,7 @@ DWS 路径产出：
 ### 3.3 凭证管理
 
 - **DWS 的钉钉 token 只存 Android Keystore**；不上传 MindFlow 后端；不复制 Windows DPAPI 注册表/凭证文件。
-- DWS 现有 Keychain 仅覆盖 macOS/Linux/OpenHarmony/Windows；Android 需要新增 Keystore/文件 DEK 后端（待验证）。
+- DWS 现有 Keychain 覆盖 macOS/Linux/OpenHarmony/Windows；Android 上文件 DEK 与 App 内 Android Keystore 已通过 Spike 验证，但正式 CredentialStore 封装、锁屏/系统安全状态变化仍未验证。
 - 后端 `platform_connections.credentials_encrypted` 仅用于未来飞书/其它平台连接；**不承载钉钉用户 token**。
 - 响应中永不返回 Secret；只返回连接状态、账号显示名、最近验证时间。
 - 日志中禁止打印凭证、token、签名原文；退出登录时清理本地 token/DEK 与缓存。
@@ -281,7 +282,7 @@ sequenceDiagram
 
 前置条件：
 
-- DWS Android 适配 spike 通过（编译、Keychain、SafeChat、长连接）。
+- DWS Android Spike 已完成：纯 Go 编译/真机、Mock、Keystore、Go 探针进程 IPC；SafeChat、JNI/gomobile、真实钉钉、长连接仍待验证。
 - 企业权限允许读取目标会话；消息加密策略与搜索权益已确认。
 - 用户明确选择会话范围；默认不采集全部聊天。
 
@@ -404,7 +405,7 @@ sequenceDiagram
 
 - **最终采集运行环境是 Android 手机**；PC / Windows 用于开发与 DWS 研究。
 - **DWS 是钉钉采集核心**：外部 Go 项目已具备历史消息读取与实时订阅源码；MindFlow 仓库内没有 DWS 代码。不能再说“不存在可迁移项目”。
-- **Android 迁移未验证**：没有 Android 构建目标；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 都需要 spike。
+- **Android 迁移部分完成（2026-12-14）**：后端消息 API/AI 候选/任务/记忆、Android Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev/未登录）与实时前台服务已实现；后端 172 tests、Android 编译/11 单测通过；Mock 上传已禁用。SafeChat Android ABI、JNI/gomobile、真实钉钉历史/实时仍未验证；最新 APK 因 vivo 安装器限制未重装真机。
 - **通知监听/系统分享是补充**：不能替代 DWS，也不能描述为完整聊天记录。
 - **企业加密消息（Issue #1091）必须重测**：无法解密时标记 `partial`，不伪造正文。
 - 平台接入在 MVP 中的定位：DWS 适配层优先；飞书/其它平台按需验证；真实消息能力以目标企业实测为准。

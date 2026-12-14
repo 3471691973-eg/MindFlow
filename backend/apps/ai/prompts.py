@@ -5,6 +5,7 @@ from pathlib import Path
 PERSONA_VERSION = "v1"
 CHAT_SYSTEM_VERSION = "v1"
 MEMORY_EXTRACTION_VERSION = "v2"
+MESSAGE_ANALYSIS_VERSION = "v1"
 PROMPT_VERSION = f"persona-{PERSONA_VERSION}+chat-{CHAT_SYSTEM_VERSION}"
 
 _PROMPT_DIR = Path(__file__).resolve().parent / "prompts"
@@ -28,6 +29,10 @@ def load_chat_system(version: str = CHAT_SYSTEM_VERSION) -> str:
 
 def load_memory_extraction(version: str = MEMORY_EXTRACTION_VERSION) -> str:
     return _read(f"memory_extraction/{version}.md")
+
+
+def load_message_analysis(version: str = MESSAGE_ANALYSIS_VERSION) -> str:
+    return _read(f"message_analysis/{version}.md")
 
 
 def build_system_prompt(

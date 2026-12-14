@@ -1,6 +1,6 @@
 # Android 开发规范
 
-> 状态：已设计（2026-12-10）
+> 状态：已设计（2026-12-14 DWS Android Spike 校正）
 > 基线：Kotlin + Jetpack Compose + MVVM + Hilt + Retrofit/OkHttp + Room + Coroutines/Flow + WorkManager
 > 相关：[API 契约](../api/API_CONVENTIONS.md) · [总体架构](../architecture/OVERVIEW.md) · [安全规范](../security/SECURITY.md)
 >
@@ -338,6 +338,10 @@ onNotificationPosted
 
 **方向**：最终采集运行环境是 Android 手机；PC / Windows 用于开发与 DWS 研究。外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）是钉钉历史消息与实时订阅的核心技术来源；通知监听/系统分享只作补充。详见 [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)。
 
+> **2026-12-14 Spike 结果**：纯 Go 完整 CLI 已在 Android arm64 编译/真机运行；Android Keystore、App 内 Go 探针进程 IPC 通过；SafeChat Android ABI、JNI/gomobile、完整 CLI App 内执行、真实钉钉历史/实时、前台服务未验证。详见 [Spike 报告](DWS_ANDROID_SPIKE_REPORT.md)。
+>
+> **2026-12-14 实施**：DWS Gateway、真实 DWS Runtime 桥（`libdwsbridge.so`，Native DWS vdev/未登录）、Room（会话/消息/游标/Outbox/账号）、同步仓库、WorkManager 上传、DWS 页面、实时前台服务与 AI 候选 UI 已实现；后端消息/AI 候选/任务/记忆闭环已测试；Mock 上传已禁用；真实钉钉认证/历史/Stream、AAR/JNI、SafeChat 仍未完成，最新 APK 未重装真机。详见 [完整报告](../integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)、[迁移报告](../integrations/DWS_ANDROID_MIGRATION_REPORT.md) 与 [架构](../integrations/DWS_ANDROID_ARCHITECTURE.md)。
+
 **模块职责**：
 
 ```
@@ -368,13 +372,22 @@ collector/dws/
 - Android 后台长连接受系统限制，需要前台服务、通知与电池优化引导；断线重连退避参考 DWS（1s–30s）。
 - 不得使用无障碍服务、Hook、Root、破解协议；不得用通知文本替代 DWS 历史消息。
 
-**Android 迁移待验证项**：
+**Android 迁移验证状态（2026-12-14 Spike）**：
 
-- `GOOS=android GOARCH=arm64` 编译（含/不含 CGO）；
-- DWS Keychain 的 Android 后端（Keystore/文件 DEK）；
+已验证：
+
+- `GOOS=android GOARCH=arm64` + `CGO_ENABLED=0` 编译完整 CLI（需临时排除 native payload）；
+- Android 真机运行 `version`/`--help`/消息与事件命令帮助；
+- 文件型 Keychain 跨进程持久化/删除；Android Keystore 在 App 内生成/重启复用/删除；
+- App 内 Go 探针通过 `nativeLibraryDir` 执行（完整 CLI 的 App 内执行未验证）。
+- 实施纵切面：真实 DWS Runtime 桥已在真机运行（version/auth status）；Mock 上传已禁用；真实钉钉历史/Stream 仍 BLOCKED。
+
+待验证：
+
+- `CGO_ENABLED=1` / Android NDK / gomobile / c-shared + JNI / AAR；
 - SafeChat Android ABI 静态库与许可证；缺失时只能 fail-closed；
-- runtime payload 在 Android 不支持，需替代方案；
-- gomobile/JNI 封装、前台服务、长连接稳定性。
+- 真实钉钉历史/实时、加密消息正文、附件下载；
+- 前台服务、锁屏/Doze/OEM 后台限制、长连接稳定性。
 
 **契约缺口**：
 

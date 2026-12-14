@@ -1,0 +1,18 @@
+diff --git a/internal/runtimecontext/native_unix.go b/internal/runtimecontext/native_unix.go
+--- a/internal/runtimecontext/native_unix.go
++++ b/internal/runtimecontext/native_unix.go
+@@ -1 +1 @@
+-//go:build darwin || (linux && !openharmony)
++//go:build (darwin || (linux && !openharmony)) && !android
+diff --git a/internal/runtimecontext/agent_native.go b/internal/runtimecontext/agent_native.go
+--- a/internal/runtimecontext/agent_native.go
++++ b/internal/runtimecontext/agent_native.go
+@@ -1 +1 @@
+-//go:build darwin || windows || (linux && !openharmony)
++//go:build (darwin || windows || (linux && !openharmony)) && !android
+diff --git a/internal/runtimecontext/native_unsupported.go b/internal/runtimecontext/native_unsupported.go
+--- a/internal/runtimecontext/native_unsupported.go
++++ b/internal/runtimecontext/native_unsupported.go
+@@ -1 +1 @@
+-//go:build !darwin && !windows && !(linux && !openharmony)
++//go:build !(darwin || windows || (linux && !openharmony && !android))

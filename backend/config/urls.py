@@ -11,6 +11,8 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.users.urls")),
     path("api/v1/ai/", include("apps.ai.api.urls")),
     path("api/v1/memory/", include("apps.memory.api.urls")),
+    path("api/v1/messages/", include("apps.external_messages.api.urls")),
+    path("api/v1/tasks/", include("apps.tasks.api.urls")),
     path(
         "api/schema/",
         SpectacularAPIView.as_view(permission_classes=[AllowAny]),

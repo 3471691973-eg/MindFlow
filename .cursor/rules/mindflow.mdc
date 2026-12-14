@@ -22,7 +22,9 @@ alwaysApply: true
 - **最终采集端是 Android 手机；PC / Windows 仅用于开发与 DWS 研究。**
 - **DWS（DingTalk Workspace CLI，Go）是钉钉采集核心**：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli 。MindFlow 仓库内没有 DWS 代码，但不得说“不存在可迁移项目”。
 - **通知监听/系统分享是补充能力**，不能替代 DWS，也不能描述为完整聊天记录。
-- DWS Android 迁移路线（编译、SafeChat 库、Keychain、JNI/gomobile）未验证；未完成 spike 前不得宣称可直接运行。
+- **DWS Android Runtime 桥（2026-12-14）已实现**：`libdwsbridge.so` 从上游源码构建并打包，真机显示 `Native DWS vdev / 未登录`；纯 Go 编译/真机、Keystore、Go 探针 IPC 已验证。
+- **仍未验证/BLOCKED**：真实钉钉认证/历史/Stream、SafeChat Android ABI、AAR/JNI、前台服务、企业加密消息；Mock 上传已禁用；不得宣称迁移完成。
+- 进程桥（nativeLibraryDir + JSON-lines）是当前方案，不是 AAR/JNI；临时 build tag 补丁不是 DWS 上游正式支持。
 - 采集范围必须由用户选择（指定群聊/私聊），默认不采集全部聊天，并支持撤销与清理。
 - 钉钉 token 不上传 MindFlow 后端；Android 用 Keystore 保存，不复制 Windows DPAPI 凭证。
 - 只改任务范围内的文件，不顺手重构。

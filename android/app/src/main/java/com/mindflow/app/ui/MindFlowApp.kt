@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -92,6 +93,7 @@ import com.mindflow.app.ui.screens.DeleteAccountScreen
 import com.mindflow.app.ui.screens.SimpleInfoScreen
 import com.mindflow.app.ui.screens.DeliveryScreen
 import com.mindflow.app.ui.screens.DevicesScreen
+import com.mindflow.app.ui.screens.DwsSyncScreen
 import com.mindflow.app.ui.screens.ExecutionScreen
 import com.mindflow.app.ui.screens.LoginScreen
 import com.mindflow.app.ui.screens.MessagesScreen
@@ -122,6 +124,7 @@ object Routes {
     const val TASK_DETAIL = "task/{taskId}"
     const val PROJECTS = "projects"
     const val CONNECTIONS = "connections"
+    const val DWS = "dws"
     const val APPROVALS = "approvals"
     const val EXECUTION = "execution"
     const val DELIVERY = "delivery"
@@ -160,6 +163,7 @@ private val drawerGroups = listOf(
         DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
     ),
     "运行与连接" to listOf(
+        DrawerEntry(Routes.DWS, "钉钉 DWS 采集", Icons.Outlined.Sync),
         DrawerEntry(Routes.APPROVALS, "待你决定", Icons.Outlined.VerifiedUser),
         DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
@@ -324,6 +328,7 @@ private fun MindFlowContent() {
                 }
                 composable(Routes.PROJECTS) { ProjectsScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.CONNECTIONS) { DevicesScreen(viewModel = viewModel) }
+                composable(Routes.DWS) { DwsSyncScreen(viewModel = viewModel) }
                 composable(Routes.APPROVALS) { ApprovalsScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.EXECUTION) { ExecutionScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.DELIVERY) { DeliveryScreen(viewModel = viewModel, onOpenTask = openTask) }
@@ -683,6 +688,7 @@ private fun titleFor(route: String): String = when (route) {
     Routes.TASK_DETAIL -> "待办详情"
     Routes.PROJECTS -> "项目管理"
     Routes.CONNECTIONS -> "连接管理"
+    Routes.DWS -> "钉钉 DWS 采集"
     Routes.APPROVALS -> "待你决定"
     Routes.EXECUTION -> "执行跟踪"
     Routes.DELIVERY -> "结果审核"

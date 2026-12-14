@@ -248,14 +248,34 @@ CHECK：`content_type IN ('text')`（P1 扩展时用新 migration）；`ai_statu
 
 > metadata GIN 索引暂不建（MVP 不按 metadata 查询），P1 需要时再加。
 
-> **统一消息事件字段缺口（2026-12-11，DWS 校正）**：DWS 可提供比通知更完整的字段（`conversation_id`、`messageId`、`sender`、`content`、时间、`mediaId` 等），但产品还希望保留 `conversation_type`、`attachments`、`source_device`、`sync_status`；当前表**没有**这些字段：
+> **统一消息事件字段（2026-12-14 已实现部分）**：`external_messages` 已新增 `conversation_type`（`group/direct/unknown`）与 `attachments`（JSON 元数据数组），`content_type` 支持 `text/image/file/link/rich/unsupported`。仍未落库的：
 >
-> - `conversation_type`（群聊/私聊）：需新增字段或契约扩展，不能靠猜测；
-> - `attachments`：MVP 仅 `content_type=text`；DWS 的 `mediaId/fileId` 需对象存储与迁移；
-> - `source_device`：可临时放入 `metadata` 白名单，但只作非权威辅助信息；
-> - `sync_status`：客户端 outbox/DWS 游标状态，不等同于服务端 `ai_status`，不入业务表。
+> - `source_device`：放在 `metadata` 白名单，只作非权威辅助信息；
+> - `sync_status`：客户端 outbox/游标状态，不等同于服务端 `ai_status`，不入业务表；
+> - 附件二进制：当前只保存元数据/下载引用，不保存文件本体。
 >
-> DWS 采集消息应使用 `source=dingtalk` 的 `message_sources` 记录；**不保存钉钉 token**（token 只在 Android Keystore）。字段映射详见 [INTEGRATIONS §5.1](../architecture/INTEGRATIONS.md#51-统一消息事件字段映射)。任何落库变更必须先改 API 契约与本文档，再提供 migration 与回滚说明。
+> DWS 采集消息使用 `source=dingtalk` 的 `message_sources` 记录；**不保存钉钉 token**（token 只在 Android Keystore）。字段映射详见 [INTEGRATIONS §5.1](../architecture/INTEGRATIONS.md#51-统一消息事件字段映射)。任何后续落库变更必须先改 API 契约与本文档，再提供 migration 与回滚说明。
+>
+> **`message_sync_records`（2026-12-14 新增）**：记录 Android DWS 历史/实时同步状态（`source`、`mode`、`conversation_id`、`status`、`cursor`、计数、`complete`、错误）。它不保存消息正文或钉钉 token，仅用于同步进度/错误展示。
+
+### 5.4.1 `message_insights` — AI 消息候选（2026-12-14 新增）
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `id` | bigint | PK | |
+| `user_id` | bigint | FK users, NOT NULL | |
+| `message_id` | bigint | FK external_messages, NOT NULL, CASCADE | |
+| `kind` | varchar(20) | NOT NULL | `task/important/memory/project` |
+| `title` | varchar(200) | NOT NULL | |
+| `content` | text | NOT NULL, default '' | |
+| `reason` | varchar(300) | NOT NULL, default '' | |
+| `confidence` | double precision | NOT NULL, default 0 | 0–1 |
+| `payload` | jsonb | NOT NULL, default '{}' | 结构化建议（due_at/priority/category 等） |
+| `fingerprint` | char(64) | NOT NULL | 幂等指纹 |
+| `status` | varchar(20) | NOT NULL, default 'pending' | `pending/confirmed/ignored` |
+| `created_at` / `updated_at` | timestamptz | NOT NULL | |
+
+约束：`UNIQUE (message_id, kind, fingerprint)`；状态与 kind CHECK；索引 `(user_id, status, created_at)`。候选不会自动生成任务或记忆，必须经确认接口。
 
 ### 5.5 `sync_records` — 同步记录
 
@@ -373,6 +393,8 @@ CREATE INDEX idx_tasks_source_message
 ```
 
 CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='done'` 的一致性由服务层保证（MVP 不加复杂 CHECK，避免迁移困难）。
+
+> **已实现差异（2026-12-14）**：当前模型 `source_message_id` 为 `bigint`（服务层校验归属），`confidence` 为 `double precision`，`source` 默认 `manual`；`metadata` 暂未落库；`client_request_id` 带部分唯一约束 `uq_tasks_user_client_request`。状态机已支持 `todo/doing/suggested → cancelled` 与 `todo/doing → done`。
 
 ### 5.10 `memory_entries` — 长期记忆条目
 
