@@ -30,11 +30,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +58,27 @@ fun MindFlowCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = CardDefaults.cardColors(containerColor = MindFlowSurface)
-    val border = BorderStroke(1.dp, MindFlowLine)
+    val colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    val border = BorderStroke(
+        1.dp,
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.85f),
+                MindFlowMint.copy(alpha = 0.55f),
+                Color.White.copy(alpha = 0.18f),
+            ),
+        ),
+    )
     val shape = RoundedCornerShape(22.dp)
+    val glassBackground = Brush.linearGradient(
+        listOf(
+            Color(0xFF16181A).copy(alpha = 0.78f),
+            Color(0xFF0B0C0D).copy(alpha = 0.72f),
+        ),
+    )
+    val glassSheen = Brush.verticalGradient(
+        listOf(MindFlowMint.copy(alpha = 0.10f), Color.Transparent),
+    )
     if (onClick != null) {
         Card(
             onClick = onClick,
@@ -65,7 +87,48 @@ fun MindFlowCard(
             colors = colors,
             border = border,
         ) {
-            Column(Modifier.padding(18.dp), content = content)
+            Column(
+                Modifier
+                    .background(glassBackground)
+                    .background(glassSheen)
+                    .drawBehind {
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(MindFlowMint.copy(alpha = 0.16f), Color.Transparent),
+                                center = Offset(size.width * 0.15f, 0f),
+                                radius = size.width * 0.90f,
+                            ),
+                        )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(MindFlowMint.copy(alpha = 0.26f), Color.Transparent),
+                            ),
+                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - 6.dp.toPx(),
+                                size.height - 6.dp.toPx(),
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(19.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height),
+                            ),
+                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - 4.dp.toPx(),
+                                size.height - 4.dp.toPx(),
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
+                        )
+                    }
+                    .padding(18.dp),
+                content = content,
+            )
         }
     } else {
         Card(
@@ -74,10 +137,64 @@ fun MindFlowCard(
             colors = colors,
             border = border,
         ) {
-            Column(Modifier.padding(18.dp), content = content)
+            Column(
+                Modifier
+                    .background(glassBackground)
+                    .background(glassSheen)
+                    .drawBehind {
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(MindFlowMint.copy(alpha = 0.16f), Color.Transparent),
+                                center = Offset(size.width * 0.15f, 0f),
+                                radius = size.width * 0.90f,
+                            ),
+                        )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(MindFlowMint.copy(alpha = 0.26f), Color.Transparent),
+                            ),
+                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - 6.dp.toPx(),
+                                size.height - 6.dp.toPx(),
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(19.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height),
+                            ),
+                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - 4.dp.toPx(),
+                                size.height - 4.dp.toPx(),
+                            ),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
+                        )
+                    }
+                    .padding(18.dp),
+                content = content,
+            )
         }
     }
 }
+
+@Composable
+fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = MindFlowMint,
+    unfocusedBorderColor = MindFlowMint.copy(alpha = 0.40f),
+    focusedContainerColor = MindFlowSurface.copy(alpha = 0.75f),
+    unfocusedContainerColor = MindFlowSurface.copy(alpha = 0.55f),
+    cursorColor = MindFlowMint,
+    focusedTextColor = MindFlowText,
+    unfocusedTextColor = MindFlowText,
+    focusedPlaceholderColor = MindFlowTextTertiary,
+    unfocusedPlaceholderColor = MindFlowTextTertiary,
+)
 
 @Composable
 fun Chip(

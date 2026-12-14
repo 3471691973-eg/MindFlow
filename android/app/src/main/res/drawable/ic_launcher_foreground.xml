@@ -5,22 +5,22 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 品牌主形：100x100 坐标映射到自适应图标中央 72 可见区（x0.72 + 18） -->
+    <!-- 品牌主形：100x100 坐标映射到自适应图标可见区，主形约占 70%（x1.06 + 1） -->
     <group
-        android:scaleX="0.72"
-        android:scaleY="0.72"
-        android:translateX="18"
-        android:translateY="18">
+        android:scaleX="1.06"
+        android:scaleY="1.06"
+        android:translateX="1"
+        android:translateY="1">
 
         <path
-            android:pathData="M28.68,58 C31.96,54.34 33.63,40.76 39.14,40.76 C45.92,40.76 44.75,56.51 51.09,56.51 C56.19,56.51 54.87,47.77 59.35,46.42 C62.52,45.9 66.12,45.6 69.72,45.5"
+            android:pathData="M28.68,60.58 C31.96,55.82 33.63,38.17 39.14,38.17 C45.92,38.17 44.75,58.64 51.09,58.64 C56.19,58.64 54.87,47.28 59.35,45.53 C62.52,44.85 66.12,44.46 69.72,44.33"
             android:strokeColor="@color/mindflow_brand_mint"
-            android:strokeWidth="7"
+            android:strokeWidth="8.5"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
 
         <path
-            android:pathData="M70.26,51.6 a2.6,2.6 0 1,0 0,5.2 a2.6,2.6 0 1,0 0,-5.2"
+            android:pathData="M70.26,51.1 a4.8,4.8 0 1,0 0,9.6 a4.8,4.8 0 1,0 0,-9.6"
             android:fillColor="@color/mindflow_brand_coral" />
     </group>
 </vector>

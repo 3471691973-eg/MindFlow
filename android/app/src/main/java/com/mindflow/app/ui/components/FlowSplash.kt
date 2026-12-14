@@ -1,6 +1,5 @@
 package com.mindflow.app.ui.components
 
-import android.app.Activity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -12,11 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -25,9 +24,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import com.mindflow.app.ui.theme.MindFlowBrandCanvas
 import com.mindflow.app.ui.theme.MindFlowBrandCoral
 import com.mindflow.app.ui.theme.MindFlowBrandMint
 import kotlinx.coroutines.delay
@@ -51,21 +47,6 @@ fun FlowSplash(
         PathMeasure().apply { setPath(path, false) }
     }
     val segment = remember { Path() }
-    val view = LocalView.current
-
-    // 奶油底期间状态栏/导航栏使用深色图标，淡出后恢复深色界面的浅色图标
-    DisposableEffect(Unit) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val previousStatusBar = controller?.isAppearanceLightStatusBars
-        val previousNavBar = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = true
-        controller?.isAppearanceLightNavigationBars = true
-        onDispose {
-            controller?.isAppearanceLightStatusBars = previousStatusBar ?: false
-            controller?.isAppearanceLightNavigationBars = previousNavBar ?: false
-        }
-    }
 
     LaunchedEffect(Unit) {
         // 01-03 珊瑚点流动画出主形
@@ -98,7 +79,7 @@ fun FlowSplash(
         onFinished()
     }
 
-    Box(modifier = modifier.fillMaxSize().background(MindFlowBrandCanvas)) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         Canvas(Modifier.fillMaxSize()) {
             val side = min(size.width, size.height) * 0.72f
             val scaleFactor = side / BrandMark.VIEWPORT

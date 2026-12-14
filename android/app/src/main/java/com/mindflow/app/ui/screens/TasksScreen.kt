@@ -41,6 +41,7 @@ import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.EmptyHint
+import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.TaskListItem
 import com.mindflow.app.ui.theme.MindFlowCyan
 import com.mindflow.app.ui.theme.MindFlowInk
@@ -154,11 +155,7 @@ fun TasksScreen(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("例如：补充退款接口的兼容性测试") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MindFlowMint,
-                        unfocusedBorderColor = MindFlowLineSoft,
-                        cursorColor = MindFlowMint,
-                    ),
+                    colors = glassTextFieldColors(),
                 )
             },
             confirmButton = {

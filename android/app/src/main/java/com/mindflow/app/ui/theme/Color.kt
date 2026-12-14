@@ -3,7 +3,7 @@ package com.mindflow.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Dark fintech palette：黑白为主，薄荷绿作为唯一主强调
-val MindFlowBg = Color(0xFF0B0B0C)
+val MindFlowBg = Color(0xFF000000)
 val MindFlowSurface = Color(0xFF141416)
 val MindFlowSurfaceHigh = Color(0xFF1C1C1F)
 val MindFlowLine = Color(0xFF2A2A2E)

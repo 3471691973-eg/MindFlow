@@ -28,16 +28,16 @@ import kotlin.math.min
  */
 object BrandMark {
     const val VIEWPORT = 100f
-    const val STROKE = 7f
-    const val DOT_RADIUS = 2.6f
-    val DOT_CENTER = Offset(70.26f, 54.2f)
+    const val STROKE = 8.5f
+    const val DOT_RADIUS = 4.8f
+    val DOT_CENTER = Offset(70.26f, 55.9f)
 
     fun path(): Path = Path().apply {
-        moveTo(28.68f, 58.0f)
-        cubicTo(31.96f, 54.34f, 33.63f, 40.76f, 39.14f, 40.76f)
-        cubicTo(45.92f, 40.76f, 44.75f, 56.51f, 51.09f, 56.51f)
-        cubicTo(56.19f, 56.51f, 54.87f, 47.77f, 59.35f, 46.42f)
-        cubicTo(62.52f, 45.9f, 66.12f, 45.6f, 69.72f, 45.5f)
+        moveTo(28.68f, 60.58f)
+        cubicTo(31.96f, 55.82f, 33.63f, 38.17f, 39.14f, 38.17f)
+        cubicTo(45.92f, 38.17f, 44.75f, 58.64f, 51.09f, 58.64f)
+        cubicTo(56.19f, 58.64f, 54.87f, 47.28f, 59.35f, 45.53f)
+        cubicTo(62.52f, 44.85f, 66.12f, 44.46f, 69.72f, 44.33f)
     }
 }
 

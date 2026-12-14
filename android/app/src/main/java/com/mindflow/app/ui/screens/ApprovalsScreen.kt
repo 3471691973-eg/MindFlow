@@ -188,6 +188,7 @@ fun ApprovalsScreen(
                             label = { Text("拒绝原因（可选）") },
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth(),
+                            colors = glassTextFieldColors(),
                         )
                     }
                 }

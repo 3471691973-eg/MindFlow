@@ -58,6 +58,8 @@ import com.mindflow.app.data.model.EventStatus
 import com.mindflow.app.data.model.MemoryStatus
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.OrbAvatar
+import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.components.StatusChip
@@ -173,21 +175,7 @@ fun AssistantScreen(
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .background(Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.flow_core),
-                        contentDescription = "流核",
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
+                OrbAvatar(size = 42.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("MindFlow AI", style = MaterialTheme.typography.titleLarge, color = MindFlowText)
@@ -259,13 +247,7 @@ fun AssistantScreen(
                 placeholder = { Text("问 MindFlow…", color = MindFlowTextTertiary, fontSize = 12.sp) },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MindFlowMint,
-                    unfocusedBorderColor = MindFlowLineSoft,
-                    focusedContainerColor = MindFlowSurface,
-                    unfocusedContainerColor = MindFlowSurface,
-                    cursorColor = MindFlowMint,
-                ),
+                colors = glassTextFieldColors(),
             )
             Spacer(Modifier.width(8.dp))
             IconButton(
@@ -292,22 +274,10 @@ private fun ChatBubble(message: ChatMessage) {
         horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
     ) {
         if (!message.fromUser) {
-            Box(
-                Modifier
-                    .padding(top = 2.dp)
-                    .size(26.dp)
-                    .background(Color.White, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.flow_core),
-                    contentDescription = "流核",
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            OrbAvatar(
+                modifier = Modifier.padding(top = 2.dp),
+                size = 26.dp,
+            )
             Spacer(Modifier.width(8.dp))
         }
         Box(
