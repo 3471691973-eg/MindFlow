@@ -28,12 +28,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Link
@@ -92,12 +90,10 @@ import com.mindflow.app.ui.screens.AssistantScreen
 import com.mindflow.app.ui.screens.ChangePasswordScreen
 import com.mindflow.app.ui.screens.DeleteAccountScreen
 import com.mindflow.app.ui.screens.SimpleInfoScreen
-import com.mindflow.app.ui.screens.DailyBriefScreen
 import com.mindflow.app.ui.screens.DeliveryScreen
 import com.mindflow.app.ui.screens.DevicesScreen
 import com.mindflow.app.ui.screens.ExecutionScreen
 import com.mindflow.app.ui.screens.LoginScreen
-import com.mindflow.app.ui.screens.MemoryScreen
 import com.mindflow.app.ui.screens.MessagesScreen
 import com.mindflow.app.ui.screens.ProfileScreen
 import com.mindflow.app.ui.screens.PrivacyScreen
@@ -124,9 +120,7 @@ object Routes {
     const val PROFILE = "profile"
 
     const val TASK_DETAIL = "task/{taskId}"
-    const val MEMORY = "memory"
     const val PROJECTS = "projects"
-    const val BRIEF = "brief"
     const val CONNECTIONS = "connections"
     const val APPROVALS = "approvals"
     const val EXECUTION = "execution"
@@ -163,11 +157,9 @@ private val drawerGroups = listOf(
     "工作区" to listOf(
         DrawerEntry(Routes.ASSISTANT, "AI 助手", Icons.Outlined.AutoAwesome),
         DrawerEntry(Routes.TASKS, "待办", Icons.Outlined.Assignment),
-        DrawerEntry(Routes.MEMORY, "记忆中心", Icons.Outlined.Memory),
         DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
     ),
     "运行与连接" to listOf(
-        DrawerEntry(Routes.BRIEF, "每日总结", Icons.Outlined.Description),
         DrawerEntry(Routes.APPROVALS, "待你决定", Icons.Outlined.VerifiedUser),
         DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
@@ -222,7 +214,6 @@ private fun MindFlowContent() {
     }
     val scope = rememberCoroutineScope()
     var entered by rememberSaveable(user.id) { mutableStateOf(false) }
-    var memoryAddSignal by remember { mutableStateOf(0) }
 
     val openDrawer: () -> Unit = {
         scope.launch {
@@ -305,20 +296,6 @@ private fun MindFlowContent() {
                     onBack = { navController.popBackStack() },
                     onMenu = openDrawer,
                     onSearch = { navigate(Routes.MESSAGES) },
-                    trailingAction = if (route == Routes.MEMORY) {
-                        {
-                            IconButton(onClick = { memoryAddSignal++ }) {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = "添加记忆",
-                                    tint = MindFlowTextSecondary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    } else {
-                        null
-                    },
                 )
             },
         ) { padding ->
@@ -345,9 +322,7 @@ private fun MindFlowContent() {
                         viewModel = viewModel,
                     )
                 }
-                composable(Routes.MEMORY) { MemoryScreen(viewModel = viewModel, addSignal = memoryAddSignal) }
                 composable(Routes.PROJECTS) { ProjectsScreen(viewModel = viewModel, onOpenTask = openTask) }
-                composable(Routes.BRIEF) { DailyBriefScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.CONNECTIONS) { DevicesScreen(viewModel = viewModel) }
                 composable(Routes.APPROVALS) { ApprovalsScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.EXECUTION) { ExecutionScreen(viewModel = viewModel, onOpenTask = openTask) }
@@ -617,7 +592,6 @@ private fun MindFlowTopBar(
     onBack: () -> Unit,
     onMenu: () -> Unit,
     onSearch: () -> Unit,
-    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -644,9 +618,7 @@ private fun MindFlowTopBar(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                trailingAction?.invoke()
-            }
+            Spacer(Modifier.size(48.dp))
         } else {
             Column {
                 Text(
@@ -709,9 +681,7 @@ private fun titleFor(route: String): String = when (route) {
     Routes.TASKS -> "待办"
     Routes.PROFILE -> "账号管理"
     Routes.TASK_DETAIL -> "待办详情"
-    Routes.MEMORY -> "记忆中心"
     Routes.PROJECTS -> "项目管理"
-    Routes.BRIEF -> "每日总结"
     Routes.CONNECTIONS -> "连接管理"
     Routes.APPROVALS -> "待你决定"
     Routes.EXECUTION -> "执行跟踪"

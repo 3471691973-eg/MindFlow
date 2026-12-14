@@ -211,7 +211,6 @@ fun ApprovalsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ApprovalCard(
     task: Task,
@@ -219,17 +218,9 @@ private fun ApprovalCard(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
+    val confirmed = task.impacts.count { it.relation == com.mindflow.app.data.model.ImpactRelation.CONFIRMED }
+    val grantedLabels = task.permissions.filter { it.granted }.take(4).joinToString("、") { it.label }
     MindFlowCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SourceChip(task.source)
-            Spacer(Modifier.width(5.dp))
-            PriorityChip(task.priority)
-            Spacer(Modifier.width(5.dp))
-            RiskChip(task.risk)
-            Spacer(Modifier.weight(1f))
-            Text(task.id, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
-        }
-        Spacer(Modifier.height(8.dp))
         Text(task.title, style = MaterialTheme.typography.titleMedium, color = MindFlowText)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -239,30 +230,21 @@ private fun ApprovalCard(
             maxLines = 2,
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip("${task.plan.size} 步计划", MindFlowViolet)
-            Chip("${task.impacts.size} 项影响", MindFlowCyan)
-            Chip("${task.impacts.count { it.relation == com.mindflow.app.data.model.ImpactRelation.CONFIRMED }} 项有证据", MindFlowGreen)
-        }
-        Spacer(Modifier.height(8.dp))
         Text(
-            "授权范围",
+            "计划 ${task.plan.size} 步 · 影响 ${task.impacts.size} 项 · $confirmed 项有证据",
             style = MaterialTheme.typography.labelSmall,
             color = MindFlowTextTertiary,
         )
-        Spacer(Modifier.height(4.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            task.permissions.filter { it.granted }.take(4).forEach { permission ->
-                Chip(permission.label, MindFlowGreen)
-            }
-            task.permissions.filterNot { it.granted }.take(2).forEach { permission ->
-                Chip(permission.label, MindFlowTextTertiary)
-            }
+        if (grantedLabels.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "授权范围：$grantedLabels",
+                style = MaterialTheme.typography.labelSmall,
+                color = MindFlowTextTertiary,
+                maxLines = 2,
+            )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Button(
                 onClick = onApprove,

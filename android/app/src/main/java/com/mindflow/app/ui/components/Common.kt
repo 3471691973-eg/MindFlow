@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mindflow.app.data.model.*
@@ -67,6 +68,7 @@ import androidx.compose.foundation.clickable
 fun MindFlowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    contentPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.cardColors(containerColor = Color.Transparent)
@@ -113,7 +115,7 @@ fun MindFlowCard(
                             ),
                         )
                     }
-                    .padding(18.dp),
+                    .padding(contentPadding),
                 content = content,
             )
         }
@@ -137,7 +139,7 @@ fun MindFlowCard(
                             ),
                         )
                     }
-                    .padding(18.dp),
+                    .padding(contentPadding),
                 content = content,
             )
         }
@@ -205,7 +207,16 @@ fun Chip(
 
 @Composable
 fun StatusChip(status: TaskStatus) {
-    Chip(status.label, statusColor(status))
+    // 统一状态标签配色：进行中/待处理用品牌薄荷，已结束用中性灰，失败用红色
+    val color = when (status) {
+        TaskStatus.FAILED -> MindFlowRed
+        TaskStatus.DELIVERED,
+        TaskStatus.ARCHIVED,
+        TaskStatus.CANCELLED -> MindFlowTextTertiary
+
+        else -> MindFlowMint
+    }
+    Chip(status.label, color)
 }
 
 @Composable
@@ -294,34 +305,27 @@ fun TaskListItem(
     task: Task,
     onClick: () -> Unit,
 ) {
-    MindFlowCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SourceChip(task.source)
-            Spacer(Modifier.width(5.dp))
-            PriorityChip(task.priority)
-            Spacer(Modifier.width(5.dp))
-            RiskChip(task.risk)
-            Spacer(Modifier.weight(1f))
-            Text(task.id, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
-        }
-        Spacer(Modifier.height(9.dp))
+    MindFlowCard(onClick = onClick, contentPadding = 22.dp) {
         Text(
             task.title,
-            style = MaterialTheme.typography.titleMedium,
+            fontSize = 19.sp,
+            lineHeight = 27.sp,
+            fontWeight = FontWeight.Bold,
             color = MindFlowText,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(7.dp))
         Text(
             task.summary,
-            style = MaterialTheme.typography.bodySmall,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
             color = MindFlowTextTertiary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (task.status == TaskStatus.RUNNING && task.execution != null) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(
                 progress = { task.execution.progress / 100f },
                 modifier = Modifier
@@ -331,15 +335,13 @@ fun TaskListItem(
                 trackColor = MindFlowLine,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = MindFlowLine.copy(alpha = 0.7f))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusChip(task.status)
             Spacer(Modifier.weight(1f))
             Text(
-                "${task.project} · ${timeAgo(task.updatedAt)}",
-                style = MaterialTheme.typography.labelSmall,
+                timeAgo(task.updatedAt),
+                fontSize = 12.sp,
                 color = MindFlowTextTertiary,
             )
         }

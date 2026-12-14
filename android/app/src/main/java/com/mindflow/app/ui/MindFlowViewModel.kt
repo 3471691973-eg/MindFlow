@@ -47,6 +47,10 @@ class MindFlowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun enterLocalDemo() {
+        repository.enterLocalDemo()
+    }
+
     fun logout() {
         viewModelScope.launch { repository.logout() }
     }

@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AlertDialog
@@ -36,7 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
@@ -77,23 +80,8 @@ fun TasksScreen(
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(MindFlowMint, CircleShape)
-                        .clickable { showAddDialog = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "新建待办", tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-            }
-        }
-
         item {
             Column {
                 Row(
@@ -114,13 +102,39 @@ fun TasksScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "共 ${filtered.size} 个待办 · 待确认 ${tasks.count { it.status == TaskStatus.WAITING_CONFIRMATION }} · 执行中 ${tasks.count { it.status in ACTIVE_STATUSES }}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "共 ${filtered.size} 个待办",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MindFlowTextTertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .background(MindFlowMint, RoundedCornerShape(50))
+                            .clickable { showAddDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = "新建待办",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            "新建",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
             }
         }
 

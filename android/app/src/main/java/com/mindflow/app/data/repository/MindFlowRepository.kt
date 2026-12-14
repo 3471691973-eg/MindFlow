@@ -70,6 +70,10 @@ class MindFlowRepository(
     @Volatile
     private var conversationId: Long? = null
 
+    // 本地体验模式：不访问任何后端接口，仅用于未启动后端时预览界面与本地演示数据。
+    @Volatile
+    private var localDemo = false
+
     val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
     val events: StateFlow<List<EventItem>> = _events.asStateFlow()
     val memories: StateFlow<List<MemoryItem>> = _memories.asStateFlow()
@@ -156,9 +160,30 @@ class MindFlowRepository(
         }
     }
 
+    /**
+     * 本地体验入口：跳过登录接口，直接进入带本地演示数据的会话。
+     * 不写入任何令牌，重启应用后回到登录页；不冒充真实登录结果。
+     */
+    fun enterLocalDemo() {
+        localDemo = true
+        _authError.value = null
+        _chatError.value = null
+        _memoryError.value = null
+        _session.value = SessionState.LoggedIn(
+            UserProfile(
+                id = 0L,
+                username = "local",
+                displayName = "本地体验",
+                email = null,
+                timezone = "Asia/Shanghai",
+            ),
+        )
+    }
+
     suspend fun login(username: String, password: String) {
         val apis = api ?: return
         if (_authBusy.value) return
+        localDemo = false
         _authBusy.value = true
         _authError.value = null
         try {
@@ -183,6 +208,7 @@ class MindFlowRepository(
     ) {
         val apis = api ?: return
         if (_authBusy.value) return
+        localDemo = false
         _authBusy.value = true
         _authError.value = null
         try {
@@ -209,6 +235,7 @@ class MindFlowRepository(
     suspend fun logout() {
         val apis = api
         val refresh = apis?.tokenStore?.refreshToken()
+        localDemo = false
 
         // 先清本机状态，避免后端不可达时把用户卡在退出流程里。
         apis?.tokenStore?.clearTokens()
@@ -253,6 +280,7 @@ class MindFlowRepository(
     // ---------------------------------------------------------------
 
     suspend fun loadChat() {
+        if (localDemo) return
         val apis = api ?: return
         val id = conversationId ?: return
         _chatError.value = null
@@ -278,6 +306,22 @@ class MindFlowRepository(
         val apis = api ?: return
         val content = text.trim()
         if (content.isEmpty() || _chatBusy.value) return
+
+        if (localDemo) {
+            // 本地体验模式：不请求后端，只回显并明确提示未连接模型。
+            _chat.update { messages ->
+                messages + ChatMessage(
+                    id = "local-${System.nanoTime()}",
+                    fromUser = true,
+                    text = content,
+                ) + ChatMessage(
+                    id = "local-reply-${System.nanoTime()}",
+                    fromUser = false,
+                    text = "当前是本地体验模式，没有连接 MindFlow 后端，AI 回复暂不可用。",
+                )
+            }
+            return
+        }
 
         _chatBusy.value = true
         _chatError.value = null
@@ -339,6 +383,7 @@ class MindFlowRepository(
     // ---------------------------------------------------------------
 
     suspend fun loadMemories() {
+        if (localDemo) return
         val apis = api ?: return
         _memoryBusy.value = true
         _memoryError.value = null
@@ -358,6 +403,10 @@ class MindFlowRepository(
         val apis = api ?: return
         val content = text.trim()
         if (content.isEmpty()) return
+        if (localDemo) {
+            _memoryError.value = "本地体验模式未连接后端，暂不可保存记忆"
+            return
+        }
         _memoryBusy.value = true
         _memoryError.value = null
         try {
@@ -380,6 +429,10 @@ class MindFlowRepository(
 
     suspend fun deleteMemory(memoryId: String) {
         val apis = api ?: return
+        if (localDemo) {
+            _memoryError.value = "本地体验模式未连接后端，暂不可删除记忆"
+            return
+        }
         val numericId = memoryId.toLongOrNull()
         if (numericId == null) {
             _memories.update { list -> list.filterNot { it.id == memoryId } }
