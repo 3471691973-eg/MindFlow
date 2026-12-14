@@ -281,6 +281,7 @@ fun TaskDetailScreen(
                         label = { Text("原因（可选）") },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
+                        colors = glassTextFieldColors(),
                     )
                 }
             },

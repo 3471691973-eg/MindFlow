@@ -219,6 +219,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                         placeholder = { Text("例如：退款金额以实付金额为准…") },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
+                        colors = glassTextFieldColors(),
                     )
                     Text("分类", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
                     Row(

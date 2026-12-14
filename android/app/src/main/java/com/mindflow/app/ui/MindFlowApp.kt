@@ -1,5 +1,9 @@
 package com.mindflow.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -79,6 +83,8 @@ import com.mindflow.app.ui.screens.ProjectsScreen
 import com.mindflow.app.ui.screens.TaskDetailScreen
 import com.mindflow.app.ui.screens.TasksScreen
 import com.mindflow.app.ui.screens.WelcomeScreen
+import com.mindflow.app.ui.components.BrandLogo
+import com.mindflow.app.ui.components.FlowSplash
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowInk
@@ -134,6 +140,24 @@ private val drawerGroups = listOf(
 
 @Composable
 fun MindFlowApp() {
+    var splashDone by rememberSaveable { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize().background(MindFlowBg)) {
+        if (splashDone) {
+            MindFlowContent()
+        }
+        AnimatedVisibility(
+            visible = !splashDone,
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(durationMillis = 220)),
+        ) {
+            FlowSplash(onFinished = { splashDone = true })
+        }
+    }
+}
+
+@Composable
+private fun MindFlowContent() {
     val navController = rememberNavController()
     val viewModel: MindFlowViewModel = viewModel()
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -264,14 +288,7 @@ private fun DrawerContent(
 ) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .background(MindFlowMint, RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("M", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
+            BrandLogo(Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("MindFlow", style = MaterialTheme.typography.titleMedium, color = MindFlowText)

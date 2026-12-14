@@ -3,7 +3,7 @@ package com.mindflow.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Dark fintech palette：黑白为主，薄荷绿作为唯一主强调
-val MindFlowBg = Color(0xFF0B0B0C)
+val MindFlowBg = Color(0xFF000000)
 val MindFlowSurface = Color(0xFF141416)
 val MindFlowSurfaceHigh = Color(0xFF1C1C1F)
 val MindFlowLine = Color(0xFF2A2A2E)
@@ -19,6 +19,11 @@ val MindFlowMintSoft = Color(0xFFB7F5EC)
 val MindFlowAccent = Color(0xFFFF8A65)
 val MindFlowGreen = Color(0xFF6EE7D8)
 val MindFlowWarmGrey = Color(0xFF8A8A83)
+
+// 品牌 logo 色板：白底 + 深薄荷主形 + 珊瑚确认点
+val MindFlowBrandCanvas = Color(0xFFFFFFFF)
+val MindFlowBrandMint = Color(0xFF0E7C72)
+val MindFlowBrandCoral = Color(0xFFFF7A59)
 
 // 兼容旧命名：主色/成功统一为薄荷绿，警示/失败为珊瑚橙
 val MindFlowCyan = MindFlowMint

@@ -204,6 +204,7 @@ fun DeliveryScreen(
                         label = { Text("驳回原因") },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
+                        colors = glassTextFieldColors(),
                     )
                 }
             },

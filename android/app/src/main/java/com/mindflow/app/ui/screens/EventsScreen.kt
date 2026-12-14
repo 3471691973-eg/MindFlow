@@ -52,6 +52,7 @@ import com.mindflow.app.data.model.EventStatus
 import com.mindflow.app.data.model.SourceType
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
+import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.MindFlowCard
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.theme.MindFlowBg
@@ -129,13 +130,7 @@ fun MessagesScreen(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MindFlowMint,
-                    unfocusedBorderColor = MindFlowLineSoft,
-                    focusedContainerColor = MindFlowSurface,
-                    unfocusedContainerColor = MindFlowSurface,
-                    cursorColor = MindFlowMint,
-                ),
+                colors = glassTextFieldColors(),
             )
         }
 
