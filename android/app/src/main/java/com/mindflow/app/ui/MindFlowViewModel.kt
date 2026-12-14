@@ -5,11 +5,69 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindflow.app.MindFlowApplication
 import com.mindflow.app.data.model.MemoryCategory
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 class MindFlowViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = (application as MindFlowApplication).repository
+    private val app = application as MindFlowApplication
+    private val repository = app.repository
+    private val dwsRepository = app.dwsRepository
+
+    val dwsState = dwsRepository.state
+    val dwsConversations = dwsRepository.conversations
+    val dwsRecentMessages = dwsRepository.recentMessages
+    val dwsPendingUploads = dwsRepository.pendingUploads
+    val dwsFailedUploads = dwsRepository.failedUploads
+    val dwsInsights = dwsRepository.insights
+
+    fun dwsMessages(conversationId: String): Flow<List<com.mindflow.app.data.dws.DwsMessage>> =
+        dwsRepository.messages(conversationId)
+
+    fun refreshDws() {
+        viewModelScope.launch {
+            dwsRepository.refreshStatus()
+            dwsRepository.loadConversations()
+            dwsRepository.loadInsights()
+        }
+    }
+
+    fun confirmDwsInsight(id: Long) {
+        viewModelScope.launch { dwsRepository.confirmInsight(id) }
+    }
+
+    fun ignoreDwsInsight(id: Long) {
+        viewModelScope.launch { dwsRepository.ignoreInsight(id) }
+    }
+
+    fun syncDwsHistory(conversationId: String) {
+        viewModelScope.launch { dwsRepository.syncHistory(conversationId) }
+    }
+
+    fun setDwsConversationEnabled(conversationId: String, enabled: Boolean) {
+        viewModelScope.launch { dwsRepository.setConversationEnabled(conversationId, enabled) }
+    }
+
+    fun startDwsRealtime() {
+        val context = getApplication<Application>()
+        androidx.core.content.ContextCompat.startForegroundService(
+            context,
+            android.content.Intent(context, com.mindflow.app.service.DwsStreamForegroundService::class.java)
+                .setAction(com.mindflow.app.service.DwsStreamForegroundService.ACTION_START),
+        )
+    }
+
+    fun stopDwsRealtime() {
+        val context = getApplication<Application>()
+        context.startService(
+            android.content.Intent(context, com.mindflow.app.service.DwsStreamForegroundService::class.java)
+                .setAction(com.mindflow.app.service.DwsStreamForegroundService.ACTION_STOP),
+        )
+    }
+
+    fun uploadDwsPending() {
+        viewModelScope.launch { dwsRepository.uploadPending() }
+    }
 
     val tasks = repository.tasks
     val events = repository.events

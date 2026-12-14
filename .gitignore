@@ -91,3 +91,7 @@ plays/
 # ---------- 本地 embedding 模型 ----------
 backend/tools/embed_server/models/
 *.onnx
+
+# ---------- 生成的大型 DWS Android 桥二进制 ----------
+# 由 tools/build_dws_bridge.sh 从 DWS 上游源码生成，不入库。
+android/app/src/main/jniLibs/arm64-v8a/libdwsbridge.so

@@ -6,6 +6,8 @@ import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -40,10 +42,116 @@ interface CachedItemDao {
 }
 
 @Database(
-    entities = [CachedItemEntity::class],
-    version = 1,
+    entities = [
+        CachedItemEntity::class,
+        DwsConversationEntity::class,
+        DwsMessageEntity::class,
+        DwsCursorEntity::class,
+        DwsOutboxEntity::class,
+        DwsAccountEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 abstract class MindFlowDatabase : RoomDatabase() {
     abstract fun cachedItemDao(): CachedItemDao
+    abstract fun dwsConversationDao(): DwsConversationDao
+    abstract fun dwsMessageDao(): DwsMessageDao
+    abstract fun dwsCursorDao(): DwsCursorDao
+    abstract fun dwsOutboxDao(): DwsOutboxDao
+    abstract fun dwsAccountDao(): DwsAccountDao
+}
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dws_conversations` (
+                `id` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `type` TEXT NOT NULL,
+                `enabled` INTEGER NOT NULL,
+                `lastSyncAt` INTEGER,
+                `lastMessageAt` INTEGER,
+                `unreadCount` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dws_conversations_enabled` ON `dws_conversations` (`enabled`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dws_conversations_lastMessageAt` ON `dws_conversations` (`lastMessageAt`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dws_messages` (
+                `source` TEXT NOT NULL,
+                `externalId` TEXT NOT NULL,
+                `conversationId` TEXT NOT NULL,
+                `conversationType` TEXT NOT NULL,
+                `conversationName` TEXT NOT NULL,
+                `senderId` TEXT,
+                `senderName` TEXT,
+                `messageType` TEXT NOT NULL,
+                `content` TEXT NOT NULL,
+                `contentStatus` TEXT NOT NULL,
+                `sentAt` INTEGER NOT NULL,
+                `editedAt` INTEGER,
+                `replyToMessageId` TEXT,
+                `attachmentsJson` TEXT NOT NULL,
+                `rawMetadataJson` TEXT,
+                `collectedAt` INTEGER NOT NULL,
+                `syncStatus` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                PRIMARY KEY(`source`, `externalId`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dws_messages_conversationId_sentAt` ON `dws_messages` (`conversationId`, `sentAt`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dws_messages_syncStatus` ON `dws_messages` (`syncStatus`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dws_cursors` (
+                `source` TEXT NOT NULL,
+                `conversationId` TEXT NOT NULL,
+                `cursor` TEXT,
+                `complete` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`source`, `conversationId`)
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dws_outbox` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `source` TEXT NOT NULL,
+                `externalId` TEXT NOT NULL,
+                `payloadJson` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `attempts` INTEGER NOT NULL,
+                `lastError` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_dws_outbox_status` ON `dws_outbox` (`status`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_dws_outbox_source_externalId` ON `dws_outbox` (`source`, `externalId`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dws_account` (
+                `id` INTEGER NOT NULL,
+                `displayName` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `backend` TEXT NOT NULL,
+                `isMock` INTEGER NOT NULL,
+                `lastCheckedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+    }
 }

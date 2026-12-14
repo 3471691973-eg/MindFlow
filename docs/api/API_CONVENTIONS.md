@@ -265,11 +265,16 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 | GET | `/ai/conversations/{id}/messages/` | 会话消息 | P0 |
 | POST | `/ai/conversations/{id}/messages/` | 发送消息（同步回复） | P0 |
 | POST | `/ai/extractions/tasks/` | 从消息提取任务 | P1 |
-| GET | `/messages` | 消息列表 | P0 |
-| GET | `/messages/{id}` | 消息详情 | P0 |
-| POST | `/messages/ingest` | 上报通知/分享（批量） | P0 |
-| POST | `/messages/sync` | 触发平台增量同步 | P1 |
-| GET | `/messages/sync/{sync_id}` | 同步状态 | P1 |
+| GET | `/messages/` | 消息列表 | P0（已实现） |
+| GET | `/messages/{id}` | 消息详情 | P0（已实现） |
+| POST | `/messages/ingest` | 上报通知/分享/DWS（批量） | P0（已实现） |
+| POST | `/messages/sync-records` | 客户端同步记录 | P0（已实现） |
+| GET | `/messages/sync-records/{id}` | 同步记录详情 | P0（已实现） |
+| GET | `/messages/insights` | AI 消息候选（任务/重要/记忆/项目） | P0（已实现） |
+| POST | `/messages/insights/{id}/confirm` | 确认候选（生成任务或记忆） | P0（已实现） |
+| POST | `/messages/insights/{id}/ignore` | 忽略候选 | P0（已实现） |
+| POST | `/messages/sync` | 触发平台增量同步 | P1（未实现） |
+| GET | `/messages/sync/{sync_id}` | 平台同步状态 | P1（未实现） |
 | GET | `/tasks` | 任务列表 | P0 |
 | POST | `/tasks` | 创建任务 | P0 |
 | GET | `/tasks/{id}` | 任务详情 | P0 |
@@ -597,11 +602,11 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 
 不存在/不属于当前用户 → `404 MESSAGE_NOT_FOUND`。
 
-### 10.3 消息上报（通知与分享）
+### 10.3 消息上报（通知、分享与 DWS）
 
 `POST /messages/ingest`
 
-统一接收 Android 通知与系统分享。请求：
+统一接收 Android 通知、系统分享与 DWS 钉钉消息。请求：
 
 ```json
 {
@@ -645,13 +650,41 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 }
 ```
 
+DWS 钉钉消息示例：
+
+```json
+{
+  "source": "dingtalk",
+  "items": [
+    {
+      "client_message_id": "6f1c2a9e-3b7d-4c2a-9f0e-1a2b3c4d5e6f",
+      "external_id": "dws:openMessageId-123",
+      "conversation_id": "cidXXXXXXXX",
+      "conversation_type": "group",
+      "conversation_title": "项目群",
+      "sender_id": "user-123",
+      "sender_name": "张三",
+      "content": "明天上午 10 点项目评审，请准备材料",
+      "content_type": "text",
+      "received_at": "2026-12-14T09:31:00Z",
+      "metadata": {
+        "source_device": "android",
+        "content_status": "readable"
+      },
+      "attachments": []
+    }
+  ]
+}
+```
+
 规则：
 
-- `source` 只能是 `android_notification` 或 `android_share`；其他来源返回 `400 VALIDATION_ERROR`。
-- `items` 1–100 条；单条 `content` 1–20,000 字符；`metadata` 最多 20 个键，值只能是字符串/数字/布尔。
-- `client_message_id` 必填 UUID，用于幂等。
-- `external_id` 可选但强烈建议：用于跨重试/跨设备去重；缺失时服务端用 `dedup_hash` 辅助判重。
-- `content_type` 可选，默认 `text`；MVP 只接受 `text`，其他值该条 `rejected`。
+- `source` 允许 `android_notification`、`android_share`、`dingtalk`；其他来源返回 `400 VALIDATION_ERROR`。
+- `items` 1–100 条；单条 `content` 0–20,000 字符（`text` 类型不能为空；非文本类型可为空）；`metadata` 最多 20 个键，值只能是字符串/数字/布尔/null。
+- `client_message_id` 与 `external_id` 至少提供一个；推荐同时提供。`client_message_id` 用于客户端幂等，`external_id` 用于来源消息去重。
+- `external_id` 缺失时服务端用 `dedup_hash` 辅助判重。
+- `content_type` 可选，默认 `text`；支持 `text`、`image`、`file`、`link`、`rich`、`unsupported`。
+- `conversation_type` 可选：`group` / `direct` / `unknown`；`attachments` 为对象数组，存元数据，不存二进制。
 - `received_at` 必填；服务端不相信客户端“现在”的隐含时间，但允许历史时间。
 - 首次出现某来源时，服务端自动创建默认 `message_sources` 记录（按用户 + kind + 固定名称），客户端无需先建来源。
 - 服务端只保存白名单 metadata 键；其余丢弃，不报错。
@@ -687,7 +720,7 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 
 > 触发 AI 分析：服务端在入库后异步执行，不阻塞响应。客户端不轮询单条消息，刷新列表即可。
 
-### 10.4 触发平台同步（P1）
+### 10.4 触发平台同步（P1，未实现）
 
 `POST /messages/sync`
 
@@ -713,7 +746,7 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 }
 ```
 
-### 10.5 同步状态（P1）
+### 10.5 平台同步状态（P1，未实现）
 
 `GET /messages/sync/{sync_id}`
 
@@ -734,6 +767,78 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 ```
 
 失败时 `status=failed`，`error` 为 `{"code": "PLATFORM_API_ERROR", "message": "..."}`。
+
+### 10.6 客户端同步记录（DWS Android，已实现）
+
+`POST /messages/sync-records`
+
+Android DWS 适配层在历史同步/实时订阅后上报同步状态，服务端只保存非敏感统计与游标，不保存钉钉 token。
+
+```json
+{
+  "source": "dingtalk",
+  "mode": "history",
+  "conversation_id": "cidXXXXXXXX",
+  "status": "partial",
+  "cursor": {"nextCursor": 123},
+  "items_fetched": 10,
+  "items_created": 8,
+  "duplicates": 2,
+  "failures": 1,
+  "complete": false,
+  "error_code": "messages_list_incomplete",
+  "error_message": "分页未完成"
+}
+```
+
+- `source`：`dingtalk` / `feishu`；`mode`：`history` / `realtime`。
+- `status`：`queued/running/succeeded/partial/failed/cancelled`。
+- 响应 `201`，字段见 `MessageSyncRecordSerializer`。
+- `GET /messages/sync-records`：分页列表；`GET /messages/sync-records/{id}`：详情；跨用户返回 `404 SYNC_NOT_FOUND`。
+
+### 10.7 AI 消息候选（已实现，后端）
+
+服务端通过管理命令 `python manage.py process_external_messages` 对 `external_messages` 执行 AI 理解，产出 `message_insights` 候选。候选默认 `pending`，**必须由用户确认后才创建任务或长期记忆**，不会自动写入。
+
+候选对象：
+
+```json
+{
+  "id": 88,
+  "message_id": 1024,
+  "kind": "task",
+  "title": "提交项目评审材料",
+  "content": "明天下午 3 点前提交",
+  "reason": "明确截止时间",
+  "confidence": 0.9,
+  "payload": {"due_at": "2026-12-15T15:00:00+08:00", "priority": "high"},
+  "status": "pending",
+  "created_at": "2026-12-14T10:00:00Z",
+  "updated_at": "2026-12-14T10:00:00Z"
+}
+```
+
+`kind`：`task` / `important` / `memory` / `project`；`status`：`pending` / `confirmed` / `ignored`。
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /messages/insights?status=pending&kind=task&message_id=1024` | 分页列出当前用户候选 |
+| `POST /messages/insights/{id}/confirm` | 确认候选：`task` 创建 `suggested` 任务，`memory/project` 创建 `ai_inferred` 记忆，其余仅标记确认；幂等 |
+| `POST /messages/insights/{id}/ignore` | 标记忽略；幂等 |
+
+确认响应：
+
+```json
+{
+  "insight": {"id": 88, "status": "confirmed"},
+  "result_type": "task",
+  "task_id": 300,
+  "memory_entry_id": null
+}
+```
+
+- 跨用户访问候选返回 `404 INSIGHT_NOT_FOUND`。
+- 任务候选创建的任务 `source=ai_extraction`、`ai_generated=true`、`status=suggested`，用户确认任务后才进入 `todo`。
 
 ---
 
@@ -759,6 +864,8 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 }
 ```
 
+> 已实现响应字段：`id/title/description/status/priority/due_at/source/source_message_id/ai_generated/confidence/completed_at/created_at/updated_at`。
+
 ### 11.2 状态机
 
 ```mermaid
@@ -781,7 +888,7 @@ MVP 允许的操作：
 
 - `suggested` → `todo`（`/confirm`）
 - `todo` / `doing` → `done`（`/complete`）
-- `todo` / `doing` → `cancelled`（PATCH status）
+- `suggested` / `todo` / `doing` → `cancelled`（PATCH status）
 - 普通字段编辑：`title` / `description` / `priority` / `due_at`
 - 非法转换 → `409 TASK_STATE_INVALID`
 
@@ -867,7 +974,8 @@ MVP 允许的操作：
 
 > 实际响应返回完整任务对象；上例仅突出变化字段。
 
-幂等：已完成任务再次调用返回 `200`，`completed_at` 不变。
+- 仅 `todo` / `doing` 可以完成；`suggested` 或 `cancelled` 返回 `409 TASK_STATE_INVALID`。
+- 幂等：已完成任务再次调用返回 `200`，`completed_at` 不变。
 
 ### 11.8 确认 AI 建议任务
 

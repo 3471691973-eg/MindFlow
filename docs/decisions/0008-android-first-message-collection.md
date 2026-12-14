@@ -8,6 +8,8 @@
 > **修订说明（2026-12-11）**：本 ADR 的“Android 是最终采集运行环境”仍然有效；但其中“仓库内不存在可迁移的钉钉读取实现”“Android 通知监听/分享是主要采集方式”的结论已被 [ADR-0009](0009-dws-as-dingtalk-collection-core.md) 修订。
 >
 > 正确结论：外部开源项目 **DWS**（DingTalk Workspace CLI，Go）已具备历史消息读取与实时订阅能力，是首选技术基础；Android 通知监听/系统分享降级为补充能力。阅读本 ADR 时，请以 ADR-0009 为准。
+>
+> **2026-12-14 补充**：DWS Android Spike 0–5 已部分完成（纯 Go 编译/真机、Mock、Keystore、Go 探针 IPC）；SafeChat/JNI/真实钉钉/前台服务仍未验证。详见 ADR-0009 §13 与 [Spike 报告](../development/DWS_ANDROID_SPIKE_REPORT.md)。
 
 ## 背景
 

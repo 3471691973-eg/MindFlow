@@ -13,20 +13,22 @@
 
 MindFlow 是个人 AI 助手，处理用户的消息、任务和长期记忆。这些数据高度敏感。任何“先实现再说”“先跑通再补安全”的做法都不被接受。
 
-### 0.1 运行环境与消息采集方向（2026-12-11 校正，ADR-0009）
+### 0.1 运行环境与消息采集方向（2026-12-14 Spike 校正，ADR-0009）
 
 1. **消息采集的最终运行环境是 Android 手机**；PC / Windows 是开发环境与 DWS 研究环境，不是最终产品采集入口。
 2. **DWS 是钉钉消息采集的核心技术来源**：
    - 项目：DingTalk Workspace CLI（DWS）；
    - GitHub：https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli；
-   - 语言：Go；已具备历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密。
+   - 语言：Go；已具备历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密（**源码能力；Android 当前为 stub**）。
 3. **MindFlow 仓库内没有 DWS 代码**，但**不得因此说“不存在可迁移的钉钉读取项目”**。DWS 是外部项目，是首选迁移基础；不要把 MindFlow 与 DWS 混为一谈。
 4. **Android 通知监听 / 系统分享是补充能力**，用于 DWS 不可用或用户未授权的场景；**不得替代 DWS**，也不得把通知监听描述为“完整聊天记录读取”。
-5. **DWS Android 迁移路线尚未验证**：不能因为 DWS 支持 OpenHarmony/ARM64 就宣称可直接编译到 Android。SafeChat 原生库、Keychain、runtime payload、gomobile/JNI 都需要单独 spike。
-6. **认证只走 DWS 官方授权流程**：Android 使用 Keystore 保护 token；**不把钉钉 token 上传到 MindFlow 后端**；不复制 Windows DPAPI 凭证文件；禁止 Root、Hook、破解协议。
-7. **采集范围由用户选择**：指定群聊、私聊或会话范围；默认不采集全部聊天；支持撤销与清理。
-8. **加密消息必须如实处理**：Issue #1091 报告的“只能拿到元数据、正文不可读”必须在目标企业/当前版本重新验证；无法解密时明确标记，不伪造正文。
-9. 历史消息与实时订阅是两条独立链路，验收必须分别完成；只完成一条不得宣称迁移成功。
+5. **DWS Android Spike（2026-12-14）已验证**：纯 Go 完整 CLI 在临时 build tag 补丁 + `CGO_ENABLED=0` 下可编译并在 Android 15/arm64 真机运行；Android Keystore、App 内 Go 探针进程 IPC 已通过。**2026-12-14 已进一步把真实 DWS 桥 `libdwsbridge.so` 打包进 App，并在真机显示 `Native DWS vdev / 未登录`；真实钉钉采集仍 BLOCKED。**
+6. **仍未验证**：SafeChat Android ABI、JNI/gomobile/AAR、完整 CLI 的 App 内执行、真实钉钉历史/实时、前台服务长连接、企业加密消息。**不得把临时补丁描述为 DWS 上游正式支持 Android，也不得宣称迁移完成。**
+7. **认证只走 DWS 官方授权流程**：Android 使用 Keystore 保护 token；**不把钉钉 token 上传到 MindFlow 后端**；不复制 Windows DPAPI 凭证文件；禁止 Root、Hook、破解协议。
+8. **采集范围由用户选择**：指定群聊、私聊或会话范围；默认不采集全部聊天；支持撤销与清理。
+9. **加密消息必须如实处理**：Issue #1091 报告的“只能拿到元数据、正文不可读”必须在目标企业/当前版本重新验证；无法解密时明确标记，不伪造正文。
+10. 历史消息与实时订阅是两条独立链路，验收必须分别完成；只完成一条不得宣称迁移成功。
+11. **Mock ≠ 真实钉钉**：`--mock`、命令帮助、编译通过都不能替代真实授权账号、真实网络、真实 Stream 与加密消息验证。
 
 ---
 
@@ -75,6 +77,8 @@ MindFlow 是个人 AI 助手，处理用户的消息、任务和长期记忆。�
 12. 把 Android 通知监听 / 系统分享当作 DWS 的替代品，或描述为完整聊天记录读取。
 13. 在 Android spike 完成前宣称 DWS 已可直接编译/运行在 Android。
 14. 把钉钉 token 上传到 MindFlow 后端，或把 Windows DPAPI 凭证文件复制到 Android。
+15. 把临时 build tag 补丁描述为 DWS 上游正式支持 Android。
+16. 把 Mock、命令帮助或编译通过写成真实钉钉历史/实时验证。
 
 ---
 
@@ -152,7 +156,7 @@ MindFlow 的产品承诺高度依赖外部平台能力，必须杜绝“想当�
 4. 明确区分：官方文档声称支持、沙箱验证通过、真实账号验证通过、生产可用。
 5. 不得把“机器人能收到 @ 消息”夸大为“能读取用户全部聊天记录”。
 6. 平台审批、企业管理员授权、合规存档等前置条件必须写入风险清单。
-7. **DWS**：能力结论必须基于其源码与实际运行，不得只看 README 或命令名；Android 可运行性、SafeChat 原生库、企业加密消息均标注“待验证”。Issue #1091 关闭不等于修复。
+7. **DWS**：能力结论必须基于其源码与实际运行，不得只看 README 或命令名。2026-12-14 Spike 已验证纯 Go Android 编译/真机运行（临时 build tag + `CGO_ENABLED=0`）、Keystore、App 内 Go 探针进程 IPC；**SafeChat Android ABI、JNI/gomobile、真实钉钉历史/实时、企业加密消息、前台服务仍标注“待验证”**。Issue #1091 关闭不等于修复。
 
 详细能力矩阵见 `docs/architecture/INTEGRATIONS.md`。
 

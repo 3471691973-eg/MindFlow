@@ -75,7 +75,9 @@ apps/ai/prompts/
 ├── task_extraction/
 │   ├── v1.md
 │   └── v2.md
-└── memory_extraction/          # M1 候选提取
+├── memory_extraction/          # M1 候选提取
+│   └── v1.md
+└── message_analysis/           # 外部消息 AI 理解（task/important/memory/project 候选）
     └── v1.md
 ```
 

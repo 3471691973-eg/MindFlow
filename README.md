@@ -2,19 +2,19 @@
 
 MindFlow 是一款面向个人用户的私人 AI 助手。它通过用户授权的信息来源理解其工作与生活上下文，完成信息收集、消息统一管理、AI 理解与总结、任务提取、长期记忆和主动提醒。
 
-> **当前阶段（2026-12-11）：后端 M1（认证/AI 对话/长期记忆）已实现；Android 已接入认证/对话/记忆页面（未联调）。**
-> `backend/` 已有用户、AI 对话、长期记忆的模型/服务/API/测试；`external_messages`、`tasks`、`integrations` 仍是空 app 壳。
-> Android 尚未接入 DWS 采集、通知监听、系统分享、outbox、WorkManager；开发库迁移尚未执行。
+> **当前阶段（2026-12-14）：后端 M1（认证/AI 对话/长期记忆）已实现；Android 已接入认证/对话/记忆页面（登录已真机联调）。**
+> `backend/` 已有用户、AI 对话、长期记忆与外部消息（`external_messages`）的模型/服务/API/测试；`tasks`、`integrations` 仍是空 app 壳。
+> Android M3 消息域处于开发中：后端消息 API/AI 候选/任务、Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev / 未登录）与实时前台服务已实现；Mock 上传已禁用；真实钉钉认证/历史/Stream、SafeChat、JNI 未完成，最新 APK 未重装真机。开发库迁移尚未执行。
 > 结果以本文件“已验证状态”和各 [模块记录](docs/modules/INDEX.md) 为准。
 
 ## 运行环境与消息采集方向（2026-12-11 校正）
 
 - **最终采集端是 Android 手机**：Kotlin + Jetpack Compose + Room + WorkManager + 前台服务。
-- **DWS 是钉钉采集核心**：外部开源项目 [DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）已提供历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密。它是 MindFlow Android 采集能力的首选技术基础。
+- **DWS 是钉钉采集核心**：外部开源项目 [DingTalk Workspace CLI](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）已提供历史消息读取（`chat message list/list-all/by-sender/mentions`、`chat thread list-replies`）与实时订阅（`event +listen-im`）、OAuth/token 刷新、分页去重、SafeChat 解密（**源码能力；Android 当前为 stub**）。它是 MindFlow Android 采集能力的首选技术基础。
 - **MindFlow 仓库内没有 DWS 代码**，但不能因此说“不存在可迁移的钉钉读取项目”。DWS 与 MindFlow 是两个仓库；DWS 是外部依赖/技术来源。
 - **PC / Windows 用于开发与 DWS 研究**：Django、Gradle、本地 PostgreSQL / Qdrant / Embedding、测试；不是最终产品采集入口。
 - **通知监听 / 系统分享是补充能力**：用于 DWS 不可用或用户未授权场景；不能替代 DWS，也不能描述为完整聊天记录。
-- **Android 迁移尚未验证**：DWS 支持 OpenHarmony/ARM64，但没有 Android 构建目标；Keychain、SafeChat Android 库、runtime payload、gomobile/JNI 都需要单独 spike。未验证前不得宣称“已可编译/运行”。
+- **Android 迁移部分验证（2026-12-14 Spike）**：纯 Go 完整 CLI 已在临时 build tag 补丁 + `CGO_ENABLED=0` 下编译并在 Android 15/arm64 真机运行；Android Keystore、App 内 Go 探针进程 IPC 已通过。**SafeChat Android ABI、JNI/gomobile/AAR、完整 CLI App 内执行、真实钉钉历史/实时、前台服务仍未验证**；临时补丁不是上游正式支持。详见 [Spike 报告](docs/development/DWS_ANDROID_SPIKE_REPORT.md)。
 - **采集范围与认证**：用户选择指定群聊/私聊，默认不采集全部聊天；只走 DWS 官方授权，Android 用 Keystore 保存 token，钉钉 token 不上传 MindFlow 后端。
 - **目标链路**：用户在 Android 使用钉钉 → 通过 DWS 适配层授权并采集指定范围 → 本地缓存/去重 → 上传后端 → AI 分析、长期记忆与任务提取 → App 展示并支持用户确认/编辑。详见 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md)。
 
@@ -85,6 +85,7 @@ MindFlow/
 | --- | --- |
 | 系统架构、职责边界、核心流程 | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) |
 | 钉钉 / 飞书 / Android 采集能力与限制 | [docs/architecture/INTEGRATIONS.md](docs/architecture/INTEGRATIONS.md) |
+| DWS Android 架构、上游同步、迁移报告与许可证 | [docs/integrations/](docs/integrations/) |
 | API 契约、错误码、请求响应示例 | [docs/api/API_CONVENTIONS.md](docs/api/API_CONVENTIONS.md) |
 | 数据库命名、模型、索引、去重 | [docs/database/DATABASE.md](docs/database/DATABASE.md) |
 | Android 工程规范 | [docs/development/ANDROID.md](docs/development/ANDROID.md) |
@@ -148,13 +149,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- |
 | 后端依赖安装（独立 venv） | 完成（Django 5.2.20 / DRF 3.18.3 等） |
 | `manage.py check` / 初始迁移 | 通过；**M1 迁移文件已生成但未对开发库执行** |
-| 后端测试 `pytest` | **156 passed**（M0 + M1 认证/AI/记忆，2026-12-11 实测） |
+| 后端测试 `pytest` | **172 passed**（含 M1 认证/AI/记忆、M3 消息域、AI 候选与任务 API，2026-12-14 实测） |
 | `GET /api/v1/health/` | **200**，`status=ok`、`database=ok`、`version=0.1.0` |
 | OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200；M1 schema 生成 **0 errors** |
 | M1 后端认证/AI/记忆 | 已实现并测试；真实 DeepSeek/Qdrant/ONNX 按 E2E 报告已联调；Android 已接入登录/AI 对话/记忆（编译与 DTO 单元测试通过，未真机联调） |
-| DWS Android 适配 | **未开始**：外部 DWS 已审计；Android 编译/Keychain/SafeChat/JNI 均未验证 |
-| Android 通知监听/分享/outbox/WorkManager | **未实现**（补充能力；当前 Manifest 只有 `INTERNET`） |
-| 后端消息/任务/平台接入 | **未实现**（`external_messages`、`tasks`、`integrations` 为空壳） |
+| DWS Android 适配 | **真实 DWS Runtime 桥已运行**：`libdwsbridge.so` 打包/真机执行，显示 Native DWS vdev/未登录；Mock 上传已禁用；实时前台服务已实现未真机验证；真实钉钉认证/历史/Stream、SafeChat、JNI 未验证 |
+| Android 通知监听/分享 | 通知监听已有骨架；系统分享未实现 |
+| 后端消息/任务/平台接入 | 消息 API 已实现；`tasks`、`integrations` 仍为空壳 |
 | Android `assembleDebug` | 成功；APK 约 13 MB |
 | Android 单元 + JVM 集成测试 | **13 passed**（4 ViewModel + 3 错误映射 + 1 真实后端 + 5 页面渲染） |
 | APK 静态验收 | 包名 `com.mindflow.app`、`INTERNET`、启动 Activity `MainActivity` |
@@ -176,7 +177,7 @@ P0 范围、依赖与验收标准见 [docs/MVP_ROADMAP.md](docs/MVP_ROADMAP.md)�
 
 > 在 Android 真机上完成“登录 → AI 对话 → 采集通知/分享 → 消息中心 → AI 提取任务并确认 → 基础记忆”的闭环。
 
-钉钉/飞书的真实消息读取受企业应用审批、消息加密策略和平台能力限制，必须先验证、如实记录，不能按“已接入”宣传。MVP 采集以 **DWS（历史消息 + 实时订阅）** 为核心；Android 通知监听/系统分享是补充能力，不承诺完整聊天记录。DWS Android 迁移路线尚未验证，详见 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md)。
+钉钉/飞书的真实消息读取受企业应用审批、消息加密策略和平台能力限制，必须先验证、如实记录，不能按“已接入”宣传。MVP 采集以 **DWS（历史消息 + 实时订阅）** 为核心；Android 通知监听/系统分享是补充能力，不承诺完整聊天记录。DWS Android 已完成真实 DWS Runtime 桥（version/auth status）真机运行与实时前台服务实现；真实钉钉认证/历史/Stream、SafeChat、JNI 仍未验证，Mock 数据禁止上传。详见 [完整实施报告](docs/integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)、[迁移报告](docs/integrations/DWS_ANDROID_MIGRATION_REPORT.md)、[架构](docs/integrations/DWS_ANDROID_ARCHITECTURE.md)、[Spike 报告](docs/development/DWS_ANDROID_SPIKE_REPORT.md) 与 [ADR-0009](docs/decisions/0009-dws-as-dingtalk-collection-core.md)。
 
 ## 协作方式
 

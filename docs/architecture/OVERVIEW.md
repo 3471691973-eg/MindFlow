@@ -1,6 +1,6 @@
 # MindFlow 总体架构
 
-> 状态：已设计（2026-12-11 DWS 核心校正）
+> 状态：已设计（2026-12-14 DWS Android Runtime 桥实施校正）
 > 适用范围：Android 客户端、Django 后端、外部平台接入、AI 调用。
 > 相关文档：[平台接入](INTEGRATIONS.md) · [API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)
 
@@ -19,10 +19,10 @@
 ### 1.1 运行环境与采集方向（2026-12-11 校正，ADR-0009）
 
 - **最终采集运行环境是 Android 手机**：Android 负责 DWS 适配、本地缓存、去重与上传；后端负责标准化、持久化、AI 理解、长期记忆与任务提取。
-- **DWS 是钉钉采集核心**：外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）提供历史消息读取、实时订阅、认证、分页去重与 SafeChat 解密；它是技术来源，不在 MindFlow 仓库内。
+- **DWS 是钉钉采集核心**：外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）提供历史消息读取、实时订阅、认证、分页去重与 SafeChat 解密（**源码能力；Android 当前为 stub**）；它是技术来源，不在 MindFlow 仓库内。
 - **PC / Windows 是开发与 DWS 研究环境**：用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是最终产品采集入口。
 - **通知监听 / 系统分享是补充**：只能读取通知文本或用户主动分享内容，不能读取应用内聊天历史；不能替代 DWS。
-- **Android 迁移未验证**：DWS 有 OpenHarmony/ARM64 先例，但没有 Android 构建目标；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 都需要 spike。
+- **Android 迁移部分完成（2026-12-14）**：纯 Go CLI 编译/Android 真机、Keystore、App 内 Go 探针进程 IPC 已验证；后端消息 API、Android Room/Outbox/WorkManager、DWS 页面与真实 DWS Runtime 桥（Native DWS vdev/未登录）已实现并真机运行；Mock 上传已禁用。SafeChat Android ABI、JNI/gomobile、真实钉钉历史/实时、前台服务仍未验证。
 - **采集范围与认证**：用户选择指定群聊/私聊；默认不采集全部聊天；只走 DWS 官方授权，token 用 Android Keystore 保存，不上传 MindFlow 后端。
 - **加密消息**：Issue #1091 的场景必须重新实测；无法解密时明确标记，不伪造正文。
 

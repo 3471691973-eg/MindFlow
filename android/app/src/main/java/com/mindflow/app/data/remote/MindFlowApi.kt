@@ -5,10 +5,17 @@ import com.mindflow.app.data.remote.dto.ChatRequest
 import com.mindflow.app.data.remote.dto.ChatResponse
 import com.mindflow.app.data.remote.dto.ConversationCreateRequest
 import com.mindflow.app.data.remote.dto.ConversationDto
+import com.mindflow.app.data.remote.dto.ExternalMessageDto
 import com.mindflow.app.data.remote.dto.LoginRequest
 import com.mindflow.app.data.remote.dto.MemoryEntryCreateRequest
 import com.mindflow.app.data.remote.dto.MemoryEntryDto
 import com.mindflow.app.data.remote.dto.MessageDto
+import com.mindflow.app.data.remote.dto.InsightConfirmResponse
+import com.mindflow.app.data.remote.dto.MessageIngestRequest
+import com.mindflow.app.data.remote.dto.MessageIngestResponse
+import com.mindflow.app.data.remote.dto.MessageInsightDto
+import com.mindflow.app.data.remote.dto.MessageSyncRecordDto
+import com.mindflow.app.data.remote.dto.MessageSyncRequest
 import com.mindflow.app.data.remote.dto.Page
 import com.mindflow.app.data.remote.dto.RefreshRequest
 import com.mindflow.app.data.remote.dto.RegisterRequest
@@ -88,11 +95,40 @@ interface MemoryApi {
     suspend fun deleteEntry(@Path("id") entryId: Long): Response<Unit>
 }
 
+interface MessageApi {
+
+    @POST("messages/ingest")
+    suspend fun ingest(@Body body: MessageIngestRequest): MessageIngestResponse
+
+    @GET("messages/")
+    suspend fun list(
+        @Query("source") source: String? = "dingtalk",
+        @Query("conversation_id") conversationId: String? = null,
+        @Query("page_size") pageSize: Int = 100,
+    ): Page<ExternalMessageDto>
+
+    @POST("messages/sync-records")
+    suspend fun reportSync(@Body body: MessageSyncRequest): MessageSyncRecordDto
+
+    @GET("messages/insights")
+    suspend fun insights(
+        @Query("status") status: String? = "pending",
+        @Query("page_size") pageSize: Int = 100,
+    ): Page<MessageInsightDto>
+
+    @POST("messages/insights/{id}/confirm")
+    suspend fun confirmInsight(@Path("id") id: Long): InsightConfirmResponse
+
+    @POST("messages/insights/{id}/ignore")
+    suspend fun ignoreInsight(@Path("id") id: Long): MessageInsightDto
+}
+
 /** 一次构建、全应用复用；token 由 AuthInterceptor / TokenAuthenticator 统一维护。 */
 class MindFlowApis(
     val auth: AuthApi,
     val ai: AiApi,
     val memory: MemoryApi,
+    val messages: MessageApi,
     val tokenStore: TokenStore,
 )
 
@@ -128,10 +164,12 @@ object ApiFactory {
             .authenticator(TokenAuthenticator(tokenStore, authApi))
             .build()
 
+        val authedRetrofit = retrofit(normalizedBaseUrl, authedClient)
         return MindFlowApis(
             auth = authApi,
-            ai = retrofit(normalizedBaseUrl, authedClient).create(AiApi::class.java),
-            memory = retrofit(normalizedBaseUrl, authedClient).create(MemoryApi::class.java),
+            ai = authedRetrofit.create(AiApi::class.java),
+            memory = authedRetrofit.create(MemoryApi::class.java),
+            messages = authedRetrofit.create(MessageApi::class.java),
             tokenStore = tokenStore,
         )
     }

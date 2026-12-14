@@ -1,6 +1,6 @@
 # 第一阶段 MVP 路线图
 
-> 状态：已设计（2026-12-11 DWS 核心校正）
+> 状态：已设计（2026-12-14 DWS Android Spike 校正）
 > 目标：在 Android 真机上完成一条可演示、可验证的个人 AI 助手闭环。
 > 相关：[API 契约](api/API_CONVENTIONS.md) · [总体架构](architecture/OVERVIEW.md) · [平台接入](architecture/INTEGRATIONS.md) · [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md)
 
@@ -12,7 +12,7 @@
 
 > **登录 → AI 对话 → 采集通知/分享 → 消息中心 → AI 提取任务并确认 → 基础记忆** 的真实闭环，部署在 HTTPS 后端上，能在 Android 真机演示。
 >
-> 2026-12-11 进度：后端认证/AI 对话/长期记忆已实现并通过测试（156 passed）；Android 已接入认证/对话/记忆页面（未联调）；DWS Android 适配未开始；后端消息/任务/平台接入 app 未实现；开发库迁移尚未执行。
+> 2026-12-14 进度：后端认证/AI 对话/长期记忆/消息/AI 候选/任务 API 已实现并通过测试（172 passed）；Android 已接入认证/对话/记忆页面；DWS Android 已完成后端消息 API、Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev/未登录）、实时前台服务与 AI 候选 UI；Mock 上传已禁用；真实钉钉认证/历史/Stream、JNI/SafeChat 未完成；开发库迁移尚未执行。详见 [完整实施报告](integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)。
 
 必须遵守：
 
@@ -22,7 +22,7 @@
 - 一周是**激进目标**；优先保证 P0 闭环可运行，而不是把所有平台都接完。
 - **DWS 是钉钉采集核心**：外部 Go 项目，提供历史消息与实时订阅；PC / Windows 仅用于开发与 DWS 研究。
 - **Android 通知监听/系统分享是补充**，不能替代 DWS；不得描述为完整聊天记录。
-- **Android 迁移未验证**：DWS 没有 Android 构建目标；Keychain/SafeChat/JNI 必须先 spike。
+- **Android 迁移部分验证（2026-12-14 Spike）**：纯 Go CLI 编译/真机运行、Mock、Keystore、App 内 Go 探针进程 IPC 已通过；SafeChat/JNI/真实钉钉/前台服务仍未验证。
 - 采集范围由用户选择（指定群聊/私聊），默认不采集全部聊天；钉钉 token 不上传后端。
 - 详见 [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md)。
 
@@ -82,14 +82,18 @@
 | --- | --- |
 | 优先级 | P0 |
 | 依赖 | M1 |
-| 前置 spike | DWS `GOOS=android/arm64` 编译、Keychain、SafeChat Android 库、JNI/gomobile、前台服务 |
+| 前置 spike | 已完成：纯 Go 编译/真机、Mock、Keystore、Go 探针进程 IPC；剩余：SafeChat Android ABI、JNI/gomobile/AAR、完整 CLI App 内执行、真实钉钉、前台服务 |
 | 前端工作 | DWS Android Adapter（Go 核心 + Kotlin 壳）、DWS 官方授权与 Keystore、群/私聊列表与选择、历史消息同步、实时订阅、前台服务、Room outbox、WorkManager 上传、消息列表/详情/筛选；通知监听/系统分享作为补充入口 |
 | 后端工作 | 消息来源/外部消息模型、`/messages/ingest` 入库去重、消息列表/详情、异步分析触发；DWS 字段标准化 |
 | API 需求 | `/messages/ingest`、`/messages`、`/messages/{id}` |
 | 测试要求 | DWS 历史分页/游标/去重/完整性；实时订阅/重连/去重；用户选择范围；加密消息失败标记；重复上报幂等；用户隔离；通知补充路径；真机钉钉验证 |
 | 验收标准 | 用户完成 DWS 授权；能列出并选择指定群聊/私聊；历史消息可读取并可增量续传；实时订阅可接收指定范围事件；断线可重连；重复不重复；范围外不采集；加密消息明确标记；通知监听仅作为补充 |
 
-> **历史读取与实时订阅必须分别验收**；只完成一条不得宣称迁移成功。DWS 没有 Android 构建目标，M3 开始前必须先完成 spike；Issue #1091 的企业加密场景需重新实测。无法解密时标记 `partial`，不伪造正文。
+> **历史读取与实时订阅必须分别验收**；只完成一条不得宣称迁移成功。正式 M3 前需要完成下文 DWS-M1–M5；Issue #1091 的企业加密场景需重新实测。无法解密时标记 `partial`，不伪造正文。
+>
+> 2026-12-14 Spike：完整 CLI 可在 Android arm64 编译/运行（需排除 native payload + `CGO_ENABLED=0`）；Android Keystore、App 内 Go 探针进程 IPC 已真机通过；SafeChat Android ABI、JNI/gomobile、真实钉钉历史/实时、前台服务仍待验证。详见 [DWS Android Spike 报告](development/DWS_ANDROID_SPIKE_REPORT.md)。
+>
+> 2026-12-14 实施：后端 `/messages/ingest`/列表/详情/同步记录/AI 候选/任务 API、Android Room/Outbox/WorkManager、DWS 页面与真实 DWS Runtime 桥（Native DWS vdev/未登录）、实时前台服务与 AI 候选 UI 已实现；后端测试与 Android 编译/单测通过；Mock 上传已禁用；真实钉钉认证/历史/Stream、JNI/AAR、SafeChat、附件二进制仍受阻/未完成。详见 [完整实施报告](integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)。
 
 ### M4 Android 系统分享（补充入口）
 
@@ -263,9 +267,10 @@ flowchart LR
 | Android 模块化 | 单模块 + 分包 | 已确定 | 后续拆分成本 |
 | Android DI | Hilt | 已确定 | 新增依赖 |
 | DWS 源码能力 | 已审计：Go；历史读取、实时订阅、认证、分页去重、SafeChat | 已确认（源码） | M3 技术基础 |
-| DWS 能否编译到 Android | `GOOS=android/arm64` spike；Keychain 缺 Android 实现 | 待验证 | M3 前置 |
+| DWS 纯 Go 编译到 Android | 临时 build tag 补丁 + `CGO_ENABLED=0` 已验证完整 CLI | 已验证（部分） | M3 前置 |
+| DWS CGO/NDK 编译 | 需安装 NDK；未验证 | 待验证 | JNI/AAR 前置 |
 | SafeChat Android ABI 库 | 供应商是否提供、许可证与分发 | 待验证 | 加密消息可读性 |
-| Android Keystore 承接 DWS token/DEK | 需新增 Keychain 后端 | 待验证 | 认证安全 |
+| Android Keystore 承接 DWS token/DEK | API 已在 App 内验证；正式 CredentialStore 未实现 | 部分验证 | 认证安全 |
 | 企业加密消息正文 | 目标企业实测；Issue #1091 无公开修复结论 | 待验证 | 核心可用性 |
 | 飞书/其它平台消息读取 | 先验证 + 审批 | 待验证 | M7 方案 |
 | 平台应用类型/回调备案 | 由目标企业决定 | 待确认 | 接入周期 |
@@ -285,8 +290,8 @@ flowchart LR
 | 平台无法读取私人消息 | 高/高 | 企业权限/机器人/API 只能访问有限会话 | 以 DWS 为主；平台能力如实标注；不承诺全量 |
 | 企业审批周期长 | 高/高 | 回调、权限、IP 白名单 | 不放入关键路径；先做 DWS spike |
 | 把通知监听当作完整消息读取 | 高/高 | 通知可能缺失、截断；不是 DWS 替代 | 文档与验收明确边界；产品文案禁用“全部消息” |
-| 误把 OpenHarmony/PC 构建当作 Android 可运行 | 高/高 | DWS 有 OpenHarmony 先例，但无 Android 目标 | 以 [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md) 为准；先做编译 spike |
-| DWS Android 编译失败/原生库缺失 | 高/高 | Keychain 无 Android 实现；SafeChat 无 Android ABI | 分阶段：先 stub/纯 Go，再补原生库 |
+| 误把 OpenHarmony/纯 Go 编译当作完整 Android 支持 | 高/高 | 纯 Go 编译/真机已验证，但 CGO/NDK/JNI/SafeChat 未验证 | 以 [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md) 与 Spike 报告为准；逐级验收 |
+| DWS Android 编译失败/原生库缺失 | 高/高 | 无 Android Keystore 专用后端（文件 DEK 可用）；SafeChat 无 Android ABI | 分阶段：先 stub/纯 Go + Keystore 包裹 DEK，再补原生库 |
 | 企业加密消息正文不可读 | 高/高 | Issue #1091；策略/密钥/权限限制 | 明确标记 `partial`；不伪造正文；目标企业实测 |
 | Android 长连接被系统杀死 | 中/高 | 后台限制、电池优化 | 前台服务、重连、用户引导 |
 | 通知被截断/关闭 | 中/高 | OEM 限制、用户设置 | 如实说明；仅作补充 |
@@ -320,3 +325,146 @@ flowchart LR
 - [ ] HTTPS 部署可用，Android release 无明文、无密钥。
 - [ ] 日志无消息正文/Token/凭证。
 - [ ] 模块文档状态与实际一致，交付报告有真实验证结果。
+
+---
+
+## 12. DWS Android 下一阶段任务（DWS-M1–DWS-M6）
+
+> 本节任务用于 **DWS Android 正式集成**，与上文产品模块 M1–M8 编号无关；为避免混淆，统一使用 `DWS-Mx`。
+> 2026-12-14 Spike 0–5 已完成初步验证；以下任务从 Spike 结束处继续。不得跳过前置任务直接进入 DWS-M6。
+
+| 任务 | 状态 | 依赖 | 目标 |
+| --- | --- | --- | --- |
+| DWS-M1 Go/Kotlin 正式集成 | 部分（进程桥真机通过；AAR/JNI 未开始） | Spike 0/3 | Kotlin 稳定调用 DWS Go 核心 |
+| DWS-M2 CredentialStore | 部分（DWS 使用 app 私有目录文件 DEK；Keystore 包裹 DEK 未实现） | DWS-M1 | Android Keystore 保护 DWS token/DEK |
+| DWS-M3 SafeChat Android 可行性 | BLOCKED（Android 无可用原生库；当前 stub/fail-closed） | DWS-M1 | 确认企业加密正文能否解密 |
+| DWS-M4 真实钉钉接入 | BLOCKED（无真实账号授权） | DWS-M2 | 历史 + 实时分别真实验收 |
+| DWS-M5 前台服务与生命周期 | 已实现（编译/单测通过；锁屏/Doze/OEM/断网真机未验证） | DWS-M1/DWS-M4 | 可靠的 Android 实时运行环境 |
+| DWS-M6 消息同步闭环 | 部分（后端消息/AI 候选/任务/记忆与 Android 闭环已实现；真实采集 BLOCKED） | DWS-M1–M5 | Android 采集 → 后端 → AI/任务/记忆 |
+
+### DWS-M1：Go 与 Kotlin 正式集成
+
+目标：验证 Kotlin 能否稳定调用 DWS Go 核心。
+
+> 当前状态（2026-12-14）：进程桥（`nativeLibraryDir` + JSON-lines）已实现并真机验证 `Native DWS vdev/未登录`；已支持 `version/status/conversations/history/subscribe`，其中 `subscribe` 为 NDJSON 长连接。AAR/JNI 尚未开始；下一步是 NDK/gomobile + 最小 AAR。
+
+工作：
+
+1. 安装并配置 Android NDK。
+2. 安装 gomobile。
+3. 验证 Go 1.27 与 gomobile 兼容性。
+4. 创建最小 Go API，例如 `ParseHello`。
+5. 构建最小 AAR。
+6. 在 Kotlin App 中调用 Go 方法。
+7. 验证返回值、异常、线程与并发。
+8. 验证 Go 侧取消、关闭和资源释放。
+9. 评估 gomobile 不可行时的 c-shared + JNI 替代方案。
+
+验收：Kotlin App 能在真实 Android 设备上调用 Go 方法，并通过基本生命周期与错误处理测试。
+
+### DWS-M2：CredentialStore 正式适配
+
+目标：让 DWS 认证体系使用 Android Keystore 保护的凭证存储。
+
+工作：
+
+1. 设计 Go `CredentialStore` 接口。
+2. Kotlin 实现 Keystore 包装的加密存储。
+3. 定义 Kotlin 与 Go 的凭证读写边界。
+4. 验证 token 保存、读取、刷新和删除。
+5. 验证进程重启后的恢复。
+6. 验证退出登录和密钥失效场景。
+
+验收：DWS 可在不接触明文持久化文件、不依赖 Windows DPAPI 的情况下使用 Android 凭证存储。
+
+> 当前状态（2026-12-14）：DWS 进程使用 App 私有目录 `filesDir/dws/config|keychain` 下的文件 DEK；MindFlow JWT 使用 `TokenStore`（Android Keystore AES/GCM）。**Keystore 包裹 DWS DEK 仍未实现**，不能宣称 DWS token 已由 Keystore 保护。
+
+### DWS-M3：SafeChat Android 可行性
+
+目标：确认企业加密消息正文能否在 Android 上解密。
+
+工作：
+
+1. 调查 SafeChat 供应商是否提供 Android ABI 原生库。
+2. 确认构建方式、ABI、许可证和分发授权。
+3. 评估 JNI 调用方式。
+4. 使用真实加密会话进行验证。
+5. 若无法获得合法可用的 Android 原生库，维持 fail-closed，并明确产品支持边界。
+
+验收：必须有真实解密测试证据，不能只凭源码或供应商口头描述宣布通过。
+
+### DWS-M4：真实钉钉接入
+
+历史消息与实时订阅必须分开验收。
+
+历史消息：
+
+- 真实授权账号认证。
+- 指定群聊历史消息读取。
+- 指定单聊历史消息读取。
+- 分页、游标、去重。
+- 增量续传。
+- 不完整结果识别。
+- 加密消息正文状态。
+
+实时订阅：
+
+- 真实 Stream 连接。
+- 指定会话范围。
+- 事件类型过滤。
+- 断线重连。
+- Token 过期刷新。
+- 事件去重。
+- 取消订阅。
+- 进程重启恢复。
+
+验收：真实钉钉授权账号下，两条链路分别有可复现的测试证据。
+
+> 当前状态（2026-12-14）：Android 真机已走通 OAuth 设备流（获取授权码 → 登录 → 换 Token），但组织未开启 **DWS CLI 数据访问权限**，Step 4 返回“您暂无 CLI 数据访问权限”，`auth status` 仍为 `authenticated=false`。需组织主管理员在开发者平台 → CLI Access Management 启用后重试；历史/实时仍 BLOCKED，属于企业权限审批而非代码问题。
+
+### DWS-M5：Android 前台服务与生命周期
+
+目标：实现 Android 上可靠的实时订阅运行环境。
+
+工作：
+
+1. 实现前台服务。
+2. 使用通知显示运行状态。
+3. 支持启动、停止、重连。
+4. 验证锁屏。
+5. 验证 Doze。
+6. 验证电池优化。
+7. 验证 OEM 后台限制。
+8. 验证网络切换。
+9. 验证进程被杀后的恢复。
+
+原则：
+
+- WorkManager 用于历史补同步和上传重试。
+- WorkManager 不负责维持持续 WebSocket。
+- 实时连接由前台服务管理。
+- Android 目标 API 对应的服务类型、权限和通知要求必须核实官方文档。
+
+> 当前状态（2026-12-14）：`DwsStreamForegroundService`（`dataSync` 类型、`dws_stream` 通知渠道、启动/停止动作）已实现；ViewModel 通过 `startForegroundService` 启停；Android 编译与单测通过。**锁屏、Doze、电池优化、OEM 后台限制、网络切换、进程被杀恢复均未真机验证**；真实 Stream 仍因无授权 BLOCKED。
+
+### DWS-M6：MindFlow 消息同步闭环
+
+只有 DWS-M1–M5 的必要能力经过验证后，才进入这一阶段。
+
+目标：Android 采集 → 本地持久化 → 安全上传 → Django 后端 → 消息分析 → 任务提取 → 长期记忆。
+
+重点：
+
+- Room 消息缓存。
+- Outbox 上传队列。
+- 消息去重。
+- 断网恢复。
+- 历史与实时消息统一数据契约。
+- 后端幂等接收。
+- 消息来源与设备信息。
+- 附件元数据与下载策略。
+- 加密消息部分可读状态。
+
+不要在尚未确定真实采集能力前，提前将所有后端接口和业务逻辑锁死。
+
+> 当前状态（2026-12-14）：Room/Outbox/去重/WorkManager 上传、后端幂等 ingest、同步记录、AI 消息理解（`process_external_messages`）、`message_insights` 候选、任务/记忆确认与 Android 候选 UI 已实现；后端 172 tests、Android 编译/单测通过。真实钉钉采集仍 BLOCKED，附件仅元数据，Mock 数据与真实数据/上传已隔离。
