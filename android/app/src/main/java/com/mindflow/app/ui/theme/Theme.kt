@@ -1,18 +1,19 @@
 package com.mindflow.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val MindFlowColors = darkColorScheme(
+private val MindFlowColors = lightColorScheme(
     primary = MindFlowMint,
-    onPrimary = MindFlowInk,
+    onPrimary = Color.White,
     primaryContainer = MindFlowSurfaceHigh,
     onPrimaryContainer = MindFlowText,
     secondary = MindFlowAccent,
-    onSecondary = MindFlowInk,
+    onSecondary = Color.White,
     tertiary = MindFlowMint,
-    onTertiary = MindFlowInk,
+    onTertiary = Color.White,
     background = MindFlowBg,
     onBackground = MindFlowText,
     surface = MindFlowSurface,
@@ -22,7 +23,7 @@ private val MindFlowColors = darkColorScheme(
     outline = MindFlowLine,
     outlineVariant = MindFlowLineSoft,
     error = MindFlowRed,
-    onError = MindFlowInk,
+    onError = Color.White,
 )
 
 @Composable

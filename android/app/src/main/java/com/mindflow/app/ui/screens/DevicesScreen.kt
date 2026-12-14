@@ -43,12 +43,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.DeviceInfo
 import com.mindflow.app.data.model.DeviceKind
 import com.mindflow.app.data.model.DeviceStatus
 import com.mindflow.app.service.MindFlowNotificationListener
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatDateTime
@@ -91,18 +93,6 @@ fun DevicesScreen(viewModel: MindFlowViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("端云协同 · 隐私与安全", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-            Spacer(Modifier.height(5.dp))
-            Text("连接管理", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "手机负责感知与审批，云端负责记忆与调度，Windows 电脑负责隔离执行。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MindFlowTextSecondary,
-            )
-        }
-
-        item {
             MindFlowCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -135,10 +125,10 @@ fun DevicesScreen(viewModel: MindFlowViewModel) {
                         onClick = { MindFlowNotificationListener.openSystemSettings(context) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowCyan,
-                            contentColor = MindFlowBg,
+                            contentColor = Color.White,
                         ),
                     ) { Text(if (accessEnabled) "管理系统授权" else "去开启授权") }
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = {
                             collectionEnabled = !collectionEnabled
                             prefs.edit()

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.*
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatDateTime
@@ -134,10 +135,10 @@ fun TaskDetailScreen(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowCyan,
-                            contentColor = MindFlowBg,
+                            contentColor = Color.White,
                         ),
                     ) { Text("授权执行") }
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = { dialog = TaskDialog.REJECT },
                         modifier = Modifier.weight(1f),
                     ) { Text("拒绝") }
@@ -151,10 +152,10 @@ fun TaskDetailScreen(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowCyan,
-                            contentColor = MindFlowInk,
+                            contentColor = Color.White,
                         ),
                     ) { Text("通过并交付") }
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = {
                             note = ""
                             dialog = TaskDialog.REVIEW_REJECT
@@ -167,7 +168,7 @@ fun TaskDetailScreen(
             TaskStatus.RUNNING,
             TaskStatus.READY,
             TaskStatus.VERIFYING -> {
-                OutlinedButton(
+                GlassOutlinedButton(
                     onClick = { dialog = TaskDialog.CANCEL },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("取消任务", color = MindFlowRed) }
@@ -179,7 +180,7 @@ fun TaskDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowBg,
+                        contentColor = Color.White,
                     ),
                 ) { Text("重试执行") }
             }
@@ -221,7 +222,7 @@ fun TaskDetailScreen(
     }
 
     when (dialog) {
-        TaskDialog.APPROVE -> AlertDialog(
+        TaskDialog.APPROVE -> GlassAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("确认任务计划与权限") },
             text = {
@@ -249,7 +250,7 @@ fun TaskDetailScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowBg,
+                        contentColor = Color.White,
                     ),
                 ) { Text("确认授权") }
             },
@@ -259,7 +260,7 @@ fun TaskDetailScreen(
             containerColor = MindFlowSurface,
         )
 
-        TaskDialog.REJECT, TaskDialog.REVIEW_REJECT -> AlertDialog(
+        TaskDialog.REJECT, TaskDialog.REVIEW_REJECT -> GlassAlertDialog(
             onDismissRequest = { dialog = null },
             title = {
                 Text(if (dialog == TaskDialog.REJECT) "拒绝授权" else "驳回执行结果")
@@ -304,7 +305,7 @@ fun TaskDetailScreen(
             containerColor = MindFlowSurface,
         )
 
-        TaskDialog.CANCEL -> AlertDialog(
+        TaskDialog.CANCEL -> GlassAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("取消执行中的任务？") },
             text = {
@@ -329,7 +330,7 @@ fun TaskDetailScreen(
             containerColor = MindFlowSurface,
         )
 
-        TaskDialog.REVIEW_ACCEPT -> AlertDialog(
+        TaskDialog.REVIEW_ACCEPT -> GlassAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("确认交付？") },
             text = {
@@ -347,7 +348,7 @@ fun TaskDetailScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowInk,
+                        contentColor = Color.White,
                     ),
                 ) { Text("确认交付") }
             },
@@ -617,7 +618,7 @@ private fun ExecutionTab(task: Task, viewModel: MindFlowViewModel) {
             )
             if (task.status in ACTIVE_STATUSES) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
+                GlassOutlinedButton(
                     onClick = { viewModel.cancelTask(task.id) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("取消任务", color = MindFlowRed) }
@@ -660,10 +661,10 @@ private fun DeliveryTab(task: Task, viewModel: MindFlowViewModel) {
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowCyan,
-                            contentColor = MindFlowInk,
+                            contentColor = Color.White,
                         ),
                     ) { Text("通过并交付") }
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = { viewModel.reviewTask(task.id, accept = false, note = "需要补充边界测试") },
                         modifier = Modifier.weight(1f),
                     ) { Text("驳回重做") }
@@ -693,7 +694,7 @@ private fun DeliveryTab(task: Task, viewModel: MindFlowViewModel) {
                     onClick = { viewModel.retryTask(task.id) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowBg,
+                        contentColor = Color.White,
                     ),
                 ) { Text("重试执行") }
             }
@@ -744,7 +745,7 @@ private fun DeliveryTab(task: Task, viewModel: MindFlowViewModel) {
                     Text(
                         text = execution.diff,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MindFlowTextSecondary,
+                        color = Color(0xFFB9C7C4),
                         fontFamily = FontFamily.Monospace,
                         softWrap = false,
                         modifier = Modifier.verticalScroll(vertical),

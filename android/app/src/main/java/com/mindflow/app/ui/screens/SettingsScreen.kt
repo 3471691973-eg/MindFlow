@@ -1,0 +1,248 @@
+package com.mindflow.app.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mindflow.app.ui.Routes
+import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.theme.MindFlowLineSoft
+import com.mindflow.app.ui.theme.MindFlowMint
+import com.mindflow.app.ui.theme.MindFlowSurface
+import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
+import com.mindflow.app.ui.theme.MindFlowText
+import com.mindflow.app.ui.theme.MindFlowTextSecondary
+import com.mindflow.app.ui.theme.MindFlowTextTertiary
+
+@Composable
+fun SettingsScreen(onNavigate: (String) -> Unit) {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "0.1.0"
+    }
+
+    var autoExtract by remember { mutableStateOf(true) }
+    var useMemory by remember { mutableStateOf(true) }
+    var dailyBrief by remember { mutableStateOf(true) }
+
+    fun openNotificationSettings() {
+        val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
+            putExtra("android.provider.extra.APP_PACKAGE", context.packageName)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Spacer(Modifier.height(4.dp)) }
+
+        item {
+            MindFlowCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigate(Routes.PROFILE) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .background(MindFlowMint, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("林", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("林深", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版 · Aurora 项目", fontSize = 10.sp, color = MindFlowTextTertiary)
+                    }
+                    Text("管理", fontSize = 11.sp, color = MindFlowTextSecondary)
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MindFlowTextTertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+
+        item { GroupLabel("AI 与对话") }
+        item {
+            MindFlowCard {
+                ToggleRow("自动提取任务", "从消息中识别待办，先确认再创建", autoExtract) {
+                    autoExtract = it
+                }
+                MenuDivider()
+                ToggleRow("使用项目记忆", "让 AI 参考历史决策和项目上下文", useMemory) {
+                    useMemory = it
+                }
+                MenuDivider()
+                ToggleRow("自动生成每日总结", "每天 21:00 自动生成当天摘要", dailyBrief) {
+                    dailyBrief = it
+                }
+            }
+        }
+
+        item { GroupLabel("连接与通知") }
+        item {
+            MindFlowCard {
+                MenuRow(Icons.Outlined.Link, "连接管理", "通知授权、钉钉、飞书与同步状态") {
+                    onNavigate(Routes.CONNECTIONS)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.Notifications, "通知设置", "前往系统设置管理消息提醒") {
+                    openNotificationSettings()
+                }
+            }
+        }
+
+        item { GroupLabel("关于") }
+        item {
+            MindFlowCard {
+                InfoRow("版本", version)
+                MenuDivider()
+                MenuRow(Icons.Outlined.Lock, "隐私与权限", "数据管理、系统权限与授权") {
+                    onNavigate(Routes.PRIVACY)
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(4.dp)) }
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text,
+        fontSize = 11.sp,
+        color = MindFlowTextTertiary,
+        modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+    )
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF34C759),
+                uncheckedThumbColor = MindFlowTextTertiary,
+                uncheckedTrackColor = MindFlowSurfaceHigh,
+                uncheckedBorderColor = MindFlowLineSoft,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun MenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+        }
+        Icon(
+            Icons.Outlined.ChevronRight,
+            contentDescription = null,
+            tint = MindFlowTextTertiary,
+            modifier = Modifier.size(17.dp),
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 11.sp, color = MindFlowTextSecondary)
+    }
+}
+
+@Composable
+private fun MenuDivider() {
+    HorizontalDivider(color = MindFlowLineSoft.copy(alpha = 0.7f))
+}

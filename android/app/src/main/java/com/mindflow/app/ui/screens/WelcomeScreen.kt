@@ -39,10 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -117,7 +116,6 @@ fun WelcomeScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
             .onSizeChanged {
                 screenW = it.width.toFloat()
                 screenH = it.height.toFloat()
@@ -217,7 +215,7 @@ fun WelcomeScreen(
                 )
                 Text(
                     "开始",
-                    color = Color.White.copy(alpha = 0.94f),
+                    color = MindFlowText.copy(alpha = 0.92f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 3.sp,
@@ -248,96 +246,122 @@ private fun TodayWelcomeCard(
     tasks: List<Task>,
     count: Int,
 ) {
+    val cardShape = RoundedCornerShape(40.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF0F8A7D).copy(alpha = 0.85f),
-                        Color(0xFF0C6A61).copy(alpha = 0.80f),
-                        Color(0xFF08403A).copy(alpha = 0.85f),
-                    ),
-                ),
+            .shadow(
+                elevation = 20.dp,
+                shape = cardShape,
+                ambientColor = Color(0xFF1F687E).copy(alpha = 0.10f),
+                spotColor = Color(0xFF1F687E).copy(alpha = 0.16f),
             )
+            .clip(cardShape)
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        MindFlowMint.copy(alpha = 0.18f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
-            .background(
-                Brush.linearGradient(
-                    0f to Color.Transparent,
-                    0.35f to Color.Transparent,
-                    0.48f to Color.White.copy(alpha = 0.12f),
-                    0.55f to Color.White.copy(alpha = 0.02f),
-                    1f to Color.Transparent,
+                    0f to Color(0xFFE9EBEB).copy(alpha = 0.94f),
+                    0.55f to Color(0xFFDDE9E8).copy(alpha = 0.90f),
+                    1f to Color(0xFFA7E9F0).copy(alpha = 0.92f),
                 ),
             )
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
-                        colors = listOf(MindFlowMint.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(size.width * 0.16f, 0f),
-                        radius = size.width * 0.90f,
+                        colors = listOf(
+                            Color(0xFF7FF3E5).copy(alpha = 0.55f),
+                            Color(0xFF43C9BC).copy(alpha = 0.30f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.12f, size.height * 1.06f),
+                        radius = size.width * 0.98f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF0E7C72).copy(alpha = 0.34f),
+                            Color(0xFF0A4F49).copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.98f, size.height * 0.92f),
+                        radius = size.width * 0.86f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFFFB49B).copy(alpha = 0.42f),
+                            Color(0xFFE3B4E8).copy(alpha = 0.16f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.84f, size.height * 1.06f),
+                        radius = size.width * 0.56f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFA9F3E9).copy(alpha = 0.38f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.48f, size.height * 0.70f),
+                        radius = size.width * 0.68f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        center = Offset(size.width * 0.18f, 0f),
+                        radius = size.width * 0.95f,
                     ),
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(MindFlowMint.copy(alpha = 0.30f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        startY = 0f,
+                        endY = 18.dp.toPx(),
                     ),
-                    topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                    size = Size(size.width - 6.dp.toPx(), size.height - 6.dp.toPx()),
-                    cornerRadius = CornerRadius(25.dp.toPx()),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    ),
-                    topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                    size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-                    cornerRadius = CornerRadius(26.dp.toPx()),
-                    style = Stroke(width = 3.dp.toPx()),
+                    cornerRadius = CornerRadius(40.dp.toPx()),
                 )
             }
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.22f),
+                    0.45f to Color.White.copy(alpha = 0.10f),
+                    1f to Color.White.copy(alpha = 0.14f),
+                ),
+            )
             .border(
-                1.dp,
+                2.dp,
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.92f),
-                        MindFlowMint.copy(alpha = 0.42f),
-                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = 0.98f),
+                        Color.White.copy(alpha = 0.72f),
+                        Color.White.copy(alpha = 0.86f),
                     ),
                 ),
-                RoundedCornerShape(28.dp),
+                cardShape,
             )
-            .padding(18.dp),
+            .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     "今日待办",
-                    color = Color.White,
+                    color = MindFlowText,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     "优先级从待确认、待审核到执行中自动排序。",
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = MindFlowTextSecondary,
                     fontSize = 9.5.sp,
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
             Text(
                 count.toString(),
-                color = Color.White.copy(alpha = 0.92f),
+                color = MindFlowText,
                 fontSize = 42.sp,
                 lineHeight = 42.sp,
                 fontWeight = FontWeight.Medium,
@@ -354,14 +378,23 @@ private fun TodayWelcomeCard(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.05f),
+                                Color.White.copy(alpha = 0.62f),
+                                Color.White.copy(alpha = 0.34f),
                             ),
                         ),
-                        RoundedCornerShape(14.dp),
+                        RoundedCornerShape(20.dp),
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.95f),
+                                Color(0xFF9DB8B3).copy(alpha = 0.50f),
+                            ),
+                        ),
+                        RoundedCornerShape(20.dp),
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -373,7 +406,7 @@ private fun TodayWelcomeCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         task.title,
-                        color = Color.White,
+                        color = MindFlowText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -381,7 +414,7 @@ private fun TodayWelcomeCard(
                     )
                     Text(
                         "${task.id} · ${task.project}",
-                        color = Color.White.copy(alpha = 0.60f),
+                        color = MindFlowTextSecondary,
                         fontSize = 8.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

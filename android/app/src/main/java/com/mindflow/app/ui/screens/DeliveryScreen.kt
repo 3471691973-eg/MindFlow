@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatDateTime
@@ -79,18 +80,6 @@ fun DeliveryScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text("Result Verifier", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-            Spacer(Modifier.height(5.dp))
-            Text("结果交付", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "自动测试只证明“测试通过”，不证明“业务正确”。结果需要你人工确认后才能交付。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MindFlowTextSecondary,
-            )
-        }
-
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(
@@ -160,7 +149,7 @@ fun DeliveryScreen(
 
     val task = selected
     if (task != null && confirmAccept) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { confirmAccept = false },
             title = { Text("确认交付？") },
             text = {
@@ -178,7 +167,7 @@ fun DeliveryScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowInk,
+                        contentColor = Color.White,
                     ),
                 ) { Text("确认交付") }
             },
@@ -188,7 +177,7 @@ fun DeliveryScreen(
     }
 
     if (task != null && rejectOpen) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { rejectOpen = false },
             title = { Text("驳回执行结果") },
             text = {
@@ -272,10 +261,10 @@ private fun DeliveryContent(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowCyan,
-                            contentColor = MindFlowInk,
+                            contentColor = Color.White,
                         ),
                     ) { Text("通过并交付", fontSize = 12.sp) }
-                    OutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
+                    GlassOutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
                         Text("驳回重做", fontSize = 12.sp)
                     }
                 }
@@ -337,7 +326,7 @@ private fun DeliveryContent(
                     Text(
                         text = execution.diff,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MindFlowTextSecondary,
+                        color = Color(0xFFB9C7C4),
                         fontFamily = FontFamily.Monospace,
                         softWrap = false,
                         modifier = Modifier.verticalScroll(vertical),

@@ -50,6 +50,7 @@ fun OrbAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 190.dp,
     ripples: Boolean = false,
+    thinking: Boolean = false,
 ) {
     val context = LocalContext.current
     val riveResId = remember(context) {
@@ -57,20 +58,27 @@ fun OrbAvatar(
     }
 
     if (riveResId == 0) {
-        AssistantOrb(modifier = modifier, size = size, ripples = ripples)
+        AssistantOrb(modifier = modifier, size = size, ripples = ripples, thinking = thinking)
         return
     }
 
-    RiveOrb(modifier = modifier.size(size), riveResId = riveResId)
+    RiveOrb(modifier = modifier.size(size), riveResId = riveResId, thinking = thinking)
 }
 
 @Composable
 private fun RiveOrb(
     modifier: Modifier = Modifier,
     riveResId: Int,
+    thinking: Boolean,
 ) {
     var riveView by remember { mutableStateOf<RiveAnimationView?>(null) }
     val blink = remember { Animatable(1f) }
+
+    if (riveView != null) {
+        LaunchedEffect(thinking, riveView) {
+            riveView?.setBooleanState(RIVE_STATE_MACHINE, "thinking", thinking)
+        }
+    }
 
     // 进入页面后眨一次眼
     LaunchedEffect(riveResId) {

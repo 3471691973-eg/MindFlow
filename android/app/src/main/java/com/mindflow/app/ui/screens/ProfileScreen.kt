@@ -17,20 +17,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,19 +38,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mindflow.app.data.model.MemoryStatus
-import com.mindflow.app.ui.MindFlowViewModel
-import com.mindflow.app.ui.components.Chip
+import com.mindflow.app.ui.Routes
+import com.mindflow.app.ui.components.GlassAlertDialog
 import com.mindflow.app.ui.components.MindFlowCard
-import com.mindflow.app.ui.theme.MindFlowBg
-import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
+import com.mindflow.app.ui.theme.MindFlowRed
 import com.mindflow.app.ui.theme.MindFlowSurface
 import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
 import com.mindflow.app.ui.theme.MindFlowText
@@ -61,145 +57,137 @@ import com.mindflow.app.ui.theme.MindFlowTextTertiary
 
 @Composable
 fun ProfileScreen(
-    viewModel: MindFlowViewModel,
     onNavigate: (String) -> Unit,
 ) {
-    val memories by viewModel.memories.collectAsStateWithLifecycle()
-    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    var autoExtract by remember { mutableStateOf(true) }
-    var useMemory by remember { mutableStateOf(true) }
-    var dailyBrief by remember { mutableStateOf(true) }
     var infoText by remember { mutableStateOf<String?>(null) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(58.dp)
-                        .background(MindFlowMint, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("林", color = MindFlowInk, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("林深", style = MaterialTheme.typography.headlineMedium, color = MindFlowText)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "个人版 · Aurora 项目",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MindFlowTextTertiary,
+            MindFlowCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(size = 42.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("林深", fontSize = 15.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版 · Aurora 项目", fontSize = 10.sp, color = MindFlowTextTertiary)
+                    }
+                    Icon(
+                        Icons.Outlined.CheckCircle,
+                        contentDescription = "当前账号",
+                        tint = MindFlowMint,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                Chip("已同步", MindFlowMint)
-            }
-        }
-
-        item {
-            MindFlowCard {
-                Row {
-                    ProfileMetric("${memories.count { it.status == MemoryStatus.ACTIVE }}", "有效记忆", Modifier.weight(1f))
-                    ProfileMetric("2", "项目", Modifier.weight(1f))
-                    ProfileMetric("3", "连接", Modifier.weight(1f))
-                    ProfileMetric("${tasks.count { it.status !in DONE_STATUSES }}", "未完成", Modifier.weight(1f))
-                }
-            }
-        }
-
-        item {
-            Text("AI 设置", style = MaterialTheme.typography.titleLarge, color = MindFlowText)
-        }
-
-        item {
-            MindFlowCard {
-                ToggleRow("自动提取任务", "从消息中识别待办，先确认再创建", autoExtract) {
-                    autoExtract = it
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MindFlowLineSoft))
-                Spacer(Modifier.height(10.dp))
-                ToggleRow("使用项目记忆", "让 AI 参考历史决策和项目上下文", useMemory) {
-                    useMemory = it
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MindFlowLineSoft))
-                Spacer(Modifier.height(10.dp))
-                ToggleRow("每日总结", "每天 21:00 生成当天摘要", dailyBrief) {
-                    dailyBrief = it
-                }
-            }
-        }
-
-        item {
-            Text("我的空间", style = MaterialTheme.typography.titleLarge, color = MindFlowText)
-        }
-
-        item {
-            MindFlowCard {
-                MenuRow(Icons.Outlined.Memory, "记忆中心", "查看、纠正或删除 AI 记住的内容") {
-                    onNavigate("memory")
-                }
                 MenuDivider()
-                MenuRow(Icons.Outlined.Folder, "项目管理", "把消息、任务和记忆归到项目") {
-                    onNavigate("projects")
-                }
-                MenuDivider()
-                MenuRow(Icons.Outlined.Description, "每日总结", "今天发生了什么、明天做什么") {
-                    onNavigate("brief")
-                }
-                MenuDivider()
-                MenuRow(Icons.Outlined.Link, "连接管理", "通知授权、钉钉、飞书与同步状态") {
-                    onNavigate("connections")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { infoText = "多账号切换将在后续版本开放。" }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .background(MindFlowSurfaceHigh, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = null,
+                            tint = MindFlowTextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("添加账号", fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MindFlowTextTertiary,
+                        modifier = Modifier.size(17.dp),
+                    )
                 }
             }
         }
 
         item {
             MindFlowCard {
-                MenuRow(Icons.Outlined.Notifications, "通知设置", "提醒类型、免打扰时段") {
-                    infoText = "通知设置将在后续版本开放：提醒类型、免打扰时段与重要性阈值。"
-                }
-                MenuDivider()
-                MenuRow(Icons.Outlined.Lock, "隐私与数据", "采集范围、导出、删除数据") {
-                    infoText = "当前演示版本只使用本地 Mock 数据。正式版本将支持采集范围管理、数据导出、删除与账号注销。"
-                }
-                MenuDivider()
-                MenuRow(Icons.Outlined.Info, "关于 MindFlow", "版本 0.9.3 · 个人 AI 助手") {
-                    infoText = "MindFlow AI 0.9.3\n个人 AI 助手 MVP\n当前数据仅用于产品演示。"
+                MenuRow(Icons.Outlined.Person, "个人资料", "头像、昵称与使用信息") {
+                    infoText = "编辑资料将在后续版本开放。"
                 }
             }
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = MindFlowTextTertiary,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text("MindFlow · 让 AI 理解你正在做什么", color = MindFlowTextTertiary, fontSize = 10.sp)
+            MindFlowCard {
+                ValueRow("手机号", "+86 177******83")
+            }
+        }
+
+        item {
+            MindFlowCard {
+                MenuRow(Icons.Outlined.Link, "登录设备管理", "3 台设备已同步") {
+                    onNavigate(Routes.CONNECTIONS)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.VerifiedUser, "授权管理", "1 个已授权应用") {
+                    onNavigate(Routes.PRIVACY)
+                }
+            }
+        }
+
+        item {
+            MindFlowCard {
+                MenuRow(Icons.Outlined.Lock, "修改密码", "定期更换密码，保护账号安全") {
+                    onNavigate(Routes.CHANGE_PASSWORD)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.ErrorOutline, "注销账号", "删除账号与全部本地数据", danger = true) {
+                    onNavigate(Routes.DELETE_ACCOUNT)
+                }
+                MenuDivider()
+                MenuRow(Icons.AutoMirrored.Outlined.Logout, "退出登录", "退出当前账号", danger = true) {
+                    showLogoutConfirm = true
+                }
             }
         }
 
         item { Spacer(Modifier.height(8.dp)) }
     }
 
+    if (showLogoutConfirm) {
+        GlassAlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            title = { Text("退出登录") },
+            text = { Text("退出后需要重新登录才能继续使用。", color = MindFlowTextSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutConfirm = false
+                        infoText = "退出登录需要服务端会话支持，当前演示版本未执行。"
+                    },
+                ) {
+                    Text("退出", color = MindFlowRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("取消", color = MindFlowTextSecondary)
+                }
+            },
+            containerColor = MindFlowSurface,
+        )
+    }
+
     infoText?.let { text ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { infoText = null },
-            title = { Text("MindFlow") },
+            title = { Text("提示") },
             text = { Text(text, color = MindFlowTextSecondary) },
             confirmButton = {
                 TextButton(onClick = { infoText = null }) {
@@ -212,37 +200,14 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileMetric(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, color = MindFlowText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(2.dp))
-        Text(label, color = MindFlowTextTertiary, fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MindFlowInk,
-                checkedTrackColor = MindFlowMint,
-                uncheckedThumbColor = MindFlowTextTertiary,
-                uncheckedTrackColor = MindFlowSurfaceHigh,
-                uncheckedBorderColor = MindFlowLineSoft,
-            ),
-        )
+private fun Avatar(size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier
+            .size(size)
+            .background(MindFlowMint, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("林", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -251,6 +216,7 @@ private fun MenuRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -266,11 +232,20 @@ private fun MenuRow(
                 .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (danger) MindFlowRed else MindFlowMint,
+                modifier = Modifier.size(18.dp),
+            )
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (danger) MindFlowRed else MindFlowText,
+            )
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
         }
         Icon(
@@ -283,12 +258,25 @@ private fun MenuRow(
 }
 
 @Composable
+private fun ValueRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 11.sp, color = MindFlowTextSecondary)
+    }
+}
+
+@Composable
 private fun MenuDivider() {
     Box(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
             .height(1.dp)
-            .background(MindFlowBg),
+            .background(MindFlowLineSoft.copy(alpha = 0.7f)),
     )
 }

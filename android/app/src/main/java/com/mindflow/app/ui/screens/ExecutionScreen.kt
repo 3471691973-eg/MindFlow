@@ -42,11 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.DeviceKind
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatDateTime
@@ -76,18 +78,6 @@ fun ExecutionScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text("跨设备执行", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-            Spacer(Modifier.height(5.dp))
-            Text("执行跟踪", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Worker 主动连接云端，只接收已授权的任务；所有操作限制在独立工作区。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MindFlowTextSecondary,
-            )
-        }
-
         item {
             MindFlowCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,11 +286,11 @@ private fun ConsoleCard(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
-                    contentColor = MindFlowBg,
+                    contentColor = Color.White,
                 ),
             ) { Text("打开任务", fontSize = 12.sp) }
             if (task.status in ACTIVE_STATUSES) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                GlassOutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
                     Text("终止", color = MindFlowRed, fontSize = 12.sp)
                 }
             }

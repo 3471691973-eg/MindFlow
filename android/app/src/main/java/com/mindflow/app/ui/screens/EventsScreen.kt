@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +57,6 @@ import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.MindFlowCard
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.theme.MindFlowBg
-import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowSurface
@@ -94,15 +94,7 @@ fun MessagesScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("消息", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "$unread 条未读 · 来自钉钉、飞书与系统通知",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MindFlowTextTertiary,
-                    )
-                }
+                Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
                         .size(38.dp)
@@ -201,7 +193,7 @@ fun MessagesScreen(
 @Composable
 private fun messageChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MindFlowMint,
-    selectedLabelColor = MindFlowInk,
+    selectedLabelColor = Color.White,
     labelColor = MindFlowTextTertiary,
     containerColor = MindFlowSurface,
 )
@@ -305,7 +297,7 @@ private fun MessageCard(
                         onClick = { onOpenTask(event.relatedTaskId) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowMint,
-                            contentColor = MindFlowInk,
+                            contentColor = Color.White,
                         ),
                     ) { Text("查看任务", fontSize = 12.sp) }
                 } else if (event.status == EventStatus.PENDING) {
@@ -313,7 +305,7 @@ private fun MessageCard(
                         onClick = onConvert,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowMint,
-                            contentColor = MindFlowInk,
+                            contentColor = Color.White,
                         ),
                     ) { Text("提取任务", fontSize = 12.sp) }
                 }

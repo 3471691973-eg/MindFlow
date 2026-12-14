@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,7 +35,6 @@ import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.MindFlowCard
-import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
 import com.mindflow.app.ui.theme.MindFlowText
@@ -56,16 +56,6 @@ fun ProjectsScreen(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Text("项目管理", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "把消息、任务和记忆归到具体项目",
-                style = MaterialTheme.typography.bodySmall,
-                color = MindFlowTextTertiary,
-            )
-        }
-
         item {
             ProjectCard(
                 name = "Aurora 支付平台",
@@ -177,7 +167,7 @@ private fun ProjectCard(
             ) {
                 Text(
                     name.take(1),
-                    color = if (active) MindFlowInk else MindFlowTextSecondary,
+                    color = if (active) Color.White else MindFlowTextSecondary,
                     fontSize = 20.sp,
                 )
             }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.timeAgo
@@ -65,18 +69,6 @@ fun ApprovalsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text("Permission Engine", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-            Spacer(Modifier.height(5.dp))
-            Text("审批中心", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "每个任务执行前都需要明确的权限范围。审批结果会写入任务审计记录。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MindFlowTextSecondary,
-            )
-        }
-
         item {
             MindFlowCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,7 +143,7 @@ fun ApprovalsScreen(
 
     val task = dialogTask
     if (task != null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { dialogTask = null },
             title = {
                 Text(if (mode == ApprovalMode.APPROVE) "确认任务计划与权限" else "拒绝授权")
@@ -219,6 +211,7 @@ fun ApprovalsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ApprovalCard(
     task: Task,
@@ -258,7 +251,10 @@ private fun ApprovalCard(
             color = MindFlowTextTertiary,
         )
         Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
             task.permissions.filter { it.granted }.take(4).forEach { permission ->
                 Chip(permission.label, MindFlowGreen)
             }
@@ -273,10 +269,10 @@ private fun ApprovalCard(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
-                    contentColor = MindFlowBg,
+                    contentColor = Color.White,
                 ),
             ) { Text("审核并授权", fontSize = 12.sp) }
-            OutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
+            GlassOutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
                 Text("拒绝", fontSize = 12.sp)
             }
         }
@@ -311,7 +307,7 @@ private fun ReviewCard(
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            OutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
+            GlassOutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
                 Text("查看证据", fontSize = 12.sp)
             }
             Button(
@@ -319,7 +315,7 @@ private fun ReviewCard(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
-                    contentColor = MindFlowInk,
+                    contentColor = Color.White,
                 ),
             ) { Text("快速通过", fontSize = 11.sp) }
         }

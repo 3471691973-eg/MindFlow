@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="mindflow_bg">#FF0B0B0C</color>
-    <color name="mindflow_surface">#FF141416</color>
+    <color name="mindflow_bg">#FFF2F6F5</color>
+    <color name="mindflow_surface">#FFF3F6F5</color>
     <color name="mindflow_cyan">#FF6EE7D8</color>
     <color name="mindflow_icon_bg">#FFFFFFFF</color>
     <color name="mindflow_brand_canvas">#FFFFFFFF</color>

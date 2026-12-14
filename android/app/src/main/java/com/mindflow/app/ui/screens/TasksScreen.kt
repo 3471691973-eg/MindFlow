@@ -35,16 +35,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.Task
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.components.GlassAlertDialog
 import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.TaskListItem
 import com.mindflow.app.ui.theme.MindFlowCyan
-import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowSurface
@@ -80,17 +81,7 @@ fun TasksScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("TODAY / TASKS", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-                    Spacer(Modifier.height(5.dp))
-                    Text("任务", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "AI 从消息中提取，先确认再创建。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MindFlowTextSecondary,
-                    )
-                }
+                Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .size(46.dp)
@@ -98,7 +89,7 @@ fun TasksScreen(
                         .clickable { showAddDialog = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "新建任务", tint = MindFlowInk, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = "新建待办", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -125,7 +116,7 @@ fun TasksScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "共 ${filtered.size} 个任务 · 待确认 ${tasks.count { it.status == TaskStatus.WAITING_CONFIRMATION }} · 执行中 ${tasks.count { it.status in ACTIVE_STATUSES }}",
+                    "共 ${filtered.size} 个待办 · 待确认 ${tasks.count { it.status == TaskStatus.WAITING_CONFIRMATION }} · 执行中 ${tasks.count { it.status in ACTIVE_STATUSES }}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MindFlowTextTertiary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -145,9 +136,9 @@ fun TasksScreen(
     }
 
     if (showAddDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("新建任务") },
+            title = { Text("新建待办") },
             text = {
                 OutlinedTextField(
                     value = newTitle,

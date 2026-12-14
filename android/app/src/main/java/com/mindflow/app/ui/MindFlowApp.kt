@@ -1,11 +1,16 @@
 package com.mindflow.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -36,27 +43,33 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,8 +78,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import com.mindflow.app.ui.screens.ApprovalsScreen
 import com.mindflow.app.ui.screens.AssistantScreen
+import com.mindflow.app.ui.screens.ChangePasswordScreen
+import com.mindflow.app.ui.screens.DeleteAccountScreen
+import com.mindflow.app.ui.screens.SimpleInfoScreen
 import com.mindflow.app.ui.screens.DailyBriefScreen
 import com.mindflow.app.ui.screens.DeliveryScreen
 import com.mindflow.app.ui.screens.DevicesScreen
@@ -74,18 +95,17 @@ import com.mindflow.app.ui.screens.ExecutionScreen
 import com.mindflow.app.ui.screens.MemoryScreen
 import com.mindflow.app.ui.screens.MessagesScreen
 import com.mindflow.app.ui.screens.ProfileScreen
+import com.mindflow.app.ui.screens.PrivacyScreen
 import com.mindflow.app.ui.screens.ProjectsScreen
+import com.mindflow.app.ui.screens.SettingsScreen
 import com.mindflow.app.ui.screens.TaskDetailScreen
 import com.mindflow.app.ui.screens.TasksScreen
 import com.mindflow.app.ui.screens.WelcomeScreen
+import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
-import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
-import com.mindflow.app.ui.theme.MindFlowInk
-import com.mindflow.app.ui.theme.MindFlowLine
 import com.mindflow.app.ui.theme.MindFlowMint
-import com.mindflow.app.ui.theme.MindFlowSurface
 import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
 import com.mindflow.app.ui.theme.MindFlowTextTertiary
@@ -105,6 +125,24 @@ object Routes {
     const val APPROVALS = "approvals"
     const val EXECUTION = "execution"
     const val DELIVERY = "delivery"
+    const val SETTINGS = "settings"
+    const val PRIVACY = "privacy"
+    const val CHANGE_PASSWORD = "settings/password"
+    const val DELETE_ACCOUNT = "settings/delete-account"
+    const val SHARED_CHATS = "settings/shared-chats"
+    const val DATA_TRANSFER = "settings/data-transfer"
+
+    val backRoutes = setOf(
+        TASK_DETAIL,
+        SETTINGS,
+        PRIVACY,
+        PROFILE,
+        CONNECTIONS,
+        CHANGE_PASSWORD,
+        DELETE_ACCOUNT,
+        SHARED_CHATS,
+        DATA_TRANSFER,
+    )
 
     fun taskDetail(taskId: String) = "task/$taskId"
 }
@@ -118,15 +156,12 @@ private data class DrawerEntry(
 private val drawerGroups = listOf(
     "工作区" to listOf(
         DrawerEntry(Routes.ASSISTANT, "AI 助手", Icons.Outlined.AutoAwesome),
-        DrawerEntry(Routes.MESSAGES, "消息", Icons.Outlined.Notifications),
-        DrawerEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
-        DrawerEntry(Routes.PROFILE, "我的", Icons.Outlined.Person),
+        DrawerEntry(Routes.TASKS, "待办", Icons.Outlined.Assignment),
         DrawerEntry(Routes.MEMORY, "记忆中心", Icons.Outlined.Memory),
         DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
     ),
     "运行与连接" to listOf(
         DrawerEntry(Routes.BRIEF, "每日总结", Icons.Outlined.Description),
-        DrawerEntry(Routes.CONNECTIONS, "连接管理", Icons.Outlined.Link),
         DrawerEntry(Routes.APPROVALS, "待你决定", Icons.Outlined.VerifiedUser),
         DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
@@ -137,7 +172,8 @@ private val drawerGroups = listOf(
 fun MindFlowApp() {
     var splashDone by rememberSaveable { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(MindFlowBg)) {
+    Box(Modifier.fillMaxSize()) {
+        AmbientBackground(Modifier.fillMaxSize())
         if (splashDone) {
             MindFlowContent()
         }
@@ -157,15 +193,33 @@ private fun MindFlowContent() {
     val viewModel: MindFlowViewModel = viewModel()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.ASSISTANT
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerProgress = remember { Animatable(0f) }
+    val drawerVisible by remember {
+        derivedStateOf { drawerProgress.value > 0.001f }
+    }
     val scope = rememberCoroutineScope()
     var entered by rememberSaveable { mutableStateOf(false) }
+    var memoryAddSignal by remember { mutableStateOf(0) }
 
-    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
-    val closeDrawer: () -> Unit = { scope.launch { drawerState.close() } }
+    val openDrawer: () -> Unit = {
+        scope.launch {
+            drawerProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+            )
+        }
+    }
+    val closeDrawer: () -> Unit = {
+        scope.launch {
+            drawerProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 1f, stiffness = 520f),
+            )
+        }
+    }
 
     val navigate: (String) -> Unit = { target ->
-        closeDrawer()
+        // 先切页面：抽屉收回的过程中就能看到新页面
         if (target == Routes.ASSISTANT) {
             // AI 对话作为根页面保留，返回时状态不丢
             navController.popBackStack(Routes.ASSISTANT, inclusive = false)
@@ -174,6 +228,18 @@ private fun MindFlowContent() {
                 popUpTo(Routes.ASSISTANT)
                 launchSingleTop = true
             }
+        }
+        closeDrawer()
+    }
+
+    BackHandler(enabled = drawerVisible) {
+        closeDrawer()
+    }
+
+    // 设置内部的二级页面用入栈方式打开，返回时回到设置
+    val pushNavigate: (String) -> Unit = { target ->
+        navController.navigate(target) {
+            launchSingleTop = true
         }
     }
 
@@ -186,33 +252,45 @@ private fun MindFlowContent() {
         return
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = MindFlowSurface,
-                drawerContentColor = MindFlowText,
-                modifier = Modifier
-                    .width(300.dp)
-                    .fillMaxHeight(),
-            ) {
-                DrawerContent(
-                    currentRoute = route,
-                    onNavigate = navigate,
-                    onClose = closeDrawer,
-                )
-            }
-        },
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // 页面层：抽屉打开时轻微缩小并右移，形成纵深
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = drawerProgress.value
+                    val s = 1f - 0.045f * p
+                    scaleX = s
+                    scaleY = s
+                    translationX = 22.dp.toPx() * p
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                    shape = RoundedCornerShape(26.dp * p)
+                    clip = p > 0.001f
+                },
+        ) {
         Scaffold(
-            containerColor = MindFlowBg,
+            containerColor = Color.Transparent,
             topBar = {
                 MindFlowTopBar(
                     title = titleFor(route),
-                    showBack = route == Routes.TASK_DETAIL,
+                    showBack = route in Routes.backRoutes,
                     onBack = { navController.popBackStack() },
                     onMenu = openDrawer,
                     onSearch = { navigate(Routes.MESSAGES) },
+                    trailingAction = if (route == Routes.MEMORY) {
+                        {
+                            IconButton(onClick = { memoryAddSignal++ }) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "添加记忆",
+                                    tint = MindFlowTextSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 )
             },
         ) { padding ->
@@ -231,7 +309,7 @@ private fun MindFlowContent() {
                     TasksScreen(viewModel = viewModel, onOpenTask = openTask)
                 }
                 composable(Routes.PROFILE) {
-                    ProfileScreen(viewModel = viewModel, onNavigate = navigate)
+                    ProfileScreen(onNavigate = pushNavigate)
                 }
                 composable(Routes.TASK_DETAIL) { entry ->
                     TaskDetailScreen(
@@ -239,13 +317,63 @@ private fun MindFlowContent() {
                         viewModel = viewModel,
                     )
                 }
-                composable(Routes.MEMORY) { MemoryScreen(viewModel = viewModel) }
+                composable(Routes.MEMORY) { MemoryScreen(viewModel = viewModel, addSignal = memoryAddSignal) }
                 composable(Routes.PROJECTS) { ProjectsScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.BRIEF) { DailyBriefScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.CONNECTIONS) { DevicesScreen(viewModel = viewModel) }
                 composable(Routes.APPROVALS) { ApprovalsScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.EXECUTION) { ExecutionScreen(viewModel = viewModel, onOpenTask = openTask) }
                 composable(Routes.DELIVERY) { DeliveryScreen(viewModel = viewModel, onOpenTask = openTask) }
+                composable(Routes.SETTINGS) { SettingsScreen(onNavigate = pushNavigate) }
+                composable(Routes.PRIVACY) { PrivacyScreen(onNavigate = pushNavigate) }
+                composable(Routes.CHANGE_PASSWORD) { ChangePasswordScreen() }
+                composable(Routes.DELETE_ACCOUNT) { DeleteAccountScreen() }
+                composable(Routes.SHARED_CHATS) {
+                    SimpleInfoScreen(
+                        title = "已分享的对话",
+                        body = "当前没有已分享的对话。\n\n分享记录会在这里显示，你可以随时取消分享或删除链接。",
+                    )
+                }
+                composable(Routes.DATA_TRANSFER) {
+                    SimpleInfoScreen(
+                        title = "数据出境说明",
+                        body = "当前演示版本只使用本地 Mock 数据，不会上传到第三方服务。\n\n正式版本会在这里说明数据存储位置、传输范围与合规依据。",
+                    )
+                }
+            }
+        }
+        }
+
+        // 抽屉未打开时不挂载任何覆盖层，避免拦截页面手势
+        if (drawerVisible) {
+            // 遮罩：随抽屉进度渐入
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        drawRect(Color.Black.copy(alpha = 0.30f * drawerProgress.value))
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { closeDrawer() },
+            )
+
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(300.dp)
+                    .graphicsLayer {
+                        translationX = -size.width * (1f - drawerProgress.value)
+                    }
+                    .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)),
+            ) {
+                DrawerContent(
+                    currentRoute = route,
+                    progress = { drawerProgress.value },
+                    onNavigate = navigate,
+                    onClose = closeDrawer,
+                )
             }
         }
     }
@@ -254,94 +382,198 @@ private fun MindFlowContent() {
 @Composable
 private fun DrawerContent(
     currentRoute: String,
+    progress: () -> Float,
     onNavigate: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandLogo(Modifier.size(36.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("MindFlow", style = MaterialTheme.typography.titleMedium, color = MindFlowText)
-                Text("个人 AI 助手", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
-            }
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.Outlined.Close,
-                    contentDescription = "关闭菜单",
-                    tint = MindFlowTextTertiary,
-                )
-            }
-        }
-        Spacer(Modifier.height(22.dp))
+    val backdrop = rememberLayerBackdrop()
 
-        drawerGroups.forEach { (group, entries) ->
-            Text(
-                group,
-                style = MaterialTheme.typography.labelSmall,
-                color = MindFlowTextTertiary,
-                modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
+            .drawWithContent {
+                drawContent()
+                // 高光和面板使用同一个进度，滑动过程中完全同步
+                val p = progress()
+                val w = size.width
+                val x = -w * 0.6f + w * 2.0f * p
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(x - w * 0.35f, 0f),
+                        end = Offset(x + w * 0.35f, size.height),
+                    ),
+                )
+                // 右侧玻璃边缘高光
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.55f)),
+                        startX = size.width - 2.dp.toPx(),
+                        endX = size.width,
+                    ),
+                    topLeft = Offset(size.width - 2.dp.toPx(), 0f),
+                    size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height),
+                )
+            },
+    ) {
+        // 抽屉的乳白玻璃底层，供内部元素折射
+        Box(
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop),
+        ) {
+            AmbientBackground(Modifier.fillMaxSize())
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.68f),
+                                Color.White.copy(alpha = 0.46f),
+                            ),
+                        ),
+                    ),
             )
-            entries.forEach { entry ->
-                val selected = currentRoute == entry.route
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (selected) MindFlowMint else MindFlowSurface,
-                            RoundedCornerShape(999.dp),
-                        )
-                        .clickable { onNavigate(entry.route) }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+        }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandLogo(Modifier.size(36.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("MindFlow", style = MaterialTheme.typography.titleMedium, color = MindFlowText)
+                    Text("个人 AI 助手", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+                }
+                IconButton(onClick = onClose) {
                     Icon(
-                        entry.icon,
-                        contentDescription = entry.label,
-                        tint = if (selected) MindFlowInk else MindFlowTextSecondary,
-                        modifier = Modifier.size(18.dp),
+                        Icons.Outlined.Close,
+                        contentDescription = "关闭菜单",
+                        tint = MindFlowTextTertiary,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        entry.label,
-                        color = if (selected) MindFlowInk else MindFlowTextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                    if (entry.route == Routes.ASSISTANT) {
-                        Spacer(Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+
+            drawerGroups.forEach { (group, entries) ->
+                Text(
+                    group,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindFlowTextTertiary,
+                    modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
+                )
+                entries.forEach { entry ->
+                    val selected = currentRoute == entry.route
+                    val itemShape = RoundedCornerShape(999.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                        .drawBackdrop(
+                                            backdrop = backdrop,
+                                            shape = { itemShape },
+                                            effects = {
+                                                vibrancy()
+                                                blur(14.dp.toPx())
+                                            },
+                                            onDrawSurface = {
+                                                drawRect(MindFlowMint.copy(alpha = 0.30f))
+                                            },
+                                        )
+                                        .border(1.dp, Color.White.copy(alpha = 0.70f), itemShape)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable { onNavigate(entry.route) }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            entry.icon,
+                            contentDescription = entry.label,
+                            tint = if (selected) MindFlowMint else MindFlowTextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            "当前",
-                            color = MindFlowInk.copy(alpha = 0.55f),
-                            fontSize = 9.sp,
+                            entry.label,
+                            color = if (selected) MindFlowText else MindFlowTextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        if (entry.route == Routes.ASSISTANT) {
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "当前",
+                                color = if (selected) MindFlowMint.copy(alpha = 0.85f) else MindFlowTextTertiary,
+                                fontSize = 9.sp,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(3.dp))
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(22.dp) },
+                        effects = {
+                            vibrancy()
+                            blur(14.dp.toPx())
+                        },
+                        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.34f)) },
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.70f), RoundedCornerShape(22.dp))
+                    .padding(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).background(MindFlowGreen, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text("3 台设备已同步", color = MindFlowTextTertiary, fontSize = 10.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(32.dp).background(MindFlowMint, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("林", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text("林深", color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("个人版 · Aurora", color = MindFlowTextTertiary, fontSize = 9.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { onNavigate(Routes.SETTINGS) }) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "设置",
+                            tint = MindFlowTextSecondary,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(3.dp))
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-
-        Spacer(Modifier.weight(1f))
-        HorizontalDivider(color = MindFlowLine)
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).background(MindFlowGreen, CircleShape))
-            Spacer(Modifier.width(6.dp))
-            Text("3 台设备已同步", color = MindFlowTextTertiary, fontSize = 10.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(32.dp).background(MindFlowMint, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("林", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text("林深", color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("个人版 · Aurora", color = MindFlowTextTertiary, fontSize = 9.sp)
             }
         }
     }
@@ -354,11 +586,12 @@ private fun MindFlowTopBar(
     onBack: () -> Unit,
     onMenu: () -> Unit,
     onSearch: () -> Unit,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MindFlowBg.copy(alpha = 0.96f))
+            .background(Color.Transparent)
             .statusBarsPadding()
             .height(56.dp)
             .padding(horizontal = 8.dp),
@@ -371,46 +604,60 @@ private fun MindFlowTopBar(
                 tint = MindFlowTextSecondary,
             )
         }
-        Column {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MindFlowText,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "MindFlow · 个人 AI 助手",
-                style = MaterialTheme.typography.labelSmall,
-                color = MindFlowTextTertiary,
-            )
+        if (showBack) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MindFlowText,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                trailingAction?.invoke()
+            }
+        } else {
+            Column {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MindFlowText,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "MindFlow · 个人 AI 助手",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MindFlowTextTertiary,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onSearch) {
+                Icon(
+                    Icons.Outlined.Notifications,
+                    contentDescription = "消息通知",
+                    tint = MindFlowTextSecondary,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(MindFlowMint, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("林", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+            Spacer(Modifier.width(6.dp))
         }
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = onSearch) {
-            Icon(
-                Icons.Outlined.Search,
-                contentDescription = "搜索消息",
-                tint = MindFlowTextSecondary,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        Box(
-            Modifier
-                .size(30.dp)
-                .background(MindFlowMint, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("林", color = MindFlowInk, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        }
-        Spacer(Modifier.width(6.dp))
     }
 }
 
 private fun titleFor(route: String): String = when (route) {
     Routes.ASSISTANT -> "MindFlow"
     Routes.MESSAGES -> "消息"
-    Routes.TASKS -> "任务"
-    Routes.PROFILE -> "我的"
-    Routes.TASK_DETAIL -> "任务详情"
+    Routes.TASKS -> "待办"
+    Routes.PROFILE -> "账号管理"
+    Routes.TASK_DETAIL -> "待办详情"
     Routes.MEMORY -> "记忆中心"
     Routes.PROJECTS -> "项目管理"
     Routes.BRIEF -> "每日总结"
@@ -418,5 +665,11 @@ private fun titleFor(route: String): String = when (route) {
     Routes.APPROVALS -> "待你决定"
     Routes.EXECUTION -> "执行跟踪"
     Routes.DELIVERY -> "结果审核"
+    Routes.SETTINGS -> "设置"
+    Routes.PRIVACY -> "隐私与权限"
+    Routes.CHANGE_PASSWORD -> "修改密码"
+    Routes.DELETE_ACCOUNT -> "注销账号"
+    Routes.SHARED_CHATS -> "已分享的对话"
+    Routes.DATA_TRANSFER -> "数据出境说明"
     else -> "MindFlow"
 }

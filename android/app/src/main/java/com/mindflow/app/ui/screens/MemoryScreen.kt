@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.model.MemoryItem
 import com.mindflow.app.data.model.MemoryKind
@@ -54,13 +56,23 @@ import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.timeAgo
 
 @Composable
-fun MemoryScreen(viewModel: MindFlowViewModel) {
+fun MemoryScreen(
+    viewModel: MindFlowViewModel,
+    addSignal: Int = 0,
+) {
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     var kindFilter by remember { mutableStateOf<MemoryKind?>(null) }
     var addOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<MemoryItem?>(null) }
     var draft by remember { mutableStateOf("") }
     var draftKind by remember { mutableStateOf(MemoryKind.FACT) }
+
+    LaunchedEffect(addSignal) {
+        if (addSignal > 0) {
+            draft = ""
+            addOpen = true
+        }
+    }
 
     val filtered = memories.filter { kindFilter == null || it.kind == kindFilter }
     val activeCount = memories.count { it.status == MemoryStatus.ACTIVE }
@@ -70,36 +82,6 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Memory Engine · Context Graph", style = MaterialTheme.typography.labelSmall, color = MindFlowCyan)
-                    Spacer(Modifier.height(5.dp))
-                    Text("记忆中心", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-                }
-                Button(
-                    onClick = {
-                        draft = ""
-                        addOpen = true
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MindFlowCyan,
-                        contentColor = MindFlowBg,
-                    ),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("添加", fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "记忆不是聊天记录，而是可追溯的项目上下文；每条记忆保留来源、时间与可信度。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MindFlowTextSecondary,
-            )
-        }
-
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("有效记忆", activeCount.toString(), "参与检索", MindFlowGreen, Modifier.weight(1f))
@@ -204,7 +186,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
     }
 
     if (addOpen) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { addOpen = false },
             title = { Text("添加项目记忆") },
             text = {
@@ -252,7 +234,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
                     enabled = draft.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MindFlowCyan,
-                        contentColor = MindFlowBg,
+                        contentColor = Color.White,
                     ),
                 ) { Text("添加记忆") }
             },
@@ -264,7 +246,7 @@ fun MemoryScreen(viewModel: MindFlowViewModel) {
     }
 
     deleting?.let { memory ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("删除这条记忆？") },
             text = {

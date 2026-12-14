@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CardDefaults
@@ -30,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +53,14 @@ import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatClock
 import com.mindflow.app.util.percent
 import com.mindflow.app.util.timeAgo
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,24 +71,26 @@ fun MindFlowCard(
 ) {
     val colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     val border = BorderStroke(
-        1.dp,
+        1.2.dp,
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.85f),
-                MindFlowMint.copy(alpha = 0.55f),
-                Color.White.copy(alpha = 0.18f),
+                Color.White.copy(alpha = 0.98f),
+                Color(0xFFB4C2BF).copy(alpha = 0.75f),
+                Color(0xFF869A95).copy(alpha = 0.85f),
             ),
         ),
     )
     val shape = RoundedCornerShape(22.dp)
+    // 全透明玻璃卡片 + 淡渐变
     val glassBackground = Brush.linearGradient(
         listOf(
-            Color(0xFF16181A).copy(alpha = 0.78f),
-            Color(0xFF0B0C0D).copy(alpha = 0.72f),
+            MindFlowMint.copy(alpha = 0.10f),
+            Color.White.copy(alpha = 0.04f),
+            MindFlowAccent.copy(alpha = 0.06f),
         ),
     )
     val glassSheen = Brush.verticalGradient(
-        listOf(MindFlowMint.copy(alpha = 0.10f), Color.Transparent),
+        listOf(Color.Transparent, Color.Transparent),
     )
     if (onClick != null) {
         Card(
@@ -94,36 +107,10 @@ fun MindFlowCard(
                     .drawBehind {
                         drawRect(
                             Brush.radialGradient(
-                                colors = listOf(MindFlowMint.copy(alpha = 0.16f), Color.Transparent),
+                                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
                                 center = Offset(size.width * 0.15f, 0f),
                                 radius = size.width * 0.90f,
                             ),
-                        )
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                listOf(MindFlowMint.copy(alpha = 0.26f), Color.Transparent),
-                            ),
-                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(
-                                size.width - 6.dp.toPx(),
-                                size.height - 6.dp.toPx(),
-                            ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(19.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                                start = Offset.Zero,
-                                end = Offset(size.width, size.height),
-                            ),
-                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(
-                                size.width - 4.dp.toPx(),
-                                size.height - 4.dp.toPx(),
-                            ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
                         )
                     }
                     .padding(18.dp),
@@ -144,36 +131,10 @@ fun MindFlowCard(
                     .drawBehind {
                         drawRect(
                             Brush.radialGradient(
-                                colors = listOf(MindFlowMint.copy(alpha = 0.16f), Color.Transparent),
+                                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
                                 center = Offset(size.width * 0.15f, 0f),
                                 radius = size.width * 0.90f,
                             ),
-                        )
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                listOf(MindFlowMint.copy(alpha = 0.26f), Color.Transparent),
-                            ),
-                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(
-                                size.width - 6.dp.toPx(),
-                                size.height - 6.dp.toPx(),
-                            ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(19.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                                start = Offset.Zero,
-                                end = Offset(size.width, size.height),
-                            ),
-                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(
-                                size.width - 4.dp.toPx(),
-                                size.height - 4.dp.toPx(),
-                            ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx()),
                         )
                     }
                     .padding(18.dp),
@@ -183,12 +144,35 @@ fun MindFlowCard(
     }
 }
 
+/**
+ * 玻璃风格描边按钮：卡片全透明后，普通 OutlinedButton 的描边和底色会消失在背景里，
+ * 统一用带浅色底 + 灰绿描边的版本。
+ */
+@Composable
+fun GlassOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Color(0xFF93A6A1).copy(alpha = 0.65f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White.copy(alpha = 0.55f),
+            contentColor = MindFlowText,
+        ),
+        content = content,
+    )
+}
+
 @Composable
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MindFlowMint,
     unfocusedBorderColor = MindFlowMint.copy(alpha = 0.40f),
-    focusedContainerColor = MindFlowSurface.copy(alpha = 0.75f),
-    unfocusedContainerColor = MindFlowSurface.copy(alpha = 0.55f),
+    focusedContainerColor = Color.White.copy(alpha = 0.95f),
+    unfocusedContainerColor = MindFlowSurface.copy(alpha = 0.75f),
     cursorColor = MindFlowMint,
     focusedTextColor = MindFlowText,
     unfocusedTextColor = MindFlowText,
@@ -213,6 +197,8 @@ fun Chip(
             color = color,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -456,7 +442,7 @@ fun LogPane(
     ) {
         Text(
             text = if (live) "● LIVE · worker-win-01" else "worker-win-01 · 执行日志",
-            color = if (live) MindFlowGreen else MindFlowTextTertiary,
+            color = if (live) Color(0xFF6EE7D8) else Color(0xFF8FA6B8),
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
@@ -464,7 +450,7 @@ fun LogPane(
         if (logs.isEmpty()) {
             Text(
                 "等待执行输出…",
-                color = MindFlowTextTertiary,
+                color = Color(0xFF8FA6B8),
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
             )
@@ -621,4 +607,68 @@ fun memoryKindColor(kind: MemoryKind): Color = when (kind) {
     MemoryKind.PREFERENCE -> MindFlowViolet
     MemoryKind.ISSUE -> MindFlowRed
     MemoryKind.SUMMARY -> MindFlowTextSecondary
+}
+
+/**
+ * 全透明玻璃弹窗：内容无底色，只保留描边与淡渐变；
+ * 背后的遮罩改成磨砂玻璃（Android 12+ 使用窗口级模糊，低版本退化为浅色薄雾）。
+ */
+@Composable
+fun GlassAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable () -> Unit)? = null,
+    containerColor: Color = Color.Transparent,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.30f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = modifier
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(Color(0xFFF6F9F8))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(24.dp),
+            ) {
+                title?.let {
+                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) { it() }
+                    Spacer(Modifier.height(14.dp))
+                }
+                text?.let {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() }
+                    Spacer(Modifier.height(20.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    dismissButton?.invoke()
+                    Spacer(Modifier.width(8.dp))
+                    confirmButton()
+                }
+            }
+        }
+    }
 }

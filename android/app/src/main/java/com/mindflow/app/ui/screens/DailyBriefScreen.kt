@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,9 +43,6 @@ import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
 import com.mindflow.app.ui.theme.MindFlowTextTertiary
 import com.mindflow.app.util.formatDateTime
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun DailyBriefScreen(
@@ -57,20 +55,16 @@ fun DailyBriefScreen(
     val completed = tasks.filter { it.status == TaskStatus.DELIVERED }
     val pending = tasks.filter { it.status !in DONE_STATUSES }
     val important = events.filter { it.status == EventStatus.PENDING }.take(3)
-    val dateLabel = LocalDate.now().format(
-        DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.SIMPLIFIED_CHINESE),
-    )
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = 16.dp,
+            bottom = 48.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
-            Text("每日总结", style = MaterialTheme.typography.headlineLarge, color = MindFlowText)
-            Spacer(Modifier.height(4.dp))
-            Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = MindFlowTextTertiary)
-        }
-
         item {
             Box(
                 modifier = Modifier
@@ -83,35 +77,35 @@ fun DailyBriefScreen(
                         Text(
                             "TODAY / BRIEF",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MindFlowInk.copy(alpha = 0.55f),
+                            color = Color.White.copy(alpha = 0.70f),
                         )
                         Spacer(Modifier.weight(1f))
-                        Chip("已生成", MindFlowInk.copy(alpha = 0.75f))
+                        Chip("已生成", Color.White.copy(alpha = 0.85f))
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         "${pending.size}",
                         fontSize = 54.sp,
-                        color = MindFlowInk,
+                        color = Color.White,
                         lineHeight = 56.sp,
                     )
                     Text(
                         "件事还没处理",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MindFlowInk,
+                        color = Color.White,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "今天完成 ${completed.size} 个任务，收到 ${events.size} 条消息。",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MindFlowInk.copy(alpha = 0.6f),
+                        color = Color.White.copy(alpha = 0.75f),
                     )
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = { pending.firstOrNull()?.let { onOpenTask(it.id) } },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MindFlowInk,
-                            contentColor = MindFlowMint,
+                            contentColor = Color.White,
                         ),
                     ) { Text("继续处理", fontSize = 12.sp) }
                 }
