@@ -153,5 +153,5 @@ python manage.py reconcile_memory_vectors --user-id 7 --rebuild
 - 近重复合并阈值 0.90 偏保守，仍可能漏合并；不自动删除有冲突的历史事实。
 - 量化 BGE 的相似度区间较窄（相关 ≈0.59、无关 ≈0.53），未设向量分数阈值；依赖 RRF + PG 回查。
 - 真实模型已验证假设（丢弃）、否定（保存）、纠正（更新）、重复（noop）、第三人称（pending）；反讽/引用与复合事实部分更新仍未覆盖。
-- Android 记忆页尚未接入新 API。
+- Android 记忆页已接 `entries/` 列表、新增与删除接口，使用后端 8 类 category 与 4 种 status 展示；**尚未与真实后端联调**。
 - 生产 4 核/4GB 尚未部署；容量规划见 [性能报告](../MEMORY_PERFORMANCE_REPORT.md) 与 [部署文档](../development/MEMORY_DEPLOYMENT.md)。

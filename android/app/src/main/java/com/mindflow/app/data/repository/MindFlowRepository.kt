@@ -4,7 +4,18 @@ import com.mindflow.app.data.local.CachedItemDao
 import com.mindflow.app.data.local.CachedItemEntity
 import com.mindflow.app.data.mock.MockData
 import com.mindflow.app.data.model.*
-import com.mindflow.app.data.remote.MindFlowApi
+import com.mindflow.app.data.remote.ApiErrors
+import com.mindflow.app.data.remote.MindFlowApis
+import com.mindflow.app.data.remote.dto.ChatRequest
+import com.mindflow.app.data.remote.dto.ConversationCreateRequest
+import com.mindflow.app.data.remote.dto.LoginRequest
+import com.mindflow.app.data.remote.dto.MemoryEntryCreateRequest
+import com.mindflow.app.data.remote.dto.MemoryEntryDto
+import com.mindflow.app.data.remote.dto.MessageDto
+import com.mindflow.app.data.remote.dto.RefreshRequest
+import com.mindflow.app.data.remote.dto.RegisterRequest
+import com.mindflow.app.data.remote.dto.UserDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,19 +27,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import retrofit2.HttpException
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /**
  * 离线优先的数据仓库：
- * 1. App 启动先恢复 Room 缓存，没有缓存则写入演示数据；
- * 2. 用户审批 / 驳回 / 审核只提交决策，状态仍由服务端定义；
- * 3. Worker 执行进度以本地模拟方式推进，便于离线演示；
- * 4. 通知监听服务产生的脱敏事件写入同一事件流。
+ * 1. 任务 / 事件仍使用本地演示数据与 Room 缓存（后端尚未实现对应接口）；
+ * 2. 登录态、AI 对话、长期记忆走后端真实接口，失败时如实返回错误，
+ *    不伪造服务端结果；
+ * 3. 审批 / 驳回 / 审核仍是本地演示状态机，等后端任务接口落地后再接入。
  */
 class MindFlowRepository(
     private val dao: CachedItemDao,
-    private val api: MindFlowApi? = null,
+    private val api: MindFlowApis? = null,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,17 +53,49 @@ class MindFlowRepository(
 
     private val _tasks = MutableStateFlow(MockData.tasks)
     private val _events = MutableStateFlow(MockData.events)
-    private val _memories = MutableStateFlow(MockData.memories)
+    private val _memories = MutableStateFlow<List<MemoryItem>>(emptyList())
     private val _devices = MutableStateFlow(MockData.devices)
+
+    private val _session = MutableStateFlow<SessionState>(SessionState.Checking)
+    private val _authBusy = MutableStateFlow(false)
+    private val _authError = MutableStateFlow<String?>(null)
+
+    private val _chat = MutableStateFlow<List<ChatMessage>>(emptyList())
+    private val _chatBusy = MutableStateFlow(false)
+    private val _chatError = MutableStateFlow<String?>(null)
+
+    private val _memoryBusy = MutableStateFlow(false)
+    private val _memoryError = MutableStateFlow<String?>(null)
+
+    @Volatile
+    private var conversationId: Long? = null
 
     val tasks: StateFlow<List<Task>> = _tasks.asStateFlow()
     val events: StateFlow<List<EventItem>> = _events.asStateFlow()
     val memories: StateFlow<List<MemoryItem>> = _memories.asStateFlow()
     val devices: StateFlow<List<DeviceInfo>> = _devices.asStateFlow()
 
+    val session: StateFlow<SessionState> = _session.asStateFlow()
+    val authBusy: StateFlow<Boolean> = _authBusy.asStateFlow()
+    val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    val chat: StateFlow<List<ChatMessage>> = _chat.asStateFlow()
+    val chatBusy: StateFlow<Boolean> = _chatBusy.asStateFlow()
+    val chatError: StateFlow<String?> = _chatError.asStateFlow()
+
+    val memoryBusy: StateFlow<Boolean> = _memoryBusy.asStateFlow()
+    val memoryError: StateFlow<String?> = _memoryError.asStateFlow()
+
     init {
         scope.launch {
-            restoreCache()
+            try {
+                restoreCache()
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (_: Exception) {
+                // 缓存损坏不应阻塞登录态恢复。
+            }
+            bootstrapSession()
             while (isActive) {
                 delay(TICK_MILLIS)
                 tickExecutions()
@@ -76,19 +121,287 @@ class MindFlowRepository(
         } else {
             persistEvents()
         }
+    }
 
-        val cachedMemories = dao.getByKind(KIND_MEMORY).mapNotNull { row ->
-            runCatching { json.decodeFromString(MemoryItem.serializer(), row.payload) }.getOrNull()
+    // ---------------------------------------------------------------
+    // 登录态
+    // ---------------------------------------------------------------
+
+    private suspend fun bootstrapSession() {
+        val apis = api
+        if (apis == null || apis.tokenStore.refreshToken().isNullOrBlank()) {
+            _session.value = SessionState.LoggedOut
+            return
         }
-        if (cachedMemories.isNotEmpty()) {
-            _memories.value = cachedMemories
-        } else {
-            persistMemories()
+        try {
+            val user = apis.auth.me()
+            enterSession(apis, user)
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            // 仅在令牌确实无效时清除；网络不可用不应销毁本机凭据。
+            if (exc is HttpException && (exc.code() == 401 || exc.code() == 403)) {
+                apis.tokenStore.clearTokens()
+            }
+            _session.value = SessionState.LoggedOut
+        }
+    }
+
+    private suspend fun enterSession(apis: MindFlowApis, user: UserDto) {
+        _session.value = SessionState.LoggedIn(user.toProfile())
+        conversationId = apis.tokenStore.conversationId()
+        loadMemories()
+        if (conversationId != null) {
+            loadChat()
+        }
+    }
+
+    suspend fun login(username: String, password: String) {
+        val apis = api ?: return
+        if (_authBusy.value) return
+        _authBusy.value = true
+        _authError.value = null
+        try {
+            val response = apis.auth.login(LoginRequest(username.trim(), password))
+            apis.tokenStore.saveTokens(response.access, response.refresh)
+            enterSession(apis, response.user)
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            _authError.value = ApiErrors.message(exc)
+        } finally {
+            _authBusy.value = false
+        }
+    }
+
+    suspend fun register(
+        username: String,
+        email: String,
+        password: String,
+        passwordConfirm: String,
+        displayName: String,
+    ) {
+        val apis = api ?: return
+        if (_authBusy.value) return
+        _authBusy.value = true
+        _authError.value = null
+        try {
+            val response = apis.auth.register(
+                RegisterRequest(
+                    username = username.trim(),
+                    email = email.trim().takeIf { it.isNotEmpty() },
+                    password = password,
+                    password_confirm = passwordConfirm,
+                    display_name = displayName.trim().takeIf { it.isNotEmpty() },
+                ),
+            )
+            apis.tokenStore.saveTokens(response.access, response.refresh)
+            enterSession(apis, response.user)
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            _authError.value = ApiErrors.message(exc)
+        } finally {
+            _authBusy.value = false
+        }
+    }
+
+    suspend fun logout() {
+        val apis = api
+        val refresh = apis?.tokenStore?.refreshToken()
+
+        // 先清本机状态，避免后端不可达时把用户卡在退出流程里。
+        apis?.tokenStore?.clearTokens()
+        conversationId = null
+        _chat.value = emptyList()
+        _memories.value = emptyList()
+        _authError.value = null
+        _chatError.value = null
+        _memoryError.value = null
+        _session.value = SessionState.LoggedOut
+
+        if (apis != null && !refresh.isNullOrBlank()) {
+            scope.launch {
+                try {
+                    apis.auth.logout(RefreshRequest(refresh))
+                } catch (_: Exception) {
+                    // 即使服务端吊销失败，本机令牌也已经清除。
+                }
+            }
+        }
+    }
+
+    fun clearAuthError() {
+        _authError.value = null
+    }
+
+    /**
+     * 401 在刷新失败后仍会冒泡到这里；此时令牌已不可用，必须回到登录页，
+     * 否则用户会停留在所有请求都 401 的界面。
+     */
+    private fun invalidateSessionIfUnauthorized(exc: Exception) {
+        if (exc !is HttpException || exc.code() != 401) return
+        api?.tokenStore?.clearTokens()
+        conversationId = null
+        _chat.value = emptyList()
+        _memories.value = emptyList()
+        _session.value = SessionState.LoggedOut
+    }
+
+    // ---------------------------------------------------------------
+    // AI 对话
+    // ---------------------------------------------------------------
+
+    suspend fun loadChat() {
+        val apis = api ?: return
+        val id = conversationId ?: return
+        _chatError.value = null
+        try {
+            val page = apis.ai.messages(id)
+            _chat.value = page.results
+                .filter { it.role == ROLE_USER || it.role == ROLE_ASSISTANT }
+                .map { it.toChatMessage() }
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            if (exc is HttpException && exc.code() == 404) {
+                conversationId = null
+                apis.tokenStore.saveConversationId(null)
+            } else {
+                invalidateSessionIfUnauthorized(exc)
+                _chatError.value = ApiErrors.message(exc)
+            }
+        }
+    }
+
+    suspend fun sendChat(text: String) {
+        val apis = api ?: return
+        val content = text.trim()
+        if (content.isEmpty() || _chatBusy.value) return
+
+        _chatBusy.value = true
+        _chatError.value = null
+        val optimisticId = "local-${System.nanoTime()}"
+        _chat.update { it + ChatMessage(optimisticId, fromUser = true, text = content) }
+
+        try {
+            val id = ensureConversation(apis)
+            val response = apis.ai.send(
+                id,
+                ChatRequest(
+                    content = content,
+                    client_message_id = UUID.randomUUID().toString(),
+                ),
+            )
+            _chat.update { messages ->
+                val replaced = messages.map { message ->
+                    if (message.id == optimisticId) {
+                        message.copy(id = response.user_message.id.toString(), text = response.user_message.content)
+                    } else {
+                        message
+                    }
+                }
+                val assistant = response.assistant_message
+                if (assistant == null) replaced else replaced + assistant.toChatMessage()
+            }
+            when {
+                response.assistant_message == null ->
+                    _chatError.value = "模型没有返回内容，请稍后重试"
+
+                response.assistant_message.status == "failed" ->
+                    _chatError.value = "模型调用失败：${response.assistant_message.error_code ?: "未知原因"}"
+            }
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            _chat.update { messages ->
+                messages.map { message ->
+                    if (message.id == optimisticId) message.copy(failed = true) else message
+                }
+            }
+            invalidateSessionIfUnauthorized(exc)
+            _chatError.value = ApiErrors.message(exc)
+        } finally {
+            _chatBusy.value = false
+        }
+    }
+
+    private suspend fun ensureConversation(apis: MindFlowApis): Long {
+        conversationId?.let { return it }
+        val created = apis.ai.createConversation(ConversationCreateRequest())
+        conversationId = created.id
+        apis.tokenStore.saveConversationId(created.id)
+        return created.id
+    }
+
+    // ---------------------------------------------------------------
+    // 长期记忆
+    // ---------------------------------------------------------------
+
+    suspend fun loadMemories() {
+        val apis = api ?: return
+        _memoryBusy.value = true
+        _memoryError.value = null
+        try {
+            _memories.value = apis.memory.entries().results.map { it.toMemoryItem() }
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            invalidateSessionIfUnauthorized(exc)
+            _memoryError.value = ApiErrors.message(exc)
+        } finally {
+            _memoryBusy.value = false
+        }
+    }
+
+    suspend fun addMemory(text: String, category: MemoryCategory) {
+        val apis = api ?: return
+        val content = text.trim()
+        if (content.isEmpty()) return
+        _memoryBusy.value = true
+        _memoryError.value = null
+        try {
+            val created = apis.memory.createEntry(
+                MemoryEntryCreateRequest(text = content, category = category.wire),
+            )
+            _memories.update { list ->
+                val mapped = created.toMemoryItem()
+                listOf(mapped) + list.filterNot { it.id == mapped.id }
+            }
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            invalidateSessionIfUnauthorized(exc)
+            _memoryError.value = ApiErrors.message(exc)
+        } finally {
+            _memoryBusy.value = false
+        }
+    }
+
+    suspend fun deleteMemory(memoryId: String) {
+        val apis = api ?: return
+        val numericId = memoryId.toLongOrNull()
+        if (numericId == null) {
+            _memories.update { list -> list.filterNot { it.id == memoryId } }
+            return
+        }
+        _memoryBusy.value = true
+        _memoryError.value = null
+        try {
+            apis.memory.deleteEntry(numericId)
+            _memories.update { list -> list.filterNot { it.id == memoryId } }
+        } catch (exc: CancellationException) {
+            throw exc
+        } catch (exc: Exception) {
+            invalidateSessionIfUnauthorized(exc)
+            _memoryError.value = ApiErrors.message(exc)
+        } finally {
+            _memoryBusy.value = false
         }
     }
 
     // ---------------------------------------------------------------
-    // 用户决策
+    // 用户决策（本地演示状态机）
     // ---------------------------------------------------------------
 
     suspend fun approveTask(taskId: String) {
@@ -154,13 +467,12 @@ class MindFlowRepository(
 
     suspend fun reviewTask(taskId: String, accept: Boolean, note: String = "") {
         val now = nowIso()
-        var deliveredTask: Task? = null
         _tasks.update { list ->
             list.map { task ->
                 if (task.id != taskId || task.status != TaskStatus.WAITING_REVIEW) {
                     task
                 } else if (accept) {
-                    val updated = task.copy(
+                    task.copy(
                         status = TaskStatus.DELIVERED,
                         reviewer = "林深",
                         updatedAt = now,
@@ -172,8 +484,6 @@ class MindFlowRepository(
                             tone = "success",
                         ),
                     )
-                    deliveredTask = updated
-                    updated
                 } else {
                     val execution = task.execution ?: newExecution(task)
                     task.copy(
@@ -197,20 +507,6 @@ class MindFlowRepository(
                     )
                 }
             }
-        }
-        deliveredTask?.let { task ->
-            val memory = MemoryItem(
-                id = nextMemoryId(),
-                kind = MemoryKind.SUMMARY,
-                content = "${task.id} 已交付：${task.title}。执行结果通过人工审核，相关测试与差异已归档。",
-                project = task.project,
-                source = "${task.id} 任务产物",
-                createdAt = now,
-                credibility = 0.9f,
-                related = listOf(task.id),
-            )
-            _memories.update { listOf(memory) + it }
-            persistMemories()
         }
         persistTasks()
     }
@@ -397,53 +693,13 @@ class MindFlowRepository(
     }
 
     // ---------------------------------------------------------------
-    // 记忆
-    // ---------------------------------------------------------------
-
-    suspend fun addMemory(
-        content: String,
-        kind: MemoryKind = MemoryKind.FACT,
-        source: String = "用户手动添加",
-        project: String = "全局",
-    ) {
-        val memory = MemoryItem(
-            id = nextMemoryId(),
-            kind = kind,
-            content = content,
-            project = project,
-            source = source,
-            createdAt = nowIso(),
-            credibility = 1f,
-        )
-        _memories.update { listOf(memory) + it }
-        persistMemories()
-    }
-
-    suspend fun deleteMemory(memoryId: String) {
-        _memories.update { list -> list.filterNot { it.id == memoryId } }
-        persistMemories()
-    }
-
-    // ---------------------------------------------------------------
-    // 可选：与后端同步
+    // 前后端同步入口（仅已实现的接口）
     // ---------------------------------------------------------------
 
     suspend fun refreshFromServer() {
-        val remoteApi = api ?: return
-        runCatching { remoteApi.getTasks() }
-            .onSuccess { remote ->
-                if (remote.isNotEmpty()) {
-                    _tasks.value = remote
-                    persistTasks()
-                }
-            }
-        runCatching { remoteApi.getEvents() }
-            .onSuccess { remote ->
-                if (remote.isNotEmpty()) {
-                    _events.value = remote
-                    persistEvents()
-                }
-            }
+        if (_session.value !is SessionState.LoggedIn) return
+        loadMemories()
+        loadChat()
     }
 
     // ---------------------------------------------------------------
@@ -517,7 +773,7 @@ class MindFlowRepository(
     }
 
     // ---------------------------------------------------------------
-    // 持久化
+    // 持久化（仅任务 / 事件）
     // ---------------------------------------------------------------
 
     private suspend fun persistTasks() {
@@ -538,13 +794,53 @@ class MindFlowRepository(
         )
     }
 
-    private suspend fun persistMemories() {
-        val now = System.currentTimeMillis()
-        dao.upsertAll(
-            _memories.value.map {
-                CachedItemEntity(KIND_MEMORY, it.id, json.encodeToString(MemoryItem.serializer(), it), now)
+    // ---------------------------------------------------------------
+    // 映射
+    // ---------------------------------------------------------------
+
+    private fun UserDto.toProfile(): UserProfile = UserProfile(
+        id = id,
+        username = username,
+        displayName = display_name.ifBlank { username },
+        email = email,
+        timezone = timezone,
+    )
+
+    private fun MessageDto.toChatMessage(): ChatMessage = ChatMessage(
+        id = id.toString(),
+        fromUser = role == ROLE_USER,
+        text = content,
+        failed = status == "failed",
+    )
+
+    private fun MemoryEntryDto.toMemoryItem(): MemoryItem {
+        val category = MemoryCategory.fromWire(category)
+        return MemoryItem(
+            id = id.toString(),
+            kind = category.toKind(),
+            content = text,
+            project = "全局",
+            source = sourceLabel(source_type),
+            createdAt = created_at,
+            credibility = confidence.toFloat().coerceIn(0f, 1f),
+            status = when (status) {
+                "active" -> MemoryStatus.ACTIVE
+                "archived" -> MemoryStatus.ARCHIVED
+                "superseded" -> MemoryStatus.SUPERSEDED
+                else -> MemoryStatus.EXPIRED
             },
+            related = keywords,
+            category = category,
         )
+    }
+
+    private fun sourceLabel(sourceType: String): String = when (sourceType) {
+        "user_stated" -> "用户陈述"
+        "system_record" -> "系统记录"
+        "ai_inferred" -> "AI 推断"
+        "history" -> "历史对话"
+        "pending_verification" -> "待验证"
+        else -> sourceType
     }
 
     // ---------------------------------------------------------------
@@ -587,18 +883,14 @@ class MindFlowRepository(
         return "MF-${max + 1}"
     }
 
-    private fun nextMemoryId(): String {
-        val max = _memories.value.mapNotNull { it.id.removePrefix("M-").toIntOrNull() }.maxOrNull() ?: 1
-        return "M-${max + 1}"
-    }
-
     private fun nowIso(): String = Instant.now().toString()
 
     companion object {
         private const val TICK_MILLIS = 3_500L
         private const val KIND_TASK = "task"
         private const val KIND_EVENT = "event"
-        private const val KIND_MEMORY = "memory"
+        private const val ROLE_USER = "user"
+        private const val ROLE_ASSISTANT = "assistant"
 
         private val ACTIVE_STATUSES = setOf(
             TaskStatus.READY,

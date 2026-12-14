@@ -1,6 +1,6 @@
 # 模块：用户认证（M1-A）
 
-> 状态：已测试（后端）；Android 登录页尚未开发
+> 状态：已测试（后端）；Android 登录页已实现（未联调）
 > 优先级：P0
 > 最后更新：2026-12-10
 > 相关：[API §8](../api/API_CONVENTIONS.md) · [数据库 users](../database/DATABASE.md) · [安全规范](../security/SECURITY.md)
@@ -18,10 +18,11 @@
 - 退出登录、`/auth/me/`。
 - 登录/注册/刷新限流。
 - 用户模型 username 迁移与 Admin。
+- Android 登录/注册页、Keystore 加密 Token 存储、401 单飞刷新与退出登录。
 
 不包含：
 
-- 手机号/验证码、找回密码、邮箱验证、OAuth、Android 登录 UI。
+- 手机号/验证码、找回密码、邮箱验证、OAuth。
 
 ## 3. 数据与接口
 
@@ -53,5 +54,6 @@
 
 - 开发数据库尚未执行迁移；当前服务端登录接口在开发库不可用，测试库已通过。
 - 未实现找回密码、邮箱验证、账号锁定、登录审计表。
-- Android 登录页、Token 存储、自动刷新尚未开发。
+- Android 登录页、Keystore Token 存储、401 自动刷新已实现；**尚未连接真实后端联调**（开发库未迁移，且需先启动 `runserver`）。
+- Android 侧目前只保存单个会话的 conversation_id，未实现多账号切换。
 - 真实攻击面需在 HTTPS 部署后复测。

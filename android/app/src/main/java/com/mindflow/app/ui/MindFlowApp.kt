@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -83,6 +85,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.mindflow.app.data.model.SessionState
+import com.mindflow.app.data.model.UserProfile
 import com.mindflow.app.ui.screens.ApprovalsScreen
 import com.mindflow.app.ui.screens.AssistantScreen
 import com.mindflow.app.ui.screens.ChangePasswordScreen
@@ -92,6 +96,7 @@ import com.mindflow.app.ui.screens.DailyBriefScreen
 import com.mindflow.app.ui.screens.DeliveryScreen
 import com.mindflow.app.ui.screens.DevicesScreen
 import com.mindflow.app.ui.screens.ExecutionScreen
+import com.mindflow.app.ui.screens.LoginScreen
 import com.mindflow.app.ui.screens.MemoryScreen
 import com.mindflow.app.ui.screens.MessagesScreen
 import com.mindflow.app.ui.screens.ProfileScreen
@@ -104,6 +109,7 @@ import com.mindflow.app.ui.screens.WelcomeScreen
 import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
+import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowText
@@ -191,6 +197,23 @@ fun MindFlowApp() {
 private fun MindFlowContent() {
     val navController = rememberNavController()
     val viewModel: MindFlowViewModel = viewModel()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+
+    when (session) {
+        SessionState.Checking -> {
+            SessionLoading()
+            return
+        }
+
+        SessionState.LoggedOut -> {
+            LoginScreen(viewModel = viewModel)
+            return
+        }
+
+        is SessionState.LoggedIn -> Unit
+    }
+
+    val user = (session as SessionState.LoggedIn).user
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.ASSISTANT
     val drawerProgress = remember { Animatable(0f) }
@@ -198,7 +221,7 @@ private fun MindFlowContent() {
         derivedStateOf { drawerProgress.value > 0.001f }
     }
     val scope = rememberCoroutineScope()
-    var entered by rememberSaveable { mutableStateOf(false) }
+    var entered by rememberSaveable(user.id) { mutableStateOf(false) }
     var memoryAddSignal by remember { mutableStateOf(0) }
 
     val openDrawer: () -> Unit = {
@@ -248,7 +271,11 @@ private fun MindFlowContent() {
     }
 
     if (!entered) {
-        WelcomeScreen(viewModel = viewModel, onEnter = { entered = true })
+        WelcomeScreen(
+            viewModel = viewModel,
+            userName = user.displayName,
+            onEnter = { entered = true },
+        )
         return
     }
 
@@ -273,6 +300,7 @@ private fun MindFlowContent() {
             topBar = {
                 MindFlowTopBar(
                     title = titleFor(route),
+                    initial = user.displayInitial,
                     showBack = route in Routes.backRoutes,
                     onBack = { navController.popBackStack() },
                     onMenu = openDrawer,
@@ -309,7 +337,7 @@ private fun MindFlowContent() {
                     TasksScreen(viewModel = viewModel, onOpenTask = openTask)
                 }
                 composable(Routes.PROFILE) {
-                    ProfileScreen(onNavigate = pushNavigate)
+                    ProfileScreen(viewModel = viewModel, onNavigate = pushNavigate)
                 }
                 composable(Routes.TASK_DETAIL) { entry ->
                     TaskDetailScreen(
@@ -370,6 +398,7 @@ private fun MindFlowContent() {
             ) {
                 DrawerContent(
                     currentRoute = route,
+                    user = user,
                     progress = { drawerProgress.value },
                     onNavigate = navigate,
                     onClose = closeDrawer,
@@ -382,6 +411,7 @@ private fun MindFlowContent() {
 @Composable
 private fun DrawerContent(
     currentRoute: String,
+    user: UserProfile,
     progress: () -> Float,
     onNavigate: (String) -> Unit,
     onClose: () -> Unit,
@@ -557,12 +587,12 @@ private fun DrawerContent(
                         Modifier.size(32.dp).background(MindFlowMint, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("林", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(user.displayInitial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("林深", color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text("个人版 · Aurora", color = MindFlowTextTertiary, fontSize = 9.sp)
+                        Text(user.displayName, color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("个人版", color = MindFlowTextTertiary, fontSize = 9.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { onNavigate(Routes.SETTINGS) }) {
@@ -582,6 +612,7 @@ private fun DrawerContent(
 @Composable
 private fun MindFlowTopBar(
     title: String,
+    initial: String,
     showBack: Boolean,
     onBack: () -> Unit,
     onMenu: () -> Unit,
@@ -645,9 +676,29 @@ private fun MindFlowTopBar(
                     .background(MindFlowMint, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("林", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(initial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
             Spacer(Modifier.width(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun SessionLoading() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MindFlowBg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(28.dp),
+                strokeWidth = 2.dp,
+                color = MindFlowMint,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("正在恢复登录状态…", color = MindFlowTextTertiary, fontSize = 11.sp)
         }
     }
 }

@@ -21,7 +21,11 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        // 与 docs/api/API_CONVENTIONS.md §1 保持一致；真机可用
+        // ./gradlew assembleDebug -PapiBaseUrl=http://127.0.0.1:8000/api/v1/ + adb reverse。
+        val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?)
+            ?: "http://10.0.2.2:8000/api/v1/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {

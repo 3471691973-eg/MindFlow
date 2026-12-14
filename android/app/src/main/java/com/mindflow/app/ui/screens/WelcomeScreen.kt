@@ -76,6 +76,7 @@ import com.mindflow.app.ui.theme.MindFlowTextSecondary
 @Composable
 fun WelcomeScreen(
     viewModel: MindFlowViewModel,
+    userName: String = "林深",
     onEnter: () -> Unit,
 ) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
@@ -142,7 +143,7 @@ fun WelcomeScreen(
             Spacer(Modifier.height(28.dp))
 
             Text(
-                "你好，林深。",
+                "你好，$userName。",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MindFlowText,
             )

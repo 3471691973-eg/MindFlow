@@ -21,12 +21,12 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,13 +43,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mindflow.app.data.model.SessionState
+import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.Routes
 import com.mindflow.app.ui.components.GlassAlertDialog
 import com.mindflow.app.ui.components.MindFlowCard
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowRed
-import com.mindflow.app.ui.theme.MindFlowSurface
 import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
 import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
@@ -57,8 +59,11 @@ import com.mindflow.app.ui.theme.MindFlowTextTertiary
 
 @Composable
 fun ProfileScreen(
+    viewModel: MindFlowViewModel,
     onNavigate: (String) -> Unit,
 ) {
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val user = (session as? SessionState.LoggedIn)?.user
     var infoText by remember { mutableStateOf<String?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
@@ -69,11 +74,20 @@ fun ProfileScreen(
         item {
             MindFlowCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(size = 42.dp)
+                    Avatar(size = 42.dp, initial = user?.displayInitial ?: "M")
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("林深", fontSize = 15.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
-                        Text("个人版 · Aurora 项目", fontSize = 10.sp, color = MindFlowTextTertiary)
+                        Text(
+                            user?.displayName ?: "未登录",
+                            fontSize = 15.sp,
+                            color = MindFlowText,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            user?.let { "个人版 · @${it.username}" } ?: "个人版",
+                            fontSize = 10.sp,
+                            color = MindFlowTextTertiary,
+                        )
                     }
                     Icon(
                         Icons.Outlined.CheckCircle,
@@ -125,7 +139,7 @@ fun ProfileScreen(
 
         item {
             MindFlowCard {
-                ValueRow("手机号", "+86 177******83")
+                ValueRow(Icons.Outlined.Email, "邮箱", user?.email ?: "未绑定")
             }
         }
 
@@ -169,7 +183,7 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         showLogoutConfirm = false
-                        infoText = "退出登录需要服务端会话支持，当前演示版本未执行。"
+                        viewModel.logout()
                     },
                 ) {
                     Text("退出", color = MindFlowRed)
@@ -180,7 +194,6 @@ fun ProfileScreen(
                     Text("取消", color = MindFlowTextSecondary)
                 }
             },
-            containerColor = MindFlowSurface,
         )
     }
 
@@ -194,20 +207,19 @@ fun ProfileScreen(
                     Text("知道了", color = MindFlowMint)
                 }
             },
-            containerColor = MindFlowSurface,
         )
     }
 }
 
 @Composable
-private fun Avatar(size: androidx.compose.ui.unit.Dp) {
+private fun Avatar(size: androidx.compose.ui.unit.Dp, initial: String) {
     Box(
         Modifier
             .size(size)
             .background(MindFlowMint, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text("林", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(initial, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -258,13 +270,15 @@ private fun MenuRow(
 }
 
 @Composable
-private fun ValueRow(label: String, value: String) {
+private fun ValueRow(icon: ImageVector, label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 13.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
         Text(value, fontSize = 11.sp, color = MindFlowTextSecondary)
     }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -49,13 +50,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,13 +66,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.R
+import com.mindflow.app.data.model.ChatMessage
 import com.mindflow.app.data.model.EventStatus
 import com.mindflow.app.data.model.MemoryStatus
+import com.mindflow.app.data.model.SessionState
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.OrbAvatar
@@ -82,7 +81,12 @@ import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.components.StatusChip
+import com.mindflow.app.ui.theme.MindFlowBg
+import com.mindflow.app.ui.theme.MindFlowGreen
+import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowMint
+import com.mindflow.app.ui.theme.MindFlowRed
+import com.mindflow.app.ui.theme.MindFlowSurface
 import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
 import com.mindflow.app.ui.theme.MindFlowTextTertiary
@@ -94,8 +98,10 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 
-private data class ChatMessage(val fromUser: Boolean, val text: String)
-
+/**
+ * AI 对话页。消息经后端 /api/v1/ai/conversations/{id}/messages/ 收发，
+ * 客户端不直接调用模型，也不持有模型密钥。
+ */
 @Composable
 fun AssistantScreen(
     viewModel: MindFlowViewModel,
@@ -105,7 +111,13 @@ fun AssistantScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val chatBusy by viewModel.chatBusy.collectAsStateWithLifecycle()
+    val chatError by viewModel.chatError.collectAsStateWithLifecycle()
+    val session by viewModel.session.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+
+    val userName = (session as? SessionState.LoggedIn)?.user?.displayName.orEmpty()
 
     val projects = remember(tasks, memories) {
         (tasks.map { it.project } + memories.map { it.project })
@@ -138,74 +150,30 @@ fun AssistantScreen(
     } else {
         "今天有 ${pendingTasks.size} 件事等你决定：${pendingTasks.take(2).joinToString("、") { it.title }}"
     }
-    val dailyBrief = "你好，林深。$scopePrefix$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
+    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
 
-    val chat = rememberSaveable(
-        saver = listSaver<SnapshotStateList<ChatMessage>, String>(
-            save = { list -> list.map { (if (it.fromUser) "u:" else "a:") + it.text } },
-            restore = { saved ->
-                mutableStateListOf(
-                    *saved.map { entry ->
-                        ChatMessage(
-                            fromUser = entry.startsWith("u:"),
-                            text = entry.substring(2),
-                        )
-                    }.toTypedArray(),
-                )
-            },
-        ),
-    ) { mutableStateListOf(ChatMessage(fromUser = false, text = dailyBrief)) }
-    LaunchedEffect(pendingTasks.size, scopedEvents.size, selectedProject) {
-        if (chat.size == 1) {
-            chat[0] = ChatMessage(fromUser = false, text = dailyBrief)
+    val displayMessages = remember(chat, dailyBrief) {
+        if (chat.isEmpty()) {
+            listOf(ChatMessage(id = "greeting", fromUser = false, text = dailyBrief))
+        } else {
+            chat
         }
     }
+
     var input by remember { mutableStateOf("") }
-    var thinking by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun answer(question: String): String = when {
-        question.contains("总结") || question.contains("消息") -> {
-            val important = scopedEvents.take(3).joinToString("；") { it.title }
-            "今天共 ${scopedEvents.size} 条消息，${scopedEvents.count { it.status.name == "PENDING" }} 条待处理。重点：$important。需要我把它们合并成一份摘要吗？"
-        }
-        question.contains("任务") -> {
-            val open = scopedTasks.filter { it.status !in DONE_STATUSES }
-            val titles = open.take(3).joinToString("；") { "${it.id} ${it.title}" }
-            "当前有 ${open.size} 个未完成任务：$titles。其中 ${open.count { it.risk.name == "HIGH" }} 个为高风险，建议优先处理。"
-        }
-        question.contains("退款") || question.contains("MF-2041") -> {
-            val task = scopedTasks.firstOrNull { it.id == "MF-2041" }
-            if (task == null) {
-                "没有找到 MF-2041，可能已被归档。"
-            } else {
-                "MF-2041「${task.title}」当前状态：${task.status.label}，影响 ${task.impacts.size} 项，其中 ${task.impacts.count { it.relation.name == "CONFIRMED" }} 项有直接证据。下一步建议先确认 M-007 的运费口径，再审核代码差异。"
-            }
-        }
-        question.contains("记忆") || question.contains("项目") -> {
-            val conflict = scopedMemories.firstOrNull { it.status == MemoryStatus.CONFLICT }
-            "当前有 ${scopedMemories.size} 条记忆，其中 ${scopedMemories.count { it.status == MemoryStatus.ACTIVE }} 条有效。${conflict?.let { "注意：${it.id} 与其他记忆存在冲突，建议先确认。" } ?: "记忆状态正常。"}"
-        }
-        else -> "我在${selectedProject?.let { "「$it」" } ?: "当前项目"}上下文里找到了 ${scopedMemories.size} 条记忆和相关任务。你可以问我「总结今天的消息」「提取任务」或「继续处理退款」。"
-    }
 
     fun send(text: String) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || thinking) return
-        chat.add(ChatMessage(fromUser = true, text = trimmed))
+        if (trimmed.isEmpty() || chatBusy) return
+        viewModel.sendChat(trimmed)
         input = ""
-        thinking = true
-        scope.launch {
-            // 模拟思考延迟；接入真实接口后由请求状态驱动
-            delay(2800)
-            chat.add(ChatMessage(fromUser = false, text = answer(trimmed)))
-            thinking = false
-        }
     }
 
-    LaunchedEffect(chat.size, thinking) {
-        if (chat.isNotEmpty()) {
-            listState.animateScrollToItem(if (thinking) chat.size else chat.lastIndex)
+    LaunchedEffect(displayMessages.size, chatBusy) {
+        if (displayMessages.isNotEmpty()) {
+            listState.animateScrollToItem(
+                if (chatBusy) displayMessages.size else displayMessages.lastIndex,
+            )
         }
     }
 
@@ -275,19 +243,33 @@ fun AssistantScreen(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            itemsIndexed(chat) { index, message ->
+            itemsIndexed(displayMessages, key = { _, m -> m.id }) { index, message ->
                 ChatBubble(
                     message = message,
                     backdrop = backdrop,
-                    avatarThinking = thinking && index == chat.lastIndex,
+                    avatarThinking = chatBusy && index == displayMessages.lastIndex,
                 )
             }
 
-            if (thinking) {
+            if (chatBusy) {
                 item { ThinkingBubble(backdrop) }
             }
 
-            if (!thinking && chat.none { it.fromUser }) {
+            chatError?.takeIf { it.isNotBlank() }?.let { error ->
+                item {
+                    Text(
+                        error,
+                        color = MindFlowRed,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MindFlowRed.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+
+            if (!chatBusy && displayMessages.none { it.fromUser }) {
                 item {
                     QuickActions(
                         backdrop = backdrop,
@@ -343,6 +325,7 @@ fun AssistantScreen(
             Spacer(Modifier.width(8.dp))
             IconButton(
                 onClick = { send(input) },
+                enabled = !chatBusy,
                 modifier = Modifier
                     .size(46.dp)
                     .drawBackdrop(

@@ -1,8 +1,8 @@
 # MindFlow 总体架构
 
-> 状态：已设计（2026-12-11 Android-first 校正）
+> 状态：已设计（2026-12-11 DWS 核心校正）
 > 适用范围：Android 客户端、Django 后端、外部平台接入、AI 调用。
-> 相关文档：[平台接入](INTEGRATIONS.md) · [API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [ADR-0008](../decisions/0008-android-first-message-collection.md)
+> 相关文档：[平台接入](INTEGRATIONS.md) · [API 契约](../api/API_CONVENTIONS.md) · [数据库](../database/DATABASE.md) · [AI 规范](../ai/AI_GUIDELINES.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)
 
 ---
 
@@ -16,13 +16,15 @@
 6. **诚实记录能力**：平台权限和限制必须实测记录，不以“接口存在”推断“功能可用”。
 7. **MVP 优先**：不为了架构完整性引入当前用不到的服务、表或抽象。
 
-### 1.1 运行环境与采集方向（2026-12-11 校正）
+### 1.1 运行环境与采集方向（2026-12-11 校正，ADR-0009）
 
-- **消息采集运行在 Android 手机**：Android 负责通知监听、系统分享、本地缓存、去重与上传；后端负责标准化、持久化、AI 理解、长期记忆与任务提取。
-- **PC / Windows 只是开发环境**：用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是产品采集运行路径。
-- **仓库内没有 PC / Windows 钉钉读取实现**：没有 Windows API、DLL、桌面 Hook 或桌面客户端读取代码；不存在可直接迁移的采集器。审计与决策见 [ADR-0008](../decisions/0008-android-first-message-collection.md)。
-- **采集范围由用户选择**：按来源包、群聊、私聊或会话标题建立允许列表；默认不采集第三方应用；支持撤销与清理。
-- **通知监听不等于完整消息读取**：只能读取通知文本，不能读取应用内聊天历史；通知可能被折叠、截断或关闭。平台 OpenAPI / DWS 是增强能力，必须验证后再接入。
+- **最终采集运行环境是 Android 手机**：Android 负责 DWS 适配、本地缓存、去重与上传；后端负责标准化、持久化、AI 理解、长期记忆与任务提取。
+- **DWS 是钉钉采集核心**：外部项目 [DWS](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)（Go）提供历史消息读取、实时订阅、认证、分页去重与 SafeChat 解密；它是技术来源，不在 MindFlow 仓库内。
+- **PC / Windows 是开发与 DWS 研究环境**：用于 Django、Gradle、本地 PostgreSQL / Qdrant / Embedding 服务与测试，不是最终产品采集入口。
+- **通知监听 / 系统分享是补充**：只能读取通知文本或用户主动分享内容，不能读取应用内聊天历史；不能替代 DWS。
+- **Android 迁移未验证**：DWS 有 OpenHarmony/ARM64 先例，但没有 Android 构建目标；Keychain、SafeChat Android 库、runtime payload、JNI/gomobile 都需要 spike。
+- **采集范围与认证**：用户选择指定群聊/私聊；默认不采集全部聊天；只走 DWS 官方授权，token 用 Android Keystore 保存，不上传 MindFlow 后端。
+- **加密消息**：Issue #1091 的场景必须重新实测；无法解密时明确标记，不伪造正文。
 
 ---
 
@@ -35,7 +37,7 @@ flowchart TB
     VM[ViewModel]
     Repo[Repository]
     Local[(Room cache<br/>outbox)]
-    Collect[采集层<br/>NotificationListener / Share]
+    Collect[采集层<br/>DWS Android Adapter<br/>+ 通知/分享补充]
   end
 
   subgraph Backend[Django 后端]
@@ -56,7 +58,7 @@ flowchart TB
 
   subgraph Ext[外部]
     DS[DeepSeek API]
-    Platforms[钉钉 / 飞书]
+    Platforms[DWS / 钉钉 / 飞书]
   end
 
   UI --> VM --> Repo
@@ -105,7 +107,8 @@ flowchart LR
     Feishu[飞书开放平台]
   end
 
-  OtherApps -->|系统通知| Phone
+  OtherApps -->|系统通知（补充）| Phone
+  Phone -->|DWS：HTTPS + WSS| DingTalk
   Phone -->|HTTPS /api/v1| Nginx
   Nginx --> Web
   Web --> PG
@@ -114,14 +117,12 @@ flowchart LR
   Celery --> PG
   Web --> DeepSeek
   Celery --> DeepSeek
-  DingTalk -->|Webhook| Nginx
-  Feishu -->|Webhook| Nginx
-  Web --> DingTalk
-  Web --> Feishu
+  Feishu -.->|未来平台 Webhook| Nginx
+  Web -.-> Feishu
 ```
 
-- 开发环境：Windows / macOS / Linux 均可（后端本地运行，Android 模拟器/真机）。**Windows 只是开发工具链，不是消息采集运行环境。**
-- 采集运行环境：Android 手机。PC / Windows 不承担通知监听、聊天读取或消息上传。
+- 开发环境：Windows / macOS / Linux 均可（后端本地运行，Android 模拟器/真机）。**Windows 只是开发工具链与 DWS 研究环境，不是最终产品采集入口。**
+- 采集运行环境：Android 手机。DWS 核心在 Android 侧运行；PC / Windows 不承担最终产品采集。
 - 部署环境：Linux 云服务器，Nginx 终止 TLS，Gunicorn 运行 Django，systemd 管理，Celery 独立进程。
 - MVP 使用单机部署；数据库与 Redis 可与应用同机，但必须配置备份与访问限制。
 - 生产环境必须是 HTTPS。Android 正式包禁止明文 HTTP。
@@ -132,16 +133,16 @@ flowchart LR
 
 | 能力 | Android | 后端 |
 | --- | --- | --- |
-| 认证 | 保存 access/refresh，自动刷新，退出清理 | 签发、校验、吊销令牌 |
-| 通知采集 | NotificationListenerService 读取用户授权应用的通知 | 接收、校验、去重、入库 |
-| 采集范围 | 用户选择来源包/群聊/私聊或会话标题；允许列表保存在客户端 | 只处理已上报条目；不推断、不补全未上报消息 |
-| 系统分享 | 接收 `ACTION_SEND`，预览后上传 | 接收、入库、触发分析 |
+| 认证 | 保存 MindFlow access/refresh；DWS 钉钉 token 存 Android Keystore | 签发 MindFlow JWT；**不接收钉钉 token** |
+| DWS 采集 | DWS Android Adapter 调用外部 DWS 核心：历史消息 + 实时订阅 | 接收、校验、去重、入库、AI 分析 |
+| 采集范围 | 用户选择指定群聊/私聊；允许列表/游标保存在客户端 | 只处理已上报条目；不推断、不补全未采集消息 |
+| 通知/分享（补充） | NotificationListenerService / `ACTION_SEND`，仅作 DWS 不可用时的补充 | 接收、入库、触发分析 |
 | 消息中心 | 展示缓存、分页、筛选 | 权威数据、同步、AI 状态 |
 | AI 对话 | 展示消息、发送输入、状态管理 | 组装上下文、调用 DeepSeek、存历史、计费 |
 | 任务 | 列表、创建、编辑、确认、完成 | 状态机、权限、AI 提取、校验 |
 | 记忆 | 查看、编辑、删除 | 存储、去重、隔离、检索 |
-| 平台接入 | 不直接调用平台 OpenAPI，不持有 Secret | OAuth/Token 管理、Webhook、适配器 |
-| 密钥 | 只保存用户令牌 | 保存 DeepSeek Key、平台凭证（加密） |
+| 平台接入 | DWS Android Adapter 负责钉钉侧；不持有平台 Secret | 不接收钉钉 token；只处理 MindFlow 数据与 AI |
+| 密钥 | 保存 MindFlow token 与 DWS 本地凭证（Android Keystore） | 保存 DeepSeek Key；**不保存钉钉 token** |
 | 离线 | outbox + Room 缓存 | 不假设客户端在线 |
 
 **硬边界：**
@@ -162,6 +163,7 @@ sequenceDiagram
   autonumber
   participant OS as Android 系统
   participant App as MindFlow App
+  participant DWS as DWS 核心
   participant WM as WorkManager
   participant API as Django API
   participant Q as Redis / Celery
@@ -169,7 +171,8 @@ sequenceDiagram
   participant DB as PostgreSQL
   participant User as 用户
 
-  OS->>App: 通知到达（钉钉/飞书/其他）
+  App->>DWS: 用户授权后拉取指定会话历史 / 订阅实时事件
+  DWS-->>App: 历史消息 / 实时事件（NDJSON）
   App->>App: 解析、脱敏、生成去重键
   App->>App: 写入 Room outbox
   WM->>API: POST /messages/ingest（批量）
@@ -191,8 +194,10 @@ sequenceDiagram
 - 入库成功即返回，AI 分析异步执行；AI 失败不丢消息，`ai_status=failed` 可重试。
 - 同一通知重复上报不产生重复消息。
 - AI 任务默认 `suggested`，确认后才进入 `todo`。
-- 采集范围由用户选择：来源包、群聊、私聊或会话标题；默认不采集第三方应用，允许列表外的通知直接丢弃。
-- 通知监听只处理通知文本，**不读取应用内聊天历史**；不能保证所有消息或完整正文。
+- 采集范围由用户选择：指定群聊/私聊；默认不采集全部聊天；DWS 历史读取与实时订阅分别验收。
+- 通知监听/系统分享只作补充，**不读取应用内聊天历史**；不能替代 DWS。
+- 钉钉 token 只存 Android Keystore，不上传 MindFlow 后端；不复制 Windows DPAPI 凭证。
+- 加密消息（Issue #1091）无法解密时返回明确状态并标记 `partial`，不伪造正文。
 - 不得使用无障碍自动化、Hook、Root、破解协议等非官方手段补全消息。
 
 ### 5.2 AI 对话
@@ -333,6 +338,7 @@ flowchart TD
 - 领域 app 之间优先单向依赖；跨域异步协作通过 Celery 任务名发布（`apps/common/celery_names.py`），避免 `external_messages` import `ai` 造成循环。
 - `tasks` 通过字符串外键引用消息，不 import `external_messages` 的代码。
 - `integrations` 调用 `external_messages` 的入库服务；`external_messages` 不 import `integrations`。
+- **DWS 不在这张后端模块图内**：Android `collector/dws/` 通过 `/messages/ingest` 进入 `external_messages`；后端 `integrations` 仅为未来飞书/Webhook 预留，不承载 DWS 或钉钉 token。
 - `ai` 可以读取消息、检索记忆、创建建议任务；`memory` 可以读取 `ai` 的 Conversation/Message 作为事实来源（模型外键 + 函数内 import），但不得在模块顶层反向 import `ai.services`。
 - `memory` 由后台 Worker（management command）驱动，不依赖 Celery；新增的 Dreaming/Operations/Vector Sync 均复用 DB 任务表 + `SELECT ... FOR UPDATE SKIP LOCKED`。
 - `external_messages` 不直接依赖 `ai` 的代码。
@@ -393,7 +399,8 @@ flowchart TD
 以下内容明确不在第一阶段：
 
 - iOS 客户端、Web 管理后台。
-- 以 PC / Windows 作为消息采集运行环境。
+- 以 PC / Windows 作为最终产品采集入口（DWS 研究可用，但产品入口是 Android）。
+- 用 Android 通知监听替代 DWS，或把通知监听描述为完整聊天记录读取。
 - 通过无障碍自动化、Hook、Root、破解协议等非官方手段读取钉钉消息。
 - 全量读取个人微信/钉钉/飞书私人聊天记录。
 - AI 自动执行发送消息、支付、删除等高风险操作。
