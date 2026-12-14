@@ -127,31 +127,6 @@ fun MessagesScreen(
         }
 
         item {
-            MindFlowCard(onClick = { onNavigate("connections") }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("同步状态", style = MaterialTheme.typography.titleMedium, color = MindFlowText)
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Chip("Android 通知 · 已连接", MindFlowMint)
-                            Chip("钉钉 · 已连接", MindFlowTextSecondary)
-                            Chip("飞书 · 已连接", MindFlowTextSecondary)
-                        }
-                    }
-                    Icon(
-                        Icons.Outlined.ChevronRight,
-                        contentDescription = null,
-                        tint = MindFlowTextTertiary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-
-        item {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
