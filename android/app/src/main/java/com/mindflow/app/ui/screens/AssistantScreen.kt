@@ -1,5 +1,6 @@
 package com.mindflow.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Memory
@@ -35,9 +38,11 @@ import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -84,6 +89,7 @@ import com.mindflow.app.ui.components.StatusChip
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowInk
+import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowRed
 import com.mindflow.app.ui.theme.MindFlowSurface
@@ -110,6 +116,7 @@ fun AssistantScreen(
 ) {
     val intelligence by viewModel.intelligence.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val projectList by viewModel.projects.collectAsStateWithLifecycle()
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val chatBusy by viewModel.chatBusy.collectAsStateWithLifecycle()
     val chatError by viewModel.chatError.collectAsStateWithLifecycle()
@@ -121,8 +128,13 @@ fun AssistantScreen(
     val overview = intelligence.overview
     val candidates = remember(overview) { overview?.task_candidates.orEmpty() }
 
-    val projects = remember(overview) {
-        overview?.projects.orEmpty().map { it.name }.filter { it.isNotBlank() }.distinct().sorted()
+    val projects = remember(overview, memories, projectList) {
+        (overview?.projects.orEmpty().map { it.name } +
+            projectList.map { it.name } +
+            memories.map { it.project })
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
     }
     var selectedProject by rememberSaveable { mutableStateOf<String?>(null) }
     var projectMenuOpen by remember { mutableStateOf(false) }
@@ -200,22 +212,38 @@ fun AssistantScreen(
                     Chip(
                         text = (selectedProject ?: "全部项目") + " ▾",
                         color = MindFlowMint,
-                        modifier = Modifier.clickable { projectMenuOpen = true },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { projectMenuOpen = true },
                     )
                     DropdownMenu(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = Color.White,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 10.dp,
+                        border = BorderStroke(1.dp, Color(0xFFD9E5E1)),
+                        modifier = Modifier.widthIn(min = 190.dp),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("全部项目") },
+                        ProjectMenuItem(
+                            label = "全部项目",
+                            selected = selectedProject == null,
                             onClick = {
                                 selectedProject = null
                                 projectMenuOpen = false
                             },
                         )
+                        if (projects.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                color = MindFlowLineSoft,
+                            )
+                        }
                         projects.forEach { name ->
-                            DropdownMenuItem(
-                                text = { Text(name) },
+                            ProjectMenuItem(
+                                label = name,
+                                selected = selectedProject == name,
                                 onClick = {
                                     selectedProject = name
                                     projectMenuOpen = false
@@ -456,6 +484,43 @@ private fun ThinkingBubble(backdrop: Backdrop) {
             }
         }
     }
+}
+
+@Composable
+private fun ProjectMenuItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                label,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MindFlowMint else MindFlowText,
+                maxLines = 1,
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    Icons.Outlined.Check,
+                    contentDescription = "已选中",
+                    tint = MindFlowMint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        } else {
+            null
+        },
+        colors = MenuDefaults.itemColors(
+            textColor = MindFlowText,
+            trailingIconColor = MindFlowMint,
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        onClick = onClick,
+    )
 }
 
 private data class QuickAction(

@@ -134,6 +134,12 @@ enum class DeviceStatus(val label: String) {
 }
 
 @Serializable
+data class RepoLink(
+    val repo: String,
+    val branch: String = "",
+)
+
+@Serializable
 data class Project(
     val id: String,
     val name: String,
@@ -142,6 +148,28 @@ data class Project(
     val branch: String,
     val progress: Int,
     val lastWorked: String,
+    val keywords: List<String> = emptyList(),
+    val repos: List<String> = emptyList(),
+    val repoLinks: List<RepoLink> = emptyList(),
+    val active: Boolean = true,
+) {
+    val repoList: List<String>
+        get() = repos.ifEmpty { listOfNotNull(repo.takeIf { it.isNotBlank() }) }
+
+    /** 兼容旧数据：没有 repoLinks 时用 repo/repos/branch 还原。 */
+    val links: List<RepoLink>
+        get() = repoLinks.ifEmpty {
+            repoList.mapIndexed { index, repoName ->
+                RepoLink(repoName, if (index == 0) branch else "")
+            }
+        }
+}
+
+@Serializable
+data class ConversationProjectBinding(
+    val conversationId: String,
+    val projectIds: List<String> = emptyList(),
+    val primaryProjectId: String? = null,
 )
 
 @Serializable

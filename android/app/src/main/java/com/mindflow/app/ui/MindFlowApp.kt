@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -100,6 +99,7 @@ import com.mindflow.app.ui.screens.LoginScreen
 import com.mindflow.app.ui.screens.MessagesScreen
 import com.mindflow.app.ui.screens.ProfileScreen
 import com.mindflow.app.ui.screens.PrivacyScreen
+import com.mindflow.app.ui.screens.ProjectDetailScreen
 import com.mindflow.app.ui.screens.ProjectsScreen
 import com.mindflow.app.ui.screens.SettingsScreen
 import com.mindflow.app.ui.screens.TaskDetailScreen
@@ -127,6 +127,7 @@ object Routes {
 
     const val TASK_DETAIL = "task/{taskId}"
     const val PROJECTS = "projects"
+    const val PROJECT_DETAIL = "project/{projectId}"
     const val CONNECTIONS = "connections"
     const val DWS = "dws"
     const val APPROVALS = "approvals"
@@ -141,6 +142,8 @@ object Routes {
 
     val backRoutes = setOf(
         TASK_DETAIL,
+        PROJECT_DETAIL,
+        DWS,
         SETTINGS,
         PRIVACY,
         PROFILE,
@@ -152,6 +155,7 @@ object Routes {
     )
 
     fun taskDetail(taskId: String) = "task/$taskId"
+    fun projectDetail(projectId: String) = "project/$projectId"
 }
 
 private data class DrawerEntry(
@@ -169,7 +173,6 @@ private val drawerGroups = listOf(
         DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
     ),
     "运行与连接" to listOf(
-        DrawerEntry(Routes.DWS, "钉钉 DWS 采集", Icons.Outlined.Sync),
         DrawerEntry(Routes.APPROVALS, "待你决定（演示）", Icons.Outlined.VerifiedUser),
         DrawerEntry(Routes.EXECUTION, "执行跟踪（演示）", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核（演示）", Icons.Outlined.CheckCircle),
@@ -339,6 +342,14 @@ private fun MindFlowContent() {
                     )
                 }
                 composable(Routes.PROJECTS) { ProjectsScreen(viewModel = viewModel) }
+                composable(Routes.PROJECT_DETAIL) { entry ->
+                    ProjectDetailScreen(
+                        projectId = entry.arguments?.getString("projectId").orEmpty(),
+                        viewModel = viewModel,
+                        onOpenTask = openTask,
+                        onDeleted = { navController.popBackStack() },
+                    )
+                }
                 composable(Routes.CONNECTIONS) { DevicesScreen(viewModel = viewModel) }
                 composable(Routes.DWS) { DwsSyncScreen(viewModel = viewModel) }
                 composable(Routes.APPROVALS) { ApprovalsScreen(viewModel = viewModel, onOpenTask = openTask) }
@@ -701,8 +712,9 @@ private fun titleFor(route: String): String = when (route) {
     Routes.PROFILE -> "账号管理"
     Routes.TASK_DETAIL -> "待办详情"
     Routes.PROJECTS -> "项目管理"
+    Routes.PROJECT_DETAIL -> "项目详情"
     Routes.CONNECTIONS -> "连接管理"
-    Routes.DWS -> "钉钉 DWS 采集"
+    Routes.DWS -> "钉钉消息采集"
     Routes.APPROVALS -> "待你决定（演示）"
     Routes.EXECUTION -> "执行跟踪（演示）"
     Routes.DELIVERY -> "结果审核（演示）"

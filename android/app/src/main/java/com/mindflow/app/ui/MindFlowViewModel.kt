@@ -300,6 +300,31 @@ class MindFlowViewModel(application: Application) : AndroidViewModel(application
     val events = repository.events
     val memories = repository.memories
     val devices = repository.devices
+    val projects = repository.projects
+    val conversationBindings = repository.conversationBindings
+
+    fun createProject(
+        name: String,
+        repoLinks: List<com.mindflow.app.data.model.RepoLink>,
+        keywords: List<String>,
+        active: Boolean,
+    ) {
+        viewModelScope.launch { repository.createProject(name, repoLinks, keywords, active) }
+    }
+
+    fun updateProject(project: com.mindflow.app.data.model.Project) {
+        viewModelScope.launch { repository.updateProject(project) }
+    }
+
+    fun deleteProject(projectId: String) {
+        viewModelScope.launch { repository.deleteProject(projectId) }
+    }
+
+    fun setConversationProjects(conversationId: String, projectIds: List<String>, primaryProjectId: String?) {
+        viewModelScope.launch {
+            repository.setConversationProjects(conversationId, projectIds, primaryProjectId)
+        }
+    }
 
     val session = repository.session
     val authBusy = repository.authBusy
@@ -380,9 +405,16 @@ class MindFlowViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.retryTask(taskId) }
     }
 
-    fun addTask(title: String, onCreated: (String) -> Unit) {
+    fun addTask(
+        title: String,
+        description: String = "",
+        project: com.mindflow.app.data.model.Project? = null,
+        priority: com.mindflow.app.data.model.Priority = com.mindflow.app.data.model.Priority.P2,
+        dueAt: String? = null,
+        onCreated: (String) -> Unit,
+    ) {
         viewModelScope.launch {
-            val id = repository.addTask(title)
+            val id = repository.addTask(title, description, project, priority, dueAt)
             onCreated(id)
         }
     }

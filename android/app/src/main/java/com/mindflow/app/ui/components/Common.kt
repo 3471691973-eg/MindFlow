@@ -61,6 +61,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,9 +100,22 @@ fun MindFlowCard(
         listOf(Color.Transparent, Color.Transparent),
     )
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val cardScale by animateFloatAsState(
+            targetValue = if (pressed) 0.98f else 1f,
+            animationSpec = tween(durationMillis = 120),
+            label = "cardPress",
+        )
         Card(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
+            interactionSource = interactionSource,
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = cardScale
+                    scaleY = cardScale
+                },
             shape = shape,
             colors = colors,
             border = border,
@@ -154,16 +172,20 @@ fun MindFlowCard(
 fun GlassOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, Color(0xFF93A6A1).copy(alpha = 0.65f)),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.White.copy(alpha = 0.55f),
             contentColor = MindFlowText,
+            disabledContainerColor = Color.White.copy(alpha = 0.25f),
+            disabledContentColor = MindFlowTextTertiary,
         ),
         content = content,
     )
@@ -338,7 +360,20 @@ fun TaskListItem(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusChip(task.status)
-            Spacer(Modifier.weight(1f))
+            if (task.project.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    task.project,
+                    fontSize = 12.sp,
+                    color = MindFlowTextTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 timeAgo(task.updatedAt),
                 fontSize = 12.sp,

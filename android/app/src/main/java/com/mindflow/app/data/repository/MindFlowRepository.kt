@@ -55,6 +55,8 @@ class MindFlowRepository(
     private val _events = MutableStateFlow(MockData.events)
     private val _memories = MutableStateFlow<List<MemoryItem>>(emptyList())
     private val _devices = MutableStateFlow(MockData.devices)
+    private val _projects = MutableStateFlow(defaultProjects())
+    private val _conversationBindings = MutableStateFlow<List<ConversationProjectBinding>>(emptyList())
 
     private val _session = MutableStateFlow<SessionState>(SessionState.Checking)
     private val _authBusy = MutableStateFlow(false)
@@ -78,6 +80,9 @@ class MindFlowRepository(
     val events: StateFlow<List<EventItem>> = _events.asStateFlow()
     val memories: StateFlow<List<MemoryItem>> = _memories.asStateFlow()
     val devices: StateFlow<List<DeviceInfo>> = _devices.asStateFlow()
+    val projects: StateFlow<List<Project>> = _projects.asStateFlow()
+    val conversationBindings: StateFlow<List<ConversationProjectBinding>> =
+        _conversationBindings.asStateFlow()
 
     val session: StateFlow<SessionState> = _session.asStateFlow()
     val authBusy: StateFlow<Boolean> = _authBusy.asStateFlow()
@@ -125,6 +130,112 @@ class MindFlowRepository(
         } else {
             persistEvents()
         }
+
+        val cachedProjects = dao.getByKind(KIND_PROJECT).mapNotNull { row ->
+            runCatching { json.decodeFromString(Project.serializer(), row.payload) }.getOrNull()
+        }
+        if (cachedProjects.isNotEmpty()) {
+            _projects.value = cachedProjects.map { project ->
+                val links = project.links
+                project.copy(
+                    repos = links.map { it.repo },
+                    repoLinks = links,
+                )
+            }
+        } else {
+            persistProjects()
+        }
+
+        val cachedBindings = dao.getByKind(KIND_BINDING).mapNotNull { row ->
+            runCatching {
+                json.decodeFromString(ConversationProjectBinding.serializer(), row.payload)
+            }.getOrNull()
+        }
+        _conversationBindings.value = cachedBindings
+    }
+
+    // ---------------------------------------------------------------
+    // 项目与会话项目绑定（当前为本地数据，后端项目接口尚未接入）
+    // ---------------------------------------------------------------
+
+    suspend fun createProject(
+        name: String,
+        repoLinks: List<RepoLink>,
+        keywords: List<String>,
+        active: Boolean,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val validLinks = repoLinks
+            .map { RepoLink(it.repo.trim(), it.branch.trim()) }
+            .filter { it.repo.isNotEmpty() }
+            .distinctBy { it.repo }
+        val project = Project(
+            id = "proj-${UUID.randomUUID().toString().take(8)}",
+            name = trimmed,
+            repo = validLinks.firstOrNull()?.repo.orEmpty(),
+            stack = keywords.take(3),
+            branch = validLinks.firstOrNull()?.branch.orEmpty(),
+            progress = 0,
+            lastWorked = nowIso(),
+            keywords = keywords,
+            repos = validLinks.map { it.repo },
+            repoLinks = validLinks,
+            active = active,
+        )
+        _projects.update { listOf(project) + it }
+        persistProjects()
+    }
+
+    suspend fun updateProject(updated: Project) {
+        if (updated.name.isBlank()) return
+        _projects.update { list ->
+            list.map { if (it.id == updated.id) updated else it }
+        }
+        persistProjects()
+    }
+
+    suspend fun deleteProject(projectId: String) {
+        _projects.update { list -> list.filterNot { it.id == projectId } }
+        _conversationBindings.update { bindings ->
+            bindings.mapNotNull { binding ->
+                val remaining = binding.projectIds.filterNot { it == projectId }
+                when {
+                    remaining.isEmpty() -> null
+                    remaining == binding.projectIds -> binding
+                    else -> binding.copy(
+                        projectIds = remaining,
+                        primaryProjectId = binding.primaryProjectId
+                            ?.takeIf { it != projectId }
+                            ?: remaining.firstOrNull(),
+                    )
+                }
+            }
+        }
+        persistProjects()
+        persistBindings()
+    }
+
+    suspend fun setConversationProjects(
+        conversationId: String,
+        projectIds: List<String>,
+        primaryProjectId: String?,
+    ) {
+        val validIds = projectIds.distinct().filter { id -> _projects.value.any { it.id == id } }
+        val primary = primaryProjectId?.takeIf { it in validIds } ?: validIds.firstOrNull()
+        _conversationBindings.update { bindings ->
+            val others = bindings.filterNot { it.conversationId == conversationId }
+            if (validIds.isEmpty()) {
+                others
+            } else {
+                others + ConversationProjectBinding(
+                    conversationId = conversationId,
+                    projectIds = validIds,
+                    primaryProjectId = primary,
+                )
+            }
+        }
+        persistBindings()
     }
 
     // ---------------------------------------------------------------
@@ -632,27 +743,41 @@ class MindFlowRepository(
     // 手动任务
     // ---------------------------------------------------------------
 
-    suspend fun addTask(title: String): String {
+    suspend fun addTask(
+        title: String,
+        description: String = "",
+        project: Project? = null,
+        priority: Priority = Priority.P2,
+        dueAt: String? = null,
+    ): String {
         val now = nowIso()
         val taskId = nextTaskId()
+        val summary = description.trim().ifBlank { "手动创建的任务，等待补充描述与上下文。" }
+        val projectName = project?.name.orEmpty()
         val task = Task(
             id = taskId,
             title = title.ifBlank { "未命名任务" },
-            summary = "手动创建的任务，等待补充描述与上下文。",
-            project = "Aurora 支付平台",
-            repo = "lin/aurora-pay",
+            summary = summary,
+            project = projectName,
+            repo = project?.repoList?.firstOrNull().orEmpty(),
             status = TaskStatus.RECEIVED,
-            priority = Priority.P2,
+            priority = priority,
             risk = RiskLevel.LOW,
             source = SourceType.USER,
             sourceLabel = "用户手动创建",
             sourceDetail = "来自手机端新任务入口",
             createdAt = now,
             updatedAt = now,
+            dueAt = dueAt,
             targetDevice = "Windows Worker",
             permissions = defaultPermissions(),
             timeline = listOf(
-                newTimeline("林深", "创建任务", "手动创建，等待补充描述与上下文", "info"),
+                newTimeline(
+                    "林深",
+                    "创建任务",
+                    if (projectName.isNotBlank()) "手动创建，归属项目：$projectName" else "手动创建，等待补充描述与上下文",
+                    "info",
+                ),
             ),
         )
         _tasks.update { listOf(task) + it }
@@ -847,6 +972,33 @@ class MindFlowRepository(
         )
     }
 
+    private suspend fun persistProjects() {
+        val now = System.currentTimeMillis()
+        val existingIds = dao.getByKind(KIND_PROJECT).map { it.id }.toSet()
+        val currentIds = _projects.value.map { it.id }.toSet()
+        existingIds.filterNot { it in currentIds }.forEach { dao.delete(KIND_PROJECT, it) }
+        dao.upsertAll(
+            _projects.value.map {
+                CachedItemEntity(KIND_PROJECT, it.id, json.encodeToString(Project.serializer(), it), now)
+            },
+        )
+    }
+
+    private suspend fun persistBindings() {
+        val now = System.currentTimeMillis()
+        dao.clearKind(KIND_BINDING)
+        dao.upsertAll(
+            _conversationBindings.value.map {
+                CachedItemEntity(
+                    KIND_BINDING,
+                    it.conversationId,
+                    json.encodeToString(ConversationProjectBinding.serializer(), it),
+                    now,
+                )
+            },
+        )
+    }
+
     // ---------------------------------------------------------------
     // 映射
     // ---------------------------------------------------------------
@@ -938,10 +1090,34 @@ class MindFlowRepository(
 
     private fun nowIso(): String = Instant.now().toString()
 
+    private fun defaultProjects(): List<Project> = listOf(
+        MockData.project.copy(
+            keywords = listOf("Aurora", "支付", "退款"),
+            repos = listOf("lin/aurora-pay"),
+            repoLinks = listOf(RepoLink("lin/aurora-pay", "feat/refund-partial")),
+            active = true,
+        ),
+        Project(
+            id = "nebula",
+            name = "Nebula 文档站",
+            repo = "lin/nebula-docs",
+            stack = listOf("React", "Vite", "MDX"),
+            branch = "main",
+            progress = 0,
+            lastWorked = nowIso(),
+            keywords = listOf("Nebula", "文档", "docs"),
+            repos = listOf("lin/nebula-docs"),
+            repoLinks = listOf(RepoLink("lin/nebula-docs", "main")),
+            active = false,
+        ),
+    )
+
     companion object {
         private const val TICK_MILLIS = 3_500L
         private const val KIND_TASK = "task"
         private const val KIND_EVENT = "event"
+        private const val KIND_PROJECT = "project"
+        private const val KIND_BINDING = "project_binding"
         private const val ROLE_USER = "user"
         private const val ROLE_ASSISTANT = "assistant"
 

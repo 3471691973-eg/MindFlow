@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -134,6 +135,10 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
             MindFlowCard {
                 MenuRow(Icons.Outlined.Link, "连接管理", "通知授权、钉钉、飞书与同步状态") {
                     onNavigate(Routes.CONNECTIONS)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.Sync, "钉钉消息采集", "选择群聊自动同步，识别任务与重要信息") {
+                    onNavigate(Routes.DWS)
                 }
                 MenuDivider()
                 MenuRow(Icons.Outlined.Notifications, "通知设置", "前往系统设置管理消息提醒") {
