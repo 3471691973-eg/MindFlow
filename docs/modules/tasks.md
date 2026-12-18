@@ -1,8 +1,8 @@
 # 模块：任务提取与任务管理
 
-> 状态：开发中（后端候选提取 + 任务 API 已实现并测试；Android 任务页面未开始）
+> 状态：已测试（后端任务 API + 候选生命周期 + Android 任务页后端数据源真机手工验证）
 > 优先级：P0
-> 最后更新：2026-12-14
+> 最后更新：2026-12-15（M7.1）
 > 相关：[API §10.7/§11](../api/API_CONVENTIONS.md) · [数据库 §5.9](../database/DATABASE.md) · [消息模块](external-messages.md)
 
 ## 1. 模块目标
@@ -16,11 +16,12 @@
 - 后端从 `message_insights(kind=task)` 生成 `suggested` 任务。
 - 任务列表筛选（状态、优先级、截止时间、来源消息、搜索、排序）。
 - 手动创建（`client_request_id` 幂等）、详情、编辑、确认、完成、取消、软删除。
+- M7 任务候选 (`task_candidates`)：create/update/complete/cancel；采纳（可修改）后创建/更新正式任务；用户反馈与忽略抑制；任务新增 `project_id/assignee_type/assignee_name/due_expression/due_precision` 字段；`GET /tasks/?project_id=` 筛选。
 - 用户隔离：所有查询按当前用户，跨用户 404。
 
 ### 2.2 不包含
 
-- Android 任务列表/详情/编辑页面（未开始）。
+- Android 任务完整列表/详情/编辑页面（当前仅在任务页展示后端 AI 任务列表，本地演示任务仍保留；真机未验证）。
 - 任务提醒、重复任务、子任务、日历同步（P1）。
 - AI 自动创建 `todo` 或自动完成（禁止）。
 
@@ -58,7 +59,9 @@
 | DELETE | `/api/v1/tasks/{id}` | 软删除 | 已实现 |
 | POST | `/api/v1/tasks/{id}/confirm` | `suggested → todo` | 已实现 |
 | POST | `/api/v1/tasks/{id}/complete` | `todo/doing → done` | 已实现 |
-| GET/POST | `/api/v1/messages/insights...` | 候选列出/确认/忽略 | 已实现 |
+| GET/POST | `/api/v1/messages/insights...` | 旧单消息候选列出/确认/忽略 | 已实现 |
+| GET/POST | `/api/v1/messages/task-candidates...` | M7 上下文任务候选列表/详情/修改/采纳/忽略 | 已实现 |
+| GET | `/api/v1/messages/feedback` | 采纳/修改/忽略反馈历史 | 已实现 |
 
 ## 6. 核心业务流程
 
@@ -153,3 +156,12 @@ sequenceDiagram
 - [ ] 单元/接口/真机测试有结果（真机未执行）
 - [x] 已知问题已记录
 - [x] 模块索引状态已更新
+
+
+---
+
+## 16. M7.1 数据源统一与真机验证（2026-12-15）
+
+- Android `TasksScreen` 已完全改为后端正式任务：列表/状态筛选/刷新/新建/详情/证据（`GET /tasks/{id}/evidence`）/开始/暂停/完成/取消；移除本地演示任务混入；真机验证任务列表、详情、证据与完成状态流转，前后端状态一致。
+- `TaskSerializer` 新增 `project_name`；新增 `TaskEvidenceView` 与 `ResponseSerializer`；OpenAPI 快照已更新。
+- 真机验证与遗留演示页标记见 [M7.1 验收报告](../integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md)。

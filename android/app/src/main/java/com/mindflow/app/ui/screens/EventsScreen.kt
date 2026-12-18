@@ -93,6 +93,17 @@ fun MessagesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
+            Text(
+                "本地演示数据：本页事件来自 App 内置示例/本地通知演示，不代表 MindFlow 后端的真实消息。真实消息与 AI 分析结果请查看智能工作台或钉钉 DWS 采集。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MindFlowTextTertiary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MindFlowSurface, RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+            )
+        }
+        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 Box(

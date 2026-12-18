@@ -50,6 +50,16 @@
 | `integrations/DWS_DEPENDENCY_LICENSE_AUDIT.md` | DWS 依赖与许可证初版审计 | 初版（未完整 SPDX） |
 | `integrations/DWS_ANDROID_MIGRATION_REPORT.md` | DWS Android 迁移与消息采集纵切面实施报告 | 部分完成（Native DWS Runtime 已验证；真实钉钉未授权） |
 | `integrations/DWS_FULL_IMPLEMENTATION_REPORT.md` | DWS-M1–M6 完整实施报告（含命令、证据、阻塞项） | 部分完成（后端/Android 编译与单测通过；真实钉钉/SafeChat/AAR-JNI 受阻） |
+| `integrations/M7_AI_CONTEXT_INTELLIGENCE_IMPLEMENTATION_REPORT.md` | M7 多消息上下文 AI 理解与智能工作台完整实施报告 | 已测试（后端 Mock + 隔离 PostgreSQL；Android 编译/JVM 单测；真实 DeepSeek/真机未验证） |
+| `integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md` | M7.1 真实环境联调、质量修复与产品一致性验收报告 | 有条件通过（真实 DeepSeek/真机/迁移/OpenAPI/Wrapper 已验证；真实钉钉 AI 端到端 BLOCKED） |
+| `integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md` | M7.2 会话级授权、真实业务闭环与自动化质量验收报告 | 有条件通过（后端/Android 自动化、真实 DeepSeek 评估、隔离迁移验证；真实钉钉端到端与真机重装 BLOCKED） |
+| `integrations/M7_3_ENVIRONMENT_READINESS_REPORT.md` | M7.3 环境核对与验收环境准备 | 已核对（自动化/隔离环境就绪；真实 E2E 需用户授权） |
+| `integrations/M7_3_REAL_DINGTALK_E2E_REPORT.md` | M7.3 真实钉钉业务闭环验证 | BLOCKED（无用户指定的测试会话及真实数据发送 DeepSeek 授权；未使用真实聊天） |
+| `integrations/M7_3_AUTHORIZATION_SECURITY_REPORT.md` | M7.3 会话授权与权限边界专项验证 | SECURITY_VERIFIED（自动化与隔离 PostgreSQL 并发测试；新增行锁修复） |
+| `deployment/M7_3_BACKEND_DEPLOYMENT_READINESS_REPORT.md` | M7.3 数据库迁移只读审查与后端部署准备 | 已准备（开发库未迁移；4C4GB 理论可行未实测） |
+| `release/M7_3_ANDROID_RELEASE_CANDIDATE_REPORT.md` | M7.3 Android 发布候选构建与真机验证报告 | 构建成功（Release 未签名/占位 HTTPS）；真机覆盖安装被设备拒绝 BLOCKED |
+| `release/M7_3_RELEASE_NOTES.md` | M7.3 发布候选 Release Notes | 发布候选 `0.9.3-rc.1` |
+| `release/M7_3_FINAL_ACCEPTANCE_REPORT.md` | M7.3 真实业务验收与发布候选最终报告 | 有条件通过（自动化/构建/审查通过；真实钉钉 E2E 与真机重装 BLOCKED；开发库未迁移） |
 | `MEMORY_E2E_AUDIT.md` | 真实环境代码审计、缺陷与修复 | 已完成 |
 | `MEMORY_E2E_TEST_REPORT.md` | 真实 PostgreSQL/Qdrant/ONNX 端到端测试 | 已测试（真实基础设施工况） |
 | `MEMORY_PERFORMANCE_REPORT.md` | 延迟、内存、4GB 容量规划 | 已测试（开发机） |
@@ -61,6 +71,34 @@
 | `modules/auth.md` | M1 用户认证实现记录 | 已测试（后端）；Android 登录页已实现（未联调） |
 | `modules/ai-chat.md` | M1 AI 对话实现记录 | 已测试（后端 Mock）；Android 对话页已接入（未联调） |
 | `modules/memory.md` | 长期记忆（自动写入 / Dreaming / 向量混合检索） | 已测试（后端 Mock + 真实 Qdrant/ONNX；Android 记忆页已接入，未联调） |
+| `modules/ai-intelligence.md` | M7 多消息上下文理解、证据、任务候选与智能工作台 | 已测试（后端 Mock + 隔离 PostgreSQL；Android 编译/JVM 单测；真实模型/真机未验证） |
+| `modules/projects.md` | 最小项目模型与项目动态 | 已测试（后端；Android 工作台展示） |
+| `modules/conversation-authorization.md` | M7.2 会话级三层授权、Outbox/AnalysisRun 门禁、审计 | 已测试（后端/Android 自动化；隔离迁移；真实钉钉闭环 BLOCKED） |
+| `architecture/CONVERSATION_AUTHORIZATION.md` | 会话级授权架构与服务端/客户端强制点 | 已设计并实现 |
+| `development/M7_2_DEPLOYMENT_AND_MIGRATION_PREP.md` | M7.2 迁移预检、回滚与 4C4GB 部署准备 | 已准备（开发库未迁移） |
+| `agent/M8_IMPLEMENTATION_BASELINE.md` | M8 实施基线（架构/复用/边界） | 已核对 |
+| `agent/M8_ARCHITECTURE.md` | M8 Agent 架构（Runtime/Planner/Policy/Tools/Worker/Android） | 已实现并测试 |
+| `agent/M8_API_DESIGN.md` | M8 Agent API 设计（Runs/Approvals/Tools/Grants/Policy/Triggers） | 已实现（OpenAPI 0 errors/10 warnings） |
+| `agent/M8_DATABASE_DESIGN.md` | M8 Agent 12 张表与迁移/隔离验证 | 已生成（开发库未迁移，待 9 项） |
+| `agent/M8_SECURITY_MODEL.md` | M8 授权/风险/审批/工具安全/隔离限制 | 自动化验证通过；非容器沙箱已声明 |
+| `agent/M8_TOOL_CATALOG.md` | 25 个内置工具清单与范围/验证规则 | 已实现并测试 |
+| `agent/M8_USER_GUIDE.md` | M8 后端/Worker/Android/权限/审批/停止/评测操作指南 | 已编写 |
+| `agent/M8_KNOWN_ISSUES.md` | M8 已知问题与限制 | 已记录 |
+| `agent/M8_0_AGENT_FOUNDATION_REPORT.md` | M8.0 Agent 基础架构与安全底座报告 | 已测试（隔离 PostgreSQL） |
+| `agent/M8_1_PLANNER_REPORT.md` | M8.1 Planner/Context/Validator 报告 | 已测试（Fake + 真实 DeepSeek 4/4） |
+| `agent/M8_2_TOOL_EXECUTION_REPORT.md` | M8.2 工具注册中心与安全执行报告 | 已测试（真实工具/安全边界） |
+| `agent/M8_3_AUTONOMOUS_RUNTIME_REPORT.md` | M8.3 自主运行循环/审批/恢复/触发报告 | 已测试（场景一~四） |
+| `agent/M8_4_ANDROID_AGENT_CENTER_REPORT.md` | M8.4 Android Agent Center 报告 | 已测试（8 Repository + 15 Compose UI） |
+| `agent/M8_5_FINAL_ACCEPTANCE_REPORT.md` | M8 最终验收报告 | 有条件通过（真实钉钉 E2E/真机/开发库迁移 BLOCKED） |
+| `agent/M8_6_BASELINE_AUDIT.md` | M8.6 基线复核与风险盘点 | 已核对（当前 303 后端/71 Android 基线） |
+| `agent/M8_6_EXECUTION_SECURITY_REPORT.md` | M8.6 执行安全加固报告 | PASS（自动化安全验证；非完整 OS 沙箱边界已声明） |
+| `agent/M8_6_WORKER_RELIABILITY_REPORT.md` | M8.6 Worker 稳定性与并发验证 | PASS（并发/崩溃窗口/租约/fencing/取消） |
+| `agent/M8_6_AGENT_EVALUATION_REPORT.md` | M8.6 Agent 评测扩展报告 | PASS（Fake 42/42；真实 DeepSeek 5/5） |
+| `agent/M8_6_DATABASE_MIGRATION_READINESS.md` | M8.6 迁移准备与隔离演练 | 隔离演练 PASS；开发库迁移 BLOCKED（10 pending，缺 pg_dump） |
+| `agent/M8_6_ANDROID_READINESS_REPORT.md` | M8.6 Android 真机验收准备 | 自动化/构建 PASS（71 tests）；真机安装 BLOCKED 待批准 |
+| `agent/M8_6_DINGTALK_AGENT_E2E_REPORT.md` | M8.6 钉钉→Agent E2E 准备 | 合成消息 E2E PASS；真实钉钉 BLOCKED |
+| `agent/M8_6_DEPLOYMENT_READINESS_REPORT.md` | M8.6 部署与发布准备 | PASS（配置/方案/模板）；生产部署 BLOCKED |
+| `agent/M8_6_FINAL_ACCEPTANCE_REPORT.md` | M8.6 最终验收报告 | 有条件通过（真实钉钉/真机/开发库迁移/生产部署 BLOCKED） |
 | `decisions/0007-memory-automation-and-vector-recall.md` | 记忆自动化与向量召回决策 | 已确定 |
 | `decisions/0008-android-first-message-collection.md` | Android 手机作为消息采集入口；PC/Windows 仅开发 | 已被 ADR-0009 部分修订 |
 | `decisions/0009-dws-as-dingtalk-collection-core.md` | DWS 作为钉钉采集核心；Android 真实 DWS Runtime 桥已运行 | 已确定（DWS 核心）/ 部分完成（Android 路线） |

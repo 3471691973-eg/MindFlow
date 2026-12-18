@@ -123,6 +123,16 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 | `SYNC_NOT_FOUND` | 404 | 同步记录不存在 | — |
 | `CONFLICT` | 409 | 唯一约束冲突（非幂等场景） | 提示并刷新 |
 | `TASK_STATE_INVALID` | 409 | 任务状态不允许该操作 | 刷新任务 |
+| `PROJECT_NOT_FOUND` | 404 | 项目不存在或不属于当前用户 | 返回项目列表 |
+| `ANALYSIS_RUN_NOT_FOUND` | 404 | 分析任务不存在或不属于当前用户 | 刷新分析记录 |
+| `ANALYSIS_RUN_STATE_INVALID` | 409 | 分析任务状态不允许该操作（如重试进行中/已成功任务） | 刷新状态 |
+| `AI_INSIGHT_NOT_FOUND` | 404 | AI 洞察不存在或不属于当前用户 | 返回工作台 |
+| `TASK_CANDIDATE_NOT_FOUND` | 404 | 任务候选不存在或不属于当前用户 | 返回候选列表 |
+| `TASK_CANDIDATE_STATE_INVALID` | 409 | 任务候选状态不允许该操作 | 刷新候选 |
+| `AUTHORIZATION_NOT_FOUND` | 404 | 会话授权不存在或不属于当前用户 | 返回会话授权列表 |
+| `CONVERSATION_UNAUTHORIZED` | 200 item rejected / 403 | 会话未授权上传（ingest 单条 `status=rejected, error_code=CONVERSATION_UNAUTHORIZED`）或未授权触发分析 | 先授权会话并开启对应权限 |
+| `CONVERSATION_PERMISSION_DENIED` | 403 | 会话未授权/暂停/撤销/不可用，或缺少对应层权限 | 引导用户授权/开启采集或上传或 AI 权限 |
+| `CONVERSATION_STATE_INVALID` | 409 | 会话授权状态不允许该操作（如未授权时暂停/修改权限） | 刷新会话授权 |
 | `MEMORY_DISABLED` | 409 | 记忆已关闭 | 切换 normal |
 | `MEMORY_READONLY` | 409 | 记忆只读 | 切换 normal |
 | `MEMORY_DUPLICATE` | 409 | 已存在相同/近似记忆 | 修改原记忆 |
@@ -271,6 +281,26 @@ POST /api/v1/auth/logout/     # 仅凭请求体中的 refresh 吊销，不要求
 | POST | `/messages/sync-records` | 客户端同步记录 | P0（已实现） |
 | GET | `/messages/sync-records/{id}` | 同步记录详情 | P0（已实现） |
 | GET | `/messages/insights` | AI 消息候选（任务/重要/记忆/项目） | P0（已实现） |
+| GET/POST | `/messages/analysis-runs` | M7 分析任务列表 / 触发 | M7（已实现） |
+| GET | `/messages/analysis-runs/{id}` | M7 分析任务详情 | M7（已实现） |
+| POST | `/messages/analysis-runs/{id}/retry` | 重试失败分析任务 | M7（已实现） |
+| GET | `/messages/analysis-status` | 指定会话分析状态 | M7（已实现） |
+| GET | `/messages/analysis-contexts` | 会话上下文/分析开关列表 | M7（已实现） |
+| GET/PATCH | `/messages/analysis-contexts/{id}` | 上下文详情 / 开启或排除会话分析 | M7（已实现） |
+| GET | `/messages/intelligence/overview` | 智能工作台今日摘要/重要信息/风险/候选/项目/分析记录 | M7（已实现） |
+| GET | `/messages/intelligence/insights` | 上下文级 AI 洞察列表 | M7（已实现） |
+| GET | `/messages/intelligence/insights/{id}` | AI 洞察详情（含证据与反馈） | M7（已实现） |
+| GET | `/messages/intelligence/insights/{id}/evidence` | AI 洞察证据消息列表 | M7（已实现） |
+| POST | `/messages/intelligence/insights/{id}/confirm\|ignore` | 确认/忽略 AI 洞察 | M7（已实现） |
+| GET | `/messages/intelligence/project-feed` | 项目动态（洞察/候选/任务/证据） | M7（已实现） |
+| GET | `/messages/task-candidates` | 任务候选列表 | M7（已实现） |
+| GET/PATCH | `/messages/task-candidates/{id}` | 任务候选详情 / 修改待确认候选 | M7（已实现） |
+| GET | `/messages/task-candidates/{id}/evidence` | 候选证据消息列表 | M7（已实现） |
+| POST | `/messages/task-candidates/{id}/accept` | 采纳任务候选（可带修改字段） | M7（已实现） |
+| POST | `/messages/task-candidates/{id}/ignore` | 忽略任务候选并抑制重复推荐 | M7（已实现） |
+| GET | `/messages/feedback` | 用户采纳/修改/忽略反馈历史 | M7（已实现） |
+| GET/POST | `/projects/` | 项目列表 / 创建 | M7（已实现） |
+| GET/PATCH/DELETE | `/projects/{id}/` | 项目详情 / 修改 / 软删除 | M7（已实现） |
 | POST | `/messages/insights/{id}/confirm` | 确认候选（生成任务或记忆） | P0（已实现） |
 | POST | `/messages/insights/{id}/ignore` | 忽略候选 | P0（已实现） |
 | POST | `/messages/sync` | 触发平台增量同步 | P1（未实现） |
@@ -856,6 +886,12 @@ Android DWS 适配层在历史同步/实时订阅后上报同步状态，服务�
   "due_at": "2026-12-11T02:00:00Z",
   "source": "ai_extraction",
   "source_message_id": 1024,
+  "project_id": 3,
+  "project_name": "Aurora 支付平台",
+  "due_expression": "明天上午 10 点",
+  "due_precision": "relative",
+  "assignee_type": "current_user",
+  "assignee_name": null,
   "ai_generated": true,
   "confidence": 0.82,
   "completed_at": null,
@@ -864,7 +900,9 @@ Android DWS 适配层在历史同步/实时订阅后上报同步状态，服务�
 }
 ```
 
-> 已实现响应字段：`id/title/description/status/priority/due_at/source/source_message_id/ai_generated/confidence/completed_at/created_at/updated_at`。
+> 已实现响应字段：`id/title/description/status/priority/due_at/due_expression/due_precision/assignee_type/assignee_name/project_id/project_name/source/source_message_id/ai_generated/confidence/completed_at/created_at/updated_at`。
+>
+> **M7.1 新增**：`GET /tasks/{id}/evidence` 返回 `{"task_id": 300, "messages": [ExternalMessage...]}`（包含采纳候选时的证据引用消息及 `source_message_id` 指向的消息，按当前用户隔离；跨用户 `404 TASK_NOT_FOUND`）。
 
 ### 11.2 状态机
 
@@ -1451,3 +1489,309 @@ MVP 只支持文本分享。引入图片/文件时遵循：
 - [ ] Android DTO、Repository、UI 是否同步？
 - [ ] 示例 JSON 是否更新？
 - [ ] 模块文档与路线图是否更新？
+
+
+---
+
+## 17. M7 AI 上下文智能接口
+
+> 实现状态：后端已实现并测试（MOCK_TESTED）；真实 DeepSeek / 真实钉钉联调未验证。所有接口认证、按当前用户隔离，跨用户返回 404。
+
+### 17.1 消息上报扩展字段
+
+`POST /messages/ingest` 的 item 新增可选字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `sent_at` | RFC 3339 | 平台消息发送时间；同时保留 `received_at`（采集/接收时间）与 `created_at`（入库时间） |
+| `is_edited` / `edited_at` | bool / RFC 3339 | 编辑标记；重复上报且内容变化时更新原文并重新排队分析 |
+| `is_recalled` / `recalled_at` | bool / RFC 3339 | 撤回标记；原始记录保留，分析时标记 `ai_status=skipped`、`filter_reason=recalled` |
+
+`GET /messages/{id}` 与列表额外返回 `sent_at`、`is_edited`、`edited_at`、`is_recalled`、`recalled_at`、`filter_reason`。
+
+### 17.2 分析任务（异步、可重试）
+
+分析由消息入库自动排队（不阻塞入库，不调用模型），也可手动触发。状态机：
+
+```text
+pending -> processing -> succeeded
+                     -> retry_waiting -> processing
+                     -> failed（达到 max_attempts；可 POST retry）
+```
+
+`GET /messages/analysis-runs?status=&conversation_id=&source=`：分页列表。
+
+`POST /messages/analysis-runs`：
+
+```json
+{
+  "conversation_id": "cid-1",
+  "source": "dingtalk",
+  "force": false
+}
+```
+
+- 同一会话只允许一个 `pending/processing/retry_waiting` 活跃任务；重复触发返回同一任务。
+- 响应 `202`：`{"scheduled": 1, "runs": [AnalysisRun]}`；无待分析消息时 `scheduled=0`。
+- `GET /messages/analysis-runs/{id}`：返回任务状态、尝试次数、`error_code/error_message`、`model`、`prompt_name/prompt_version`、token 用量、`result_summary`。
+
+`POST /messages/analysis-runs/{id}/retry`：仅 `failed` 允许；进行中/成功返回 `409 ANALYSIS_RUN_STATE_INVALID`。
+
+`GET /messages/analysis-status?conversation_id=cid-1&source=dingtalk`：
+
+```json
+{
+  "context": { "...ConversationContext..." },
+  "latest_run": { "...AnalysisRun..." },
+  "recent_runs": []
+}
+```
+
+### 17.3 会话上下文与排除
+
+`ConversationContext` 包含：`conversation_id`、`source`、`analysis_enabled`、`context_version`、`pending_analysis`、`pending_message_count`、`last_analyzed_message_id`、`last_analyzed_at`、`summary`、`summary_evidence_ids`。
+
+- `GET /messages/analysis-contexts?source=&analysis_enabled=`
+- `GET /messages/analysis-contexts/{id}`
+- `PATCH /messages/analysis-contexts/{id}`：`{"analysis_enabled": false}` 排除该会话；重新启用时把 `filter_reason=conversation_excluded` 的消息恢复为待分析并排队。
+- 不删除原始消息；被排除会话只影响分析。
+
+### 17.4 AI 洞察对象（`ai_insights`）
+
+```json
+{
+  "id": 5,
+  "kind": "deadline",
+  "title": "项目初版提交",
+  "content": "需要提交项目初版及说明文档",
+  "reason": "老师明确要求",
+  "severity": "",
+  "time_expression": "下周三之前",
+  "normalized_at": null,
+  "time_precision": "relative",
+  "confidence": 0.82,
+  "confidence_level": "high",
+  "model_confidence": 0.96,
+  "evidence_count": 2,
+  "requires_confirmation": true,
+  "project_id": 3,
+  "project": {"id": 3, "name": "Aurora 支付平台", "status": "active", "keywords": ["支付"]},
+  "project_confidence": 0.92,
+  "project_status": "suggested",
+  "status": "pending",
+  "conversation_id": "cid-1",
+  "payload": {},
+  "evidence": [
+    {"id": 1, "evidence_role": "primary", "evidence_type": "message", "position": 0,
+     "message": {"id": 101, "sender_name": "老师", "conversation_title": "项目群", "content": "...", "received_at": "2026-12-14T09:00:00Z"}}
+  ],
+  "feedback": [],
+  "created_at": "2026-12-14T10:00:00Z",
+  "updated_at": "2026-12-14T10:00:00Z"
+}
+```
+
+- `kind`：`summary/event/deadline/notification/decision/progress/risk/problem/requirement/discussion/commitment/cancellation/update/conflict/project/memory`。
+- `status`：`pending/confirmed/ignored/superseded`。
+- `confidence` 是服务端结合模型置信度、证据数量、时间精度、负责人明确度、冲突与历史支持计算后的确定性分值；`model_confidence` 保留模型原始值。
+- `project_status=suggested` 表示 AI 建议关联，不修改项目资料；用户确认候选/洞察后才变为 `confirmed`。
+- `GET /messages/intelligence/insights?kind=&status=&project_id=&conversation_id=&since=&until=&ordering=`
+- `GET /messages/intelligence/insights/{id}`（含 `feedback`）
+- `GET /messages/intelligence/insights/{id}/evidence`
+- `POST /messages/intelligence/insights/{id}/confirm` 或 `/ignore`：请求体可选 `{"note": "..."}`；确认已忽略的洞察返回 `409 CONFLICT`，忽略已确认的洞察返回 `409 CONFLICT`；重复相同操作幂等。
+
+### 17.5 任务候选对象（`task_candidates`）
+
+```json
+{
+  "id": 9,
+  "action": "create",
+  "status": "pending",
+  "title": "整理项目说明文档",
+  "description": "准备项目初版提交所需的说明文档",
+  "reason": "明确要求",
+  "assignee_type": "unassigned",
+  "assignee_name": null,
+  "due_expression": "明天",
+  "normalized_due_at": null,
+  "due_precision": "relative",
+  "priority": "medium",
+  "project_id": 3,
+  "project": {"id": 3, "name": "Aurora 支付平台", "status": "active", "keywords": []},
+  "project_confidence": 0.5,
+  "project_status": "suggested",
+  "target_task_id": null,
+  "target_task": null,
+  "accepted_task_id": null,
+  "confidence": 0.61,
+  "confidence_level": "medium",
+  "evidence_count": 1,
+  "requires_confirmation": true,
+  "conversation_id": "cid-1",
+  "payload": {},
+  "evidence": [],
+  "created_at": "2026-12-14T10:00:00Z",
+  "updated_at": "2026-12-14T10:00:00Z"
+}
+```
+
+- `action`：`create/update/complete/cancel`；`status`：`pending/accepted/edited/ignored/superseded`。
+- 负责人区分：`current_user` / `other`（带 `assignee_name`）/ `unassigned`；群聊中他人承诺不会默认分配给当前用户。
+- 任务去重：同用户同语义任务不会重复生成候选；已有任务截止时间/负责人/完成/取消变化时生成 `update/complete/cancel` 候选；用户忽略后相同语义候选被抑制。
+- `GET /messages/task-candidates?status=&action=&project_id=&conversation_id=&ordering=`
+- `GET /messages/task-candidates/{id}`（含 `evidence` 与 `feedback`）
+- `PATCH /messages/task-candidates/{id}`：仅 `pending` 可修改，字段白名单 `title/description/priority/due_at/due_expression/due_precision/assignee_type/assignee_name/project_id`。
+- `POST /messages/task-candidates/{id}/accept`：可带同名字段覆盖；采纳是用户明确确认，因此 `create` 生成 `status=todo`、`source=ai_extraction`、`ai_generated=true` 的正式任务（`update/complete/cancel` 更新关联 `target_task`）；返回：
+
+```json
+{"candidate": { "...candidate..." }, "task": { "...TaskSerializer..." }}
+```
+
+- 重复采纳幂等返回同一任务；已忽略候选采纳返回 `409 TASK_CANDIDATE_STATE_INVALID`；关联任务不存在或状态变化返回 `409 TASK_STATE_INVALID`。
+- `POST /messages/task-candidates/{id}/ignore`：可选 `{"note": "..."}`；记录反馈并抑制重复推荐；重复忽略幂等。
+- `GET /messages/feedback?action=&insight_id=&task_candidate_id=`：用户反馈历史（`accept/edit/ignore`，含 `before/after/note/fingerprint/semantic_key`）。
+
+### 17.6 智能工作台聚合与项目动态
+
+`GET /messages/intelligence/overview?since=&until=&project_id=`：
+
+```json
+{
+  "window": {"from": "2026-12-13T00:00:00Z", "to": "2026-12-14T10:00:00Z"},
+  "summaries": {
+    "insights": [],
+    "conversations": []
+  },
+  "important": [],
+  "risk": [],
+  "task_candidates": [],
+  "projects": [
+    {"id": 3, "name": "Aurora 支付平台", "status": "active", "keywords": [], "pending_insights": 1, "pending_task_candidates": 1}
+  ],
+  "analysis_runs": [],
+  "counts": {"important": 0, "risks": 0, "task_candidates": 1, "summaries": 1}
+}
+```
+
+- 默认时间窗为近 24 小时以上（UTC 当日起点前一天至当前）；响应显式返回 `window`，客户端必须展示数据时间范围；无数据返回空数组，不返回示例数据。
+- `GET /messages/intelligence/project-feed?project_id=3`：返回 `project`、`insights`、`task_candidates`、`tasks`，均含证据引用，可追溯到原始消息。
+
+### 17.7 任务接口扩展（M7）
+
+`Task` 对象新增字段：`project_id`、`assignee_type`、`assignee_name`、`due_expression`、`due_precision`；`GET /tasks/?project_id=` 支持按项目筛选。`POST/PATCH /tasks` 支持 `project_id`（必须属于当前用户，否则 `404 PROJECT_NOT_FOUND`）与上述字段。
+
+### 17.8 项目接口（M7 最小模型）
+
+- `GET /projects/?status=&search=`：分页列表。
+- `POST /projects/`：`{"name": "Aurora 支付平台", "description": "...", "goals": "...", "keywords": ["支付"]}`；同名（未删除）返回 `409 CONFLICT`。
+- `GET/PATCH/DELETE /projects/{id}/`：详情、修改、软删除；跨用户 `404 PROJECT_NOT_FOUND`。
+- AI 分析只读取项目上下文并建议关联，不会自动创建或修改正式项目。
+
+
+---
+
+## 18. M7.1 验收补充（2026-12-15）
+
+- `GET /tasks/{id}/evidence`：返回任务证据消息列表（`task_id` + `messages`，字段同外部消息对象）；用于 Android 任务详情展示来源证据。
+- `Task` 对象补充 `project_name`（只读，关联项目名或 null）。
+- 消息 AI 分析仅在后端通过 `process_analysis_runs` / `evaluate_m7_analysis` 执行；`POST /messages/analysis-runs` 仅入队不直接调用模型。
+- DeepSeek Provider 新增：`response_format={"type":"json_object"}`（`M7_ANALYSIS_JSON_MODE`, 默认 true）；HTTP 402 映射 `AI_QUOTA_EXCEEDED`（不重试）；400/404 等非可重试错误不重试；`finish_reason=length` / `content_filter` / 空 `choices` 明确映射为 `AI_OUTPUT_INVALID` / `AI_EMPTY_RESPONSE`；`429/5xx/超时` 有界重试。
+- OpenAPI 快照生成/校验命令：`python manage.py openapi_snapshot`（生成 `docs/api/openapi.yaml`）与 `python manage.py openapi_snapshot --check`（CI/本地一致性检查；当前快照已更新，生成 0 errors / 8 个 enum 命名 warning）。
+- Android Gradle Wrapper 使用官方 `https://services.gradle.org/distributions/gradle-8.14.5-bin.zip`，不再引用开发者本机路径。
+
+
+---
+
+## 19. M7.2 会话级授权接口与三层权限（2026-12-15 实现）
+
+### 19.1 授权模型
+
+每个用户 + 来源（`dingtalk`/`feishu`）+ 会话（`conversation_id`，使用 DWS 稳定会话标识，不按会话名称判断）维护一条授权记录：
+
+- `status`：`unauthorized`（默认）/`authorized`/`paused`/`revoked`/`unavailable`（`is_available=false` 时对外有效状态为 unavailable）。
+- 三层权限默认全部为 `false`：`collection_enabled`（采集）/`upload_enabled`（上传）/`ai_analysis_enabled`（AI 分析）。
+- 一致性约束：上传需要采集开启；AI 分析需要采集+上传开启；关闭采集会级联关闭上传与 AI 分析；非法组合返回 `400 VALIDATION_ERROR`。
+- 有效性：只有 `status=authorized`、会话可用且对应层开关开启时权限才生效。暂停保留配置但全部失效；撤销清空开关，需重新授权。
+- 新会话由 `sync` 注册时默认 `status=unauthorized`、三层均 false；不会自动加入同步/上传/分析。同步状态与授权状态独立：已授权但同步失败不会自动撤销授权。
+- 撤销/暂停/关闭 AI 权限会：阻止后续上传（服务端 ingest 拒绝 `CONVERSATION_UNAUTHORIZED`）、取消待执行/重试中/处理中 `AnalysisRun`（`status=failed,error_code=CONVERSATION_PERMISSION_DENIED`）、在 pipeline 调模型前及持久化前再次校验，阻止模型调用与结果落库；**不会自动删除**已上传消息、洞察、任务或长期记忆。
+- 审计：所有变更新增 `conversation_authorization_events` 记录（操作者、动作、变更前后快照、原因、时间，不含消息正文）。
+
+### 19.2 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/messages/conversation-authorizations?status=&source=&conversation_id=&search=` | 分页列出当前用户会话授权（状态/权限/可用性/最近同步信息） |
+| POST | `/messages/conversation-authorizations/sync` | 同步 DWS 会话列表：`{"source":"dingtalk","conversations":[{"conversation_id":"cid","name":"群名","type":"group","available":true}],"complete":true}`；新会话默认未授权；`complete=true` 时缺失会话标记 `unavailable`，重现时恢复原授权状态 |
+| GET | `/messages/conversation-authorizations/{id}` | 授权详情 |
+| PATCH | `/messages/conversation-authorizations/{id}` | 修改三层开关：`{"collection_enabled":true,"upload_enabled":true,"ai_analysis_enabled":false,"reason":"可选"}` |
+| POST | `/messages/conversation-authorizations/{id}/grant` | 授权会话；默认开启采集，上传/AI 默认关闭；可显式传三层开关；不可用会话返回 `409 CONVERSATION_STATE_INVALID` |
+| POST | `/messages/conversation-authorizations/{id}/pause` | 暂停（保留开关、全部权限失效、取消活跃 AnalysisRun） |
+| POST | `/messages/conversation-authorizations/{id}/resume` | 恢复已暂停会话（需会话可用且保留采集权限） |
+| POST | `/messages/conversation-authorizations/{id}/revoke` | 撤销（清空开关、取消活跃 AnalysisRun；不删除历史数据） |
+| GET | `/messages/conversation-authorization-events?authorization_id=&conversation_id=&action=&source=` | 分页查询授权审计事件 |
+
+授权对象字段：`id,source,conversation_id,conversation_name,conversation_type,status,authorization_status,is_available,collection_enabled,upload_enabled,ai_analysis_enabled,effective_collection,effective_upload,effective_ai_analysis,authorized_at,paused_at,revoked_at,last_sync_at,last_sync_status,last_sync_error,created_at,updated_at`。
+
+错误语义补充：
+- `POST /messages/ingest` 对 `dingtalk`/`feishu` 消息，在服务端重新校验当前用户该会话 `effective_upload=true`；未授权/暂停/撤销/不可用/未开上传均返回单条 `rejected/error_code=CONVERSATION_UNAUTHORIZED`，不写入消息、不排队分析（重复上报同样拒绝）。`android_notification`/`android_share` 不走该会话授权层。
+- `POST /messages/analysis-runs` 指定 `conversation_id` 时，若未获得有效 AI 分析授权返回 `403 CONVERSATION_PERMISSION_DENIED`；worker 执行前后及持久化前再次校验，撤销时不会调用模型或落库结果。
+- 权限校验以服务端数据库为准，不信任客户端传入的授权状态。
+
+### 19.3 可观测性接口
+
+`GET /api/v1/messages/intelligence/observability`（认证 + 用户隔离）返回不含消息正文的统计：
+
+```json
+{
+  "authorizations": {"total": 2, "unauthorized": 1, "authorized": 1, "paused": 0, "revoked": 0, "unavailable": 0, "effective_collection": 1, "effective_upload": 1, "effective_ai_analysis": 1},
+  "contexts": {"total": 1, "pending": 0, "pending_messages": 0},
+  "analysis_runs": {"succeeded": 1, "total": 1, "success_rate": 1.0, "failure_rate": 0.0, "average_duration_ms": 1200.0, "average_tokens": 2800.0, "total_tokens": 2800, "duplicate_skips": 0},
+  "task_candidates": {"pending": 0, "accepted": 1, "edited": 0, "ignored": 0, "total": 1, "acceptance_rate": 1.0},
+  "messages": {"total": 1, "by_ai_status": {"processed": 1}},
+  "sync_records": {"total": 0, "by_status": {}}
+}
+```
+
+### 19.4 M7.2 任务与检索相关
+
+- 任务提取 Prompt 升级 `task_extraction/v3.md`（`ANALYSIS_PROMPT_VERSION=ctx-v1+task-v3+proj-v1+conflict-v1+info-v1`）：明确拆分/合并/进度更新规则；服务端继续做 pending 候选合并、相似任务关联与证据合并；证据引用区分 `primary/supporting`（直接证据）与 `context`（历史/检索上下文，`evidence_type=context`）。
+- 任务证据当前最多引用 5 条输入消息，全部经存在性/归属/撤回校验。
+
+---
+
+## 20. M8 Agent 控制面接口（`/api/v1/agent/`）
+
+> 详细契约见 [M8_API_DESIGN.md](../agent/M8_API_DESIGN.md) 与 `docs/api/openapi.yaml`（0 errors / 10 warnings）。所有接口 JWT 认证、按当前用户隔离、跨用户 404；分页 `page/page_size`。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/agent/overview` | 策略/Profile、活跃/完成运行数、待审批数、最近运行 |
+| GET/POST | `/agent/runs` | 运行列表 / 创建运行（`Idempotency-Key` 或 `idempotency_key` 幂等） |
+| GET | `/agent/runs/{id}` | 运行详情（含 active_plan、steps） |
+| POST | `/agent/runs/{id}/cancel` | 取消运行（`reason?`；终态 409；不删除历史） |
+| POST | `/agent/runs/{id}/pause` | 暂停（queued/planning/ready/running/retrying） |
+| POST | `/agent/runs/{id}/resume` | 恢复（仅 paused；Kill Switch/停止策略拒绝） |
+| POST | `/agent/runs/{id}/replan` | 请求手动重新规划（新 Plan 版本） |
+| GET | `/agent/runs/{id}/plan` | 当前/指定 `version` 计划与版本列表 |
+| GET | `/agent/runs/{id}/events` | 有序事件（`after_sequence` 游标 + 分页） |
+| GET | `/agent/runs/{id}/executions` | 工具执行审计（脱敏输入/输出、attempts、耗时） |
+| GET | `/agent/approvals`、`/agent/approvals/{id}` | 审批列表/详情（查询时过期超时审批） |
+| POST | `/agent/approvals/{id}/approve` | 批准（`note?`；仅 pending 未过期；再校验 Policy/Grant 后入队） |
+| POST | `/agent/approvals/{id}/reject` | 拒绝（`reason?`；不执行并结束运行） |
+| GET | `/agent/tools`、`/agent/tools/{id}` | 已注册工具定义（服务端维护，模型不可创建） |
+| GET/POST | `/agent/tool-grants` | 授权列表 / 创建授权（同一工具重复 409） |
+| GET/PATCH | `/agent/tool-grants/{id}` | 查看/更新范围/风险/审批模式/启用（已撤销不可重新启用） |
+| POST | `/agent/tool-grants/{id}/revoke` | 撤销授权（取消关联待审批/阻塞等待运行） |
+| GET/PATCH | `/agent/policy` | 策略读取/更新（version+1，旧审批失效） |
+| POST | `/agent/kill-switch` | 用户级 Kill Switch（`{enabled, reason?}`；开启即取消所有活跃运行/审批/任务） |
+| GET/POST | `/agent/triggers`、PATCH `/agent/triggers/{id}` | 有限主动执行触发器管理 |
+
+新增错误码：`AGENT_DISABLED`、`AGENT_RUN_NOT_FOUND`、`AGENT_RUN_STATE_INVALID`、`AGENT_PLAN_NOT_FOUND`、`AGENT_PLAN_INVALID`、`AGENT_STEP_NOT_FOUND`、`AGENT_APPROVAL_NOT_FOUND`、`AGENT_APPROVAL_STATE_INVALID`、`AGENT_TOOL_NOT_FOUND`、`AGENT_TOOL_DENIED`、`AGENT_TOOL_INPUT_INVALID`、`AGENT_GRANT_NOT_FOUND`、`AGENT_GRANT_INVALID`、`AGENT_KILL_SWITCH`、`AGENT_BUDGET_EXCEEDED`、`AGENT_DEADLINE_EXCEEDED`、`AGENT_TRIGGER_NOT_FOUND`。
+
+M8.6 契约补充：
+- `Approval` 对象新增只读字段 `plan_version`、`grant_id`、`grant_version`；审批绑定 AgentRun/Step/Plan 版本/Tool/参数哈希/Policy 版本/Grant 身份与版本/过期时间，任一变化旧审批失效。
+- `ToolGrant` 对象新增只读 `version`（创建为 1，PATCH/撤销递增）；审批响应/执行校验使用最新版本。
+- 计划对象 `plan_json` 包含 `prompt_version=agent-plan-v1`、`schema_version=1.0`；运行完成 result 与 budget_used 记录 tool_calls/model_calls/tokens/prompt_tokens/completion_tokens/retries/replans。
+- 取消/Kill Switch 会将活跃 Approval/Step/ToolExecution/Job 状态同步为 cancelled；审批过期由查询/Worker 标记并在运行上体现 EXPIRED/APPROVAL_EXPIRED。
+
+安全契约：消息授权（采集/上传/AI）与工具执行授权独立；未授权工具默认拒绝；审批绑定输入哈希与策略版本；Kill Switch/撤销立即生效；模型输出永不直接执行。

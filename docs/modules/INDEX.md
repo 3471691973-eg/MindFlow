@@ -1,6 +1,6 @@
 # 模块索引
 
-> 最后更新：2026-12-14
+> 最后更新：2026-12-15（M7.2 验收）
 > 状态定义见 [docs/README.md](../README.md#状态定义)。
 >
 > **方向校正**：最终采集运行环境是 Android 手机；PC / Windows 用于开发与 DWS 研究。**DWS（DingTalk Workspace CLI，Go）是钉钉采集核心**；MindFlow 仓库内没有 DWS 代码。详见 [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md)。
@@ -19,9 +19,12 @@
 | AI 对话（M2） | 已测试（后端 Mock） | P0 | M1 | [API §9](../api/API_CONVENTIONS.md#9-ai-对话接口) · [AI 规范](../ai/AI_GUIDELINES.md) | [ai-chat.md](ai-chat.md) | 同步回复；真实 DeepSeek 未验证；Android 对话页已接入，未联调 |
 | 钉钉 DWS 采集 + 消息中心（M3） | 开发中 | P0 | M1 | [API §10](../api/API_CONVENTIONS.md#10-消息接口) · [平台接入](../architecture/INTEGRATIONS.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md) | [external-messages.md](external-messages.md) | 后端消息 API/Room/Outbox/UI 纵切面已实现；真实 DWS Runtime 桥真机运行（Native vdev/未登录）；真实钉钉采集/JNI/SafeChat/前台服务未验收 |
 | 系统分享（M4） | 未开始 | P0（补充） | M1、M3 | [API §10.3](../api/API_CONVENTIONS.md#103-消息上报通知与分享) | 待创建 | DWS 不可用时的补充入口 |
-| 任务提取 + 任务管理（M5） | 开发中（后端） | P0 | M2、M3 | [API §10.7](../api/API_CONVENTIONS.md#107-ai-消息候选已实现后端) · [API §11](../api/API_CONVENTIONS.md#11-任务接口) | [tasks.md](tasks.md) | 候选提取/任务 API 已测试；Android 任务页未开始 |
+| 任务提取 + 任务管理（M5） | 已测试（后端 Mock + 隔离 PG；Android 真机手工验证） | P0 | M2、M3 | [API §10.7](../api/API_CONVENTIONS.md#107-ai-消息候选已实现后端) · [API §11](../api/API_CONVENTIONS.md#11-任务接口) · [API §17](../api/API_CONVENTIONS.md#17-m7-ai-上下文智能接口) | [tasks.md](tasks.md) | 后端候选/任务 API 已测试；任务页已统一为后端数据并真机验证列表/详情/证据/完成；候选接受/编辑/忽略真机通过 |
 | 基础记忆（M6） | 已测试（后端） | P0 | M1、M2 | [API §12](../api/API_CONVENTIONS.md#12-记忆接口) | [memory.md](memory.md) | 自动写入/Dreaming/向量混合检索；真实基础设施按 E2E 报告；Android 记忆页已接入列表/新增/删除，未联调 |
-| 平台连接骨架 + 验证（M7） | 未开始 | P0/P1 | M1、M3 | [平台接入](../architecture/INTEGRATIONS.md) · [API §13](../api/API_CONVENTIONS.md#13-平台连接接口骨架) | 待创建 | 飞书/其它平台；钉钉 DWS 归 M3 |
+| **M7.2 会话级授权与真实业务闭环** | **已测试（M7.3：后端 243 项 + Android 46 项含 21 Compose UI/7 Repository 权限测试；真实 DeepSeek 23 场景合成评估；真实钉钉端到端/真机重装 BLOCKED；Release 未签名）** | P0 | M1、M3、M7 | [架构](../architecture/CONVERSATION_AUTHORIZATION.md) · [API §19](../api/API_CONVENTIONS.md) · [数据库 §14](../database/DATABASE.md) | [conversation-authorization.md](conversation-authorization.md) · [M7.2 报告](../integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md) | 三层授权/默认未授权/Outbox+AnalysisRun 门禁/审计/会话管理 UI/任务 v3/检索增强/Compose UI 测试；真实钉钉端到端与真机重装 BLOCKED |
+| **M7 AI 信息理解与上下文分析** | **已测试（M7.3：后端 243 项 + Android 46 项；真实 DeepSeek 合成评估；真实钉钉 AI 端到端 BLOCKED）** | P0 | M1、M3、M5、M6 | [API §17](../api/API_CONVENTIONS.md#17-m7-ai-上下文智能接口) · [数据库 §13](../database/DATABASE.md) · [AI §14](../ai/AI_GUIDELINES.md) | [ai-intelligence.md](ai-intelligence.md) · [projects.md](projects.md) · [M7 报告](../integrations/M7_AI_CONTEXT_INTELLIGENCE_IMPLEMENTATION_REPORT.md) · [M7.1 验收报告](../integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md) | 真实 DeepSeek 16 场景评估/真机工作台/任务页/项目页/隔离迁移/OpenAPI/Wrapper 已验证；真实钉钉完整 AI 端到端与开发库迁移仍 BLOCKED |
+| **M8 高自主个人 Agent** | **已测试（M8.6：后端 303 项 / Agent 60 项含 Fake 42 场景 + 真实 DeepSeek 5 场景合成评测；Android 71 项含 9 Repository + 16 Compose UI；Debug/Release 构建；真实钉钉 E2E/真机/开发库迁移/生产部署 BLOCKED）** | P0 | M1/M3/M7 | [架构](../agent/M8_ARCHITECTURE.md) · [安全](../agent/M8_SECURITY_MODEL.md) · [API](../agent/M8_API_DESIGN.md) | [最终验收报告](../agent/M8_5_FINAL_ACCEPTANCE_REPORT.md) | Agent 控制面/Planner/25 工具/自主 Runtime/审批/Kill Switch/Android Agent Center；开发库待迁移 10 项 |
+| 平台连接骨架 + 验证（原 M7 编号） | 未开始 | P0/P1 | M1、M3 | [平台接入](../architecture/INTEGRATIONS.md) · [API §13](../api/API_CONVENTIONS.md#13-平台连接接口骨架) | 待创建 | 飞书/其它平台；钉钉 DWS 归 M3 |
 | 部署与安全（M8） | 未开始 | P0 | M0–M6 | [WORKFLOW 部署流程](../development/WORKFLOW.md) · [安全](../security/SECURITY.md) | 待创建 | HTTPS |
 
 ## P1 候选

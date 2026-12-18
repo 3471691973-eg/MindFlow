@@ -43,6 +43,34 @@ class Task(models.Model):
         related_name="tasks",
     )
     source_message_id = models.BigIntegerField(null=True, blank=True)
+    project = models.ForeignKey(
+        "projects.Project",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="tasks",
+    )
+    assignee_type = models.CharField(
+        max_length=20,
+        choices=[
+            ("current_user", "current_user"),
+            ("other", "other"),
+            ("unassigned", "unassigned"),
+        ],
+        default="unassigned",
+    )
+    assignee_name = models.CharField(max_length=200, null=True, blank=True)
+    due_expression = models.CharField(max_length=200, blank=True, default="")
+    due_precision = models.CharField(
+        max_length=20,
+        choices=[
+            ("explicit_date", "explicit_date"),
+            ("relative", "relative"),
+            ("vague", "vague"),
+            ("unknown", "unknown"),
+        ],
+        default="unknown",
+    )
     confidence = models.FloatField(default=0.0)
     ai_generated = models.BooleanField(default=False)
     client_request_id = models.UUIDField(null=True, blank=True)
@@ -58,6 +86,7 @@ class Task(models.Model):
             models.Index(fields=["user", "status"], name="idx_tasks_user_status"),
             models.Index(fields=["user", "due_at"], name="idx_tasks_user_due"),
             models.Index(fields=["user", "updated_at"], name="idx_tasks_user_updated"),
+            models.Index(fields=["user", "project"], name="idx_tasks_user_project"),
         ]
         constraints = [
             models.UniqueConstraint(

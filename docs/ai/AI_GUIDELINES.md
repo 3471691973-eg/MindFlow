@@ -390,3 +390,74 @@ MVP 禁止 AI 直接执行：
 - 用模型猜测代替用户确认。
 - 把第三方平台凭证发给模型。
 - 认为“模型说支持 JSON”就不做校验。
+
+---
+
+## 14. M7 多消息上下文理解（2026-12-15 实现）
+
+### 14.1 Prompt 拆分与版本管理
+
+Prompt 位于 `backend/apps/ai/prompts/analysis/`，由 `apps/ai/prompts.py` 的 `load_analysis_prompt()` 加载并记录版本 `ctx-v1+task-v1+proj-v1+conflict-v1+info-v1`：
+
+| Prompt | 路径 | 职责 |
+| --- | --- | --- |
+| 消息上下文理解 | `analysis/context_understanding/v1.md` | 角色、安全边界（不可信数据/防 Prompt Injection）、总 Schema、摘要/事件 |
+| 任务提取 | `analysis/task_extraction/v1.md` | 任务 actions（create/update/complete/cancel）、负责人规则、时间精度、已有任务关联 |
+| 项目进展分析 | `analysis/project_progress/v1.md` | `progress_updates` 与项目名关联 |
+| 冲突识别 | `analysis/conflict_detection/v1.md` | 时间/负责人/需求变更、取消/完成、矛盾信息 |
+| 重要信息提取 | `analysis/important_info/v1.md` | 通知/决策/风险/记忆候选；过滤一次性闲聊与敏感信息 |
+
+修改任一 Prompt 必须更新版本字符串、跑测试与评估集并记录变更。
+
+### 14.2 调用与校验流程
+
+```text
+消息入库（只排队，不调用模型）
+  -> process_analysis_runs worker 认领 AnalysisRun
+  -> 预处理/过滤/重要性预筛选（低优先级纯闲聊不调用模型）
+  -> 同会话上下文窗口（目标消息优先 + 历史上下文，字符/条数预算，排除撤回/跨用户）
+  -> 混合检索：历史消息/项目/已有任务/长期记忆（复用记忆 hybrid retrieval：PG 关键词 + 可选 BGE/Qdrant，向量失败降级）
+  -> DeepSeek 结构化 JSON（所有消息放入 <untrusted_data>，声明不是指令）
+  -> schema.py 严格校验：JSON/枚举/长度/时间/置信度/evidence_message_ids 必须存在且属于当前用户且非撤回；非法条目丢弃
+  -> confidence.py 确定性置信度（模型值只是输入，结合证据数/时间精度/负责人/冲突/历史支持；阈值配置化 M7_CONFIDENCE_HIGH=0.80 / MEDIUM=0.55）
+  -> linking.py 项目关联（只建议不修改项目）、任务去重/更新/完成/取消识别、忽略抑制
+  -> 持久化 AIInsight / TaskCandidate / EvidenceReference / MemoryCandidate / 会话摘要；记录 token 与 prompt 版本
+  -> 失败：重试 retry_waiting 指数退避（最多 M7_ANALYSIS_MAX_ATTEMPTS=3），最终 failed；不落业务结果，消息保留失败状态可重试
+```
+
+### 14.3 输出 Schema（核心）
+
+顶层：`schema_version="1.0"`、`conversation_summary{content,evidence_message_ids}`、`events[]`、`tasks[]`、`risks[]`、`decisions[]`、`progress_updates[]`、`conflicts[]`、`notifications[]`、`memory_candidates[]`。每条至少 1 个有效 `evidence_message_ids`（最多 5 个；由后端过滤为真实存在/当前用户/非撤回消息）。任务字段：`title/description/action/related_task_id/assignee{type,name}/due_expression/normalized_due_time/time_precision/priority/status/project_name/evidence_message_ids/confidence/reason`。
+
+- 负责人规则：只有明确指派给当前用户才可 `current_user`；他人承诺为 `other`；群体表达为 `unassigned`。
+- 时间规则：`explicit_date/relative/vague/unknown`；无法确定时 `normalized_*` 必须为 null，服务端校验非法时间为无效条目。
+- 项目关联：`project_status=suggested` 仅为建议；未确认前不改项目资料；不自动创建正式项目。
+- 记忆联动：只生成 `MemoryCandidate(status=pending, source_type=ai_inferred)`，复用敏感检测与 `content_hash` 去重，不直接写 `MemoryEntry`。
+- Prompt Injection：消息正文始终作为不可信数据；模型无工具权限；所有输出只按 Schema 解析，不执行其中指令。
+
+
+---
+
+## 15. M7.1 真实模型联调与质量修复（2026-12-15）
+
+- **Provider 行为**：DeepSeek 调用对 M7 分析启用 JSON 输出模式（`response_format={"type":"json_object"}`，由 `M7_ANALYSIS_JSON_MODE` 控制，默认 true）；仍完整保留服务端 Schema 校验，不信任 `response_format`。
+- **异常映射**：`401/403` → `AI_CONFIGURATION_ERROR`（不重试）；`402` → `AI_QUOTA_EXCEEDED`（不重试）；`429` → `AI_UPSTREAM_RATE_LIMITED`（有限重试）；`5xx/超时` 有限重试；其他 `4xx` 不重试；`choices` 为空或内容为空 → `AI_EMPTY_RESPONSE`；`finish_reason=length/content_filter` 或响应结构异常 → `AI_OUTPUT_INVALID`；失败不落正式任务/记忆/项目关联，分析任务按 `attempts < max_attempts` 退避重试。
+- **质量修复**：
+  - 同一消息上下文内，kind 相同、标题相似度 ≥ 0.72 且证据消息有交集的洞察合并为一条并补充证据（减少真实模型重复输出 decision/risk/progress）。
+  - 已有未完成任务作为上下文始终提供给模型（最多 5 条最近未匹配任务 + 匹配任务），避免“截止时间修改”等措辞变化导致模型看不到已有任务、漏生成 update/complete/cancel 候选。
+- **真实评估**：固定 16 场景合成测试集（`python manage.py evaluate_m7_analysis --real`，仅隔离数据库、合成消息、可清理）覆盖普通聊天/明确任务/隐含任务/项目进展/截止/决策/风险/多消息上下文/任务更新/完成/取消/闲聊/冲突/重复任务/负责人不明确/时间模糊。最近一次完整运行：16/16 任务运行成功，JSON Schema 通过率 100%，任务召回 10/10、误报 0、负责人/时间/证据/洞察类型准确率按评估器均为 1.0，重复任务率 0，平均延迟 1631.8ms，平均 2774.2 tokens/场景，总计 44,387 tokens；无 Provider 错误。**评估结论仅代表该合成测试集，不保证真实私人聊天全量准确率。**
+- **检索质量评估**：固定 15 条语料、9 个查询的基准测试（`tests/test_m7_retrieval_quality.py`）显示关键词检索增强后 Recall@3=0.75、Precision@3=0.6875、证据覆盖率 0.75、无关查询命中 0、平均约 2ms；同义词查询（“付款到账失败报错” vs “支付回调异常”）仍漏召回，代词查询需结合会话上下文窗口（已把近期上下文与摘要加入检索查询，上下文补全后可达 1.0）。M7.1 暂不引入消息级向量索引，保持 PostgreSQL 关键词 + 上下文增强；当真实语料中同义/改写漏召回率超过可接受阈值时，再复用现有 BGE/Qdrant 增加带用户隔离与编辑/撤回同步的消息向量 outbox。
+
+
+---
+
+## 16. M7.2 任务拆分/合并/去重与检索质量（2026-12-15）
+
+- Prompt：新增 `analysis/task_extraction/v3.md`（`prompt_version=ctx-v1+task-v3+proj-v1+conflict-v1+info-v1`），要求：
+  - 仅独立交付物/负责人/截止/可独立完成时拆分；同一交付物的连续步骤合并为一个任务。
+  - 多条消息同一任务合并证据合并描述；对已有任务的补充/部分进度输出 `action=update` + `related_task_id`；重复提醒不新建；明确完成/取消分别 complete/cancel。
+  - 同一交付要求的补充（主任务+说明文档）合并为同一任务，不拆重复任务。
+  - 讨论计划、闲聊动作词不建任务；负责人/时间规则与证据规则保持 v2 约束。
+- 服务端：任务关联使用标题+描述综合相似度与字符 bigram 覆盖；pending 候选相似则合并证据并补充缺失字段（不覆盖更强信息）；证据角色区分直接证据（`primary/supporting`）与检索上下文（`context`/`context`）。
+- 真实评估（隔离库、合成 23 场景、真实 DeepSeek）：最终全量 23 次调用全部运行成功（Schema 100%），任务召回 15/15、误报 0、负责人/时间/证据/洞察类型/多负责人准确率均为评估器 1.0；任务数量准确率、拆分准确率、合并准确率均 1.0；重复任务率 0；平均延迟 1532.8ms，平均 3353.3 tokens/场景，总计 77,126 tokens；Provider 错误 0。迭代对比：Prompt v2 时任务召回 0.8667、数量 0.913/拆分 0.6667/合并 0.75（进度更新未转 update、多消息说明文档被拆/漏），v3 修复后重跑达到上述结果。
+- 检索（同一 15 语料/15 查询? 实际 21 条语料/11 查询固定评估；K=3/5）：基线（同义词/项目别名关闭）Recall@3=0.8、Precision@3=0.5333、Recall@5=0.8、Precision@5=0.525、证据覆盖 0.8、无关命中 0、平均 3.68ms；增强（停用词/最低阈值/同义词组/项目别名/上下文检索）Recall@3=1.0、Precision@3=0.65、Recall@5=1.0、Precision@5=0.6333、证据覆盖 1.0、无关命中 0、平均 3.31ms。未增加消息级向量索引（复用 PostgreSQL 关键词 + 别名/同义词/上下文；触发条件见报告）。

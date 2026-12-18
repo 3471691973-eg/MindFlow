@@ -4,6 +4,666 @@ info:
   version: 0.1.0
   description: MindFlow 个人 AI 助手后端 API
 paths:
+  /api/v1/agent/approvals:
+    get:
+      operationId: agent_approvals_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Approval'
+          description: ''
+  /api/v1/agent/approvals/{approval_id}:
+    get:
+      operationId: agent_approval_detail
+      parameters:
+      - in: path
+        name: approval_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+          description: ''
+  /api/v1/agent/approvals/{approval_id}/approve:
+    post:
+      operationId: agent_approval_approve
+      parameters:
+      - in: path
+        name: approval_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+          description: ''
+  /api/v1/agent/approvals/{approval_id}/reject:
+    post:
+      operationId: agent_approval_reject
+      parameters:
+      - in: path
+        name: approval_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRejectRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalRejectRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalRejectRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+          description: ''
+  /api/v1/agent/kill-switch:
+    post:
+      operationId: agent_kill_switch
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KillSwitchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KillSwitchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KillSwitchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicy'
+          description: ''
+  /api/v1/agent/overview:
+    get:
+      operationId: agent_overview
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentOverview'
+          description: ''
+  /api/v1/agent/policy:
+    get:
+      operationId: agent_policy_get
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicy'
+          description: ''
+    patch:
+      operationId: agent_policy_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentPolicyUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentPolicyUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentPolicyUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicy'
+          description: ''
+  /api/v1/agent/runs:
+    get:
+      operationId: agent_runs_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentRun'
+          description: ''
+    post:
+      operationId: agent_runs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/runs/{run_id}:
+    get:
+      operationId: agent_runs_detail
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/runs/{run_id}/cancel:
+    post:
+      operationId: agent_run_cancel
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/runs/{run_id}/events:
+    get:
+      operationId: agent_run_events
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentEvent'
+          description: ''
+  /api/v1/agent/runs/{run_id}/executions:
+    get:
+      operationId: agent_run_executions
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ToolExecution'
+          description: ''
+  /api/v1/agent/runs/{run_id}/pause:
+    post:
+      operationId: agent_run_pause
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/runs/{run_id}/plan:
+    get:
+      operationId: agent_run_plan
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPlanResponse'
+          description: ''
+  /api/v1/agent/runs/{run_id}/replan:
+    post:
+      operationId: agent_run_replan
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/runs/{run_id}/resume:
+    post:
+      operationId: agent_run_resume
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+          description: ''
+  /api/v1/agent/tool-grants:
+    get:
+      operationId: agent_grants_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ToolGrant'
+          description: ''
+    post:
+      operationId: agent_grants_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToolGrantCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ToolGrantCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ToolGrantCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolGrant'
+          description: ''
+  /api/v1/agent/tool-grants/{grant_id}:
+    get:
+      operationId: agent_grant_detail
+      parameters:
+      - in: path
+        name: grant_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolGrant'
+          description: ''
+    patch:
+      operationId: agent_grant_update
+      parameters:
+      - in: path
+        name: grant_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedToolGrantUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedToolGrantUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedToolGrantUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolGrant'
+          description: ''
+  /api/v1/agent/tool-grants/{grant_id}/revoke:
+    post:
+      operationId: agent_grant_revoke
+      parameters:
+      - in: path
+        name: grant_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantRevokeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantRevokeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantRevokeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolGrant'
+          description: ''
+  /api/v1/agent/tools:
+    get:
+      operationId: agent_tools_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ToolDefinition'
+          description: ''
+  /api/v1/agent/tools/{tool_id}:
+    get:
+      operationId: agent_tool_detail
+      parameters:
+      - in: path
+        name: tool_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolDefinition'
+          description: ''
+  /api/v1/agent/triggers:
+    get:
+      operationId: agent_triggers_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentTrigger'
+          description: ''
+    post:
+      operationId: agent_triggers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentTriggerCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentTriggerCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentTriggerCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTrigger'
+          description: ''
+  /api/v1/agent/triggers/{trigger_id}:
+    patch:
+      operationId: agent_trigger_update
+      parameters:
+      - in: path
+        name: trigger_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentTriggerUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentTriggerUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAgentTriggerUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTrigger'
+          description: ''
   /api/v1/ai/conversations/:
     get:
       operationId: ai_conversations_list
@@ -713,8 +1373,2556 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryVectorStatus'
           description: ''
+  /api/v1/messages/:
+    get:
+      operationId: messages_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExternalMessage'
+          description: ''
+  /api/v1/messages/{message_id}:
+    get:
+      operationId: messages_detail
+      parameters:
+      - in: path
+        name: message_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalMessage'
+          description: ''
+  /api/v1/messages/analysis-contexts:
+    get:
+      operationId: messages_analysis_contexts_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationContext'
+          description: ''
+  /api/v1/messages/analysis-contexts/{context_id}:
+    get:
+      operationId: messages_analysis_context_detail
+      parameters:
+      - in: path
+        name: context_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationContext'
+          description: ''
+    patch:
+      operationId: messages_analysis_context_update
+      parameters:
+      - in: path
+        name: context_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAnalysisContextUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAnalysisContextUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAnalysisContextUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationContext'
+          description: ''
+  /api/v1/messages/analysis-runs:
+    get:
+      operationId: messages_analysis_runs_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+    post:
+      operationId: messages_analysis_runs_trigger
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisTriggerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnalysisTriggerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnalysisTriggerRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisTriggerResponse'
+          description: ''
+  /api/v1/messages/analysis-runs/{run_id}:
+    get:
+      operationId: messages_analysis_run_detail
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+  /api/v1/messages/analysis-runs/{run_id}/retry:
+    post:
+      operationId: messages_analysis_run_retry
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+          description: ''
+  /api/v1/messages/analysis-status:
+    get:
+      operationId: messages_analysis_status
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisStatus'
+          description: ''
+  /api/v1/messages/conversation-authorization-events:
+    get:
+      operationId: messages_conversation_authorization_events_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationAuthorizationEvent'
+          description: ''
+  /api/v1/messages/conversation-authorizations:
+    get:
+      operationId: messages_conversation_authorizations_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/{authorization_id}:
+    get:
+      operationId: messages_conversation_authorization_detail
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+    patch:
+      operationId: messages_conversation_authorization_update
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAuthorizationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAuthorizationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAuthorizationUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/{authorization_id}/grant:
+    post:
+      operationId: messages_conversation_authorizations_grant
+      description: Shared action handler with explicit operation schema per subclass.
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/{authorization_id}/pause:
+    post:
+      operationId: messages_conversation_authorizations_pause
+      description: Shared action handler with explicit operation schema per subclass.
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/{authorization_id}/resume:
+    post:
+      operationId: messages_conversation_authorizations_resume
+      description: Shared action handler with explicit operation schema per subclass.
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/{authorization_id}/revoke:
+    post:
+      operationId: messages_conversation_authorizations_revoke
+      description: Shared action handler with explicit operation schema per subclass.
+      parameters:
+      - in: path
+        name: authorization_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationActionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorization'
+          description: ''
+  /api/v1/messages/conversation-authorizations/sync:
+    post:
+      operationId: messages_conversation_authorizations_sync
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationSyncRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConversationSyncRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConversationSyncRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationAuthorizationSyncResponse'
+          description: ''
+  /api/v1/messages/feedback:
+    get:
+      operationId: messages_analysis_feedback_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnalysisFeedback'
+          description: ''
+  /api/v1/messages/ingest:
+    post:
+      operationId: messages_ingest
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IngestRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IngestRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestResponse'
+          description: ''
+  /api/v1/messages/insights:
+    get:
+      operationId: messages_insights_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageInsight'
+          description: ''
+  /api/v1/messages/insights/{insight_id}/confirm:
+    post:
+      operationId: messages_insight_confirm
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageInsightConfirmResponse'
+          description: ''
+  /api/v1/messages/insights/{insight_id}/ignore:
+    post:
+      operationId: messages_insight_ignore
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageInsight'
+          description: ''
+  /api/v1/messages/intelligence/insights:
+    get:
+      operationId: messages_ai_insights_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AIInsight'
+          description: ''
+  /api/v1/messages/intelligence/insights/{insight_id}:
+    get:
+      operationId: messages_ai_insight_detail
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIInsightDetail'
+          description: ''
+  /api/v1/messages/intelligence/insights/{insight_id}/confirm:
+    post:
+      operationId: messages_ai_insight_confirm
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIInsight'
+          description: ''
+  /api/v1/messages/intelligence/insights/{insight_id}/evidence:
+    get:
+      operationId: messages_ai_insight_evidence
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceReference'
+          description: ''
+  /api/v1/messages/intelligence/insights/{insight_id}/ignore:
+    post:
+      operationId: messages_ai_insight_ignore
+      parameters:
+      - in: path
+        name: insight_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIInsight'
+          description: ''
+  /api/v1/messages/intelligence/observability:
+    get:
+      operationId: messages_intelligence_observability
+      description: User-scoped pipeline metrics (no message content or secrets).
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceObservability'
+          description: ''
+  /api/v1/messages/intelligence/overview:
+    get:
+      operationId: messages_intelligence_overview
+      description: 'Workbench overview: today''s summary, important items, risk, candidates.'
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceOverview'
+          description: ''
+  /api/v1/messages/intelligence/project-feed:
+    get:
+      operationId: messages_intelligence_project_feed
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectFeed'
+          description: ''
+  /api/v1/messages/sync-records:
+    get:
+      operationId: messages_sync_records_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageSyncRecord'
+          description: ''
+    post:
+      operationId: messages_sync_records_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSyncRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MessageSyncRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MessageSyncRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSyncRecord'
+          description: ''
+  /api/v1/messages/sync-records/{sync_id}:
+    get:
+      operationId: messages_sync_record_detail
+      parameters:
+      - in: path
+        name: sync_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSyncRecord'
+          description: ''
+  /api/v1/messages/task-candidates:
+    get:
+      operationId: messages_task_candidates_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskCandidate'
+          description: ''
+  /api/v1/messages/task-candidates/{candidate_id}:
+    get:
+      operationId: messages_task_candidate_detail
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCandidateDetail'
+          description: ''
+    patch:
+      operationId: messages_task_candidate_update
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskCandidateUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskCandidateUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskCandidateUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCandidate'
+          description: ''
+  /api/v1/messages/task-candidates/{candidate_id}/accept:
+    post:
+      operationId: messages_task_candidate_accept
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCandidateUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskCandidateUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskCandidateUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCandidateAcceptResponse'
+          description: ''
+  /api/v1/messages/task-candidates/{candidate_id}/evidence:
+    get:
+      operationId: messages_task_candidate_evidence
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceReference'
+          description: ''
+  /api/v1/messages/task-candidates/{candidate_id}/ignore:
+    post:
+      operationId: messages_task_candidate_ignore
+      parameters:
+      - in: path
+        name: candidate_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCandidate'
+          description: ''
+  /api/v1/projects/:
+    get:
+      operationId: projects_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+          description: ''
+    post:
+      operationId: projects_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{project_id}/:
+    get:
+      operationId: projects_detail
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+    patch:
+      operationId: projects_update
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+    delete:
+      operationId: projects_delete
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/tasks/:
+    get:
+      operationId: tasks_list
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+          description: ''
+    post:
+      operationId: tasks_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/tasks/{task_id}:
+    get:
+      operationId: tasks_detail
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    patch:
+      operationId: tasks_update
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTaskUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+    delete:
+      operationId: tasks_delete
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/tasks/{task_id}/complete:
+    post:
+      operationId: tasks_complete
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/tasks/{task_id}/confirm:
+    post:
+      operationId: tasks_confirm
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+          description: ''
+  /api/v1/tasks/{task_id}/evidence:
+    get:
+      operationId: tasks_evidence
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskEvidenceResponse'
+          description: ''
 components:
   schemas:
+    AIInsight:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/KindC62Enum'
+        title:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+        reason:
+          type: string
+          maxLength: 300
+        severity:
+          type: string
+          maxLength: 20
+        time_expression:
+          type: string
+          maxLength: 200
+        normalized_at:
+          type: string
+          format: date-time
+          nullable: true
+        time_precision:
+          type: string
+          maxLength: 20
+        confidence:
+          type: number
+          format: double
+        confidence_level:
+          type: string
+          readOnly: true
+        model_confidence:
+          type: number
+          format: double
+        evidence_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        requires_confirmation:
+          type: boolean
+        project_id:
+          type: integer
+          readOnly: true
+        project:
+          allOf:
+          - $ref: '#/components/schemas/ProjectBrief'
+          readOnly: true
+        project_confidence:
+          type: number
+          format: double
+        project_status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        status:
+          $ref: '#/components/schemas/StatusF72Enum'
+        conversation_id:
+          type: string
+          maxLength: 255
+        payload: {}
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceReference'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - confidence_level
+      - created_at
+      - evidence
+      - id
+      - kind
+      - project
+      - project_id
+      - title
+      - updated_at
+    AIInsightDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/KindC62Enum'
+        title:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+        reason:
+          type: string
+          maxLength: 300
+        severity:
+          type: string
+          maxLength: 20
+        time_expression:
+          type: string
+          maxLength: 200
+        normalized_at:
+          type: string
+          format: date-time
+          nullable: true
+        time_precision:
+          type: string
+          maxLength: 20
+        confidence:
+          type: number
+          format: double
+        confidence_level:
+          type: string
+          readOnly: true
+        model_confidence:
+          type: number
+          format: double
+        evidence_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        requires_confirmation:
+          type: boolean
+        project_id:
+          type: integer
+          readOnly: true
+        project:
+          allOf:
+          - $ref: '#/components/schemas/ProjectBrief'
+          readOnly: true
+        project_confidence:
+          type: number
+          format: double
+        project_status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        status:
+          $ref: '#/components/schemas/StatusF72Enum'
+        conversation_id:
+          type: string
+          maxLength: 255
+        payload: {}
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceReference'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        feedback:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisFeedback'
+          readOnly: true
+      required:
+      - confidence_level
+      - created_at
+      - evidence
+      - feedback
+      - id
+      - kind
+      - project
+      - project_id
+      - title
+      - updated_at
+    AcceptedTask:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+        due_precision:
+          type: string
+        assignee_type:
+          type: string
+        assignee_name:
+          type: string
+          nullable: true
+        project_id:
+          type: integer
+          nullable: true
+        project_name:
+          type: string
+          nullable: true
+        source:
+          type: string
+        source_message_id:
+          type: integer
+          nullable: true
+        ai_generated:
+          type: boolean
+        confidence:
+          type: number
+          format: double
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - ai_generated
+      - assignee_name
+      - assignee_type
+      - completed_at
+      - confidence
+      - created_at
+      - description
+      - due_at
+      - due_expression
+      - due_precision
+      - id
+      - priority
+      - project_id
+      - project_name
+      - source
+      - source_message_id
+      - status
+      - title
+      - updated_at
+    Action20dEnum:
+      enum:
+      - create
+      - update
+      - complete
+      - cancel
+      type: string
+      description: |-
+        * `create` - create
+        * `update` - update
+        * `complete` - complete
+        * `cancel` - cancel
+    AgentBudgetRequest:
+      type: object
+      properties:
+        max_tool_calls:
+          type: integer
+          maximum: 200
+          minimum: 1
+        max_model_calls:
+          type: integer
+          maximum: 100
+          minimum: 1
+        max_tokens:
+          type: integer
+          maximum: 2000000
+          minimum: 100
+        max_execution_seconds:
+          type: integer
+          maximum: 86400
+          minimum: 1
+    AgentContextRefRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          minLength: 1
+          maxLength: 30
+        id:
+          type: integer
+        conversation_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        source:
+          type: string
+          minLength: 1
+          maxLength: 30
+      required:
+      - type
+    AgentEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        event_type:
+          type: string
+          readOnly: true
+        step_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        payload_redacted:
+          readOnly: true
+        sequence:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - event_type
+      - id
+      - payload_redacted
+      - sequence
+      - step_id
+    AgentOverview:
+      type: object
+      properties:
+        policy:
+          $ref: '#/components/schemas/AgentPolicy'
+        active_runs:
+          type: integer
+        completed_runs:
+          type: integer
+        waiting_approvals:
+          type: integer
+        recent_runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRun'
+      required:
+      - active_runs
+      - completed_runs
+      - policy
+      - recent_runs
+      - waiting_approvals
+    AgentPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        goal_summary:
+          type: string
+          readOnly: true
+        plan_json:
+          readOnly: true
+        assumptions:
+          readOnly: true
+        expected_outcome:
+          type: string
+          readOnly: true
+        risk_assessment:
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentStep'
+          readOnly: true
+      required:
+      - assumptions
+      - created_at
+      - created_by
+      - expected_outcome
+      - goal_summary
+      - id
+      - is_active
+      - plan_json
+      - risk_assessment
+      - steps
+      - version
+    AgentPlanResponse:
+      type: object
+      properties:
+        run_id:
+          type: integer
+        active:
+          allOf:
+          - $ref: '#/components/schemas/AgentPlan'
+          nullable: true
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPlanVersion'
+      required:
+      - active
+      - run_id
+      - versions
+    AgentPlanVersion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        goal_summary:
+          type: string
+          readOnly: true
+        expected_outcome:
+          type: string
+          readOnly: true
+        risk_assessment:
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - expected_outcome
+      - goal_summary
+      - id
+      - is_active
+      - risk_assessment
+      - version
+    AgentPolicy:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        autonomy_mode:
+          allOf:
+          - $ref: '#/components/schemas/AutonomyModeEnum'
+          readOnly: true
+        default_risk_policy:
+          allOf:
+          - $ref: '#/components/schemas/DefaultRiskPolicyEnum'
+          readOnly: true
+        max_risk_level:
+          type: string
+          readOnly: true
+        max_tool_calls:
+          type: integer
+          readOnly: true
+        max_model_calls:
+          type: integer
+          readOnly: true
+        max_total_tokens:
+          type: integer
+          readOnly: true
+        max_execution_seconds:
+          type: integer
+          readOnly: true
+        max_retries:
+          type: integer
+          readOnly: true
+        max_replans:
+          type: integer
+          readOnly: true
+        allowed_projects:
+          readOnly: true
+        allowed_workspaces:
+          readOnly: true
+        proactive_enabled:
+          type: boolean
+          readOnly: true
+        kill_switch:
+          type: boolean
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/AgentProfile'
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - allowed_projects
+      - allowed_workspaces
+      - autonomy_mode
+      - created_at
+      - default_risk_policy
+      - enabled
+      - id
+      - kill_switch
+      - max_execution_seconds
+      - max_model_calls
+      - max_replans
+      - max_retries
+      - max_risk_level
+      - max_tool_calls
+      - max_total_tokens
+      - name
+      - proactive_enabled
+      - profile
+      - updated_at
+      - version
+    AgentProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        autonomy_mode:
+          allOf:
+          - $ref: '#/components/schemas/AutonomyModeEnum'
+          readOnly: true
+        max_concurrent_runs:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - autonomy_mode
+      - created_at
+      - enabled
+      - id
+      - max_concurrent_runs
+      - name
+      - updated_at
+    AgentRun:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        goal:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusA26Enum'
+          readOnly: true
+        autonomy_mode:
+          allOf:
+          - $ref: '#/components/schemas/AutonomyModeEnum'
+          readOnly: true
+        trigger:
+          type: string
+          readOnly: true
+        context_refs:
+          readOnly: true
+        policy_snapshot:
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        plan_version:
+          type: integer
+          readOnly: true
+        execution_budget:
+          readOnly: true
+        budget_used:
+          readOnly: true
+        deadline:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        retry_count:
+          type: integer
+          readOnly: true
+        replan_count:
+          type: integer
+          readOnly: true
+        current_step_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        result:
+          readOnly: true
+        error:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - autonomy_mode
+      - budget_used
+      - cancelled_at
+      - completed_at
+      - context_refs
+      - created_at
+      - current_step_id
+      - deadline
+      - error
+      - execution_budget
+      - goal
+      - id
+      - plan_version
+      - policy_snapshot
+      - replan_count
+      - result
+      - retry_count
+      - risk_level
+      - started_at
+      - status
+      - trigger
+      - updated_at
+    AgentRunActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+    AgentRunCreateRequest:
+      type: object
+      properties:
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        context_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentContextRefRequest'
+        autonomy_mode:
+          $ref: '#/components/schemas/AutonomyModeEnum'
+        deadline:
+          type: string
+          format: date-time
+          nullable: true
+        budget:
+          $ref: '#/components/schemas/AgentBudgetRequest'
+        idempotency_key:
+          type: string
+          maxLength: 80
+      required:
+      - goal
+    AgentRunDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        goal:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusA26Enum'
+          readOnly: true
+        autonomy_mode:
+          allOf:
+          - $ref: '#/components/schemas/AutonomyModeEnum'
+          readOnly: true
+        trigger:
+          type: string
+          readOnly: true
+        context_refs:
+          readOnly: true
+        policy_snapshot:
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        plan_version:
+          type: integer
+          readOnly: true
+        execution_budget:
+          readOnly: true
+        budget_used:
+          readOnly: true
+        deadline:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        retry_count:
+          type: integer
+          readOnly: true
+        replan_count:
+          type: integer
+          readOnly: true
+        current_step_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        result:
+          readOnly: true
+        error:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        active_plan:
+          allOf:
+          - $ref: '#/components/schemas/AgentPlan'
+          nullable: true
+          readOnly: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentStep'
+          readOnly: true
+      required:
+      - active_plan
+      - autonomy_mode
+      - budget_used
+      - cancelled_at
+      - completed_at
+      - context_refs
+      - created_at
+      - current_step_id
+      - deadline
+      - error
+      - execution_budget
+      - goal
+      - id
+      - plan_version
+      - policy_snapshot
+      - replan_count
+      - result
+      - retry_count
+      - risk_level
+      - started_at
+      - status
+      - steps
+      - trigger
+      - updated_at
+    AgentStep:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        step_key:
+          type: string
+          readOnly: true
+        sequence:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        step_type:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AgentStepStatusEnum'
+          readOnly: true
+        dependencies:
+          readOnly: true
+        tool_name:
+          type: string
+          readOnly: true
+        input_json:
+          readOnly: true
+        output_json:
+          readOnly: true
+        success_criteria:
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        retry_count:
+          type: integer
+          readOnly: true
+        max_retries:
+          type: integer
+          readOnly: true
+        timeout_seconds:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error:
+          readOnly: true
+      required:
+      - completed_at
+      - dependencies
+      - description
+      - error
+      - id
+      - input_json
+      - max_retries
+      - output_json
+      - retry_count
+      - risk_level
+      - sequence
+      - started_at
+      - status
+      - step_key
+      - step_type
+      - success_criteria
+      - timeout_seconds
+      - title
+      - tool_name
+    AgentStepStatusEnum:
+      enum:
+      - pending
+      - running
+      - succeeded
+      - failed
+      - skipped
+      - waiting_approval
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - pending
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `skipped` - skipped
+        * `waiting_approval` - waiting_approval
+        * `cancelled` - cancelled
+    AgentTrigger:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        goal:
+          type: string
+          readOnly: true
+        condition_type:
+          type: string
+          readOnly: true
+        condition_json:
+          readOnly: true
+        interval_seconds:
+          type: integer
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        last_triggered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_run_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - condition_json
+      - condition_type
+      - created_at
+      - enabled
+      - goal
+      - id
+      - interval_seconds
+      - last_run_id
+      - last_triggered_at
+      - name
+      - next_run_at
+      - updated_at
+    AgentTriggerCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        condition_type:
+          $ref: '#/components/schemas/ConditionTypeEnum'
+        condition_json:
+          type: object
+          additionalProperties: {}
+        interval_seconds:
+          type: integer
+          maximum: 604800
+          minimum: 1
+        enabled:
+          type: boolean
+      required:
+      - goal
+      - name
+    AiStatusEnum:
+      enum:
+      - pending
+      - processing
+      - processed
+      - failed
+      - skipped
+      type: string
+      description: |-
+        * `pending` - pending
+        * `processing` - processing
+        * `processed` - processed
+        * `failed` - failed
+        * `skipped` - skipped
+    AnalysisFeedback:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        action:
+          $ref: '#/components/schemas/AnalysisFeedbackActionEnum'
+        insight_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        task_candidate_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        before: {}
+        after: {}
+        note:
+          type: string
+          maxLength: 500
+        fingerprint:
+          type: string
+          maxLength: 64
+        semantic_key:
+          type: string
+          maxLength: 64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - created_at
+      - id
+      - insight_id
+      - task_candidate_id
+    AnalysisFeedbackActionEnum:
+      enum:
+      - accept
+      - edit
+      - ignore
+      type: string
+      description: |-
+        * `accept` - accept
+        * `edit` - edit
+        * `ignore` - ignore
+    AnalysisRun:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+          nullable: true
+        conversation_id:
+          type: string
+          maxLength: 255
+        trigger:
+          $ref: '#/components/schemas/AnalysisRunTriggerEnum'
+        status:
+          $ref: '#/components/schemas/AnalysisRunStatusEnum'
+        force:
+          type: boolean
+        message_count:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        from_message_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        to_message_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        context_version:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        model:
+          type: string
+          maxLength: 100
+        prompt_name:
+          type: string
+          maxLength: 80
+        prompt_version:
+          type: string
+          maxLength: 80
+        prompt_tokens:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        completion_tokens:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        total_tokens:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        error_code:
+          type: string
+          maxLength: 50
+        error_message:
+          type: string
+          maxLength: 500
+        result_summary: {}
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - conversation_id
+      - created_at
+      - id
+      - source
+      - updated_at
+    AnalysisRunStatusEnum:
+      enum:
+      - pending
+      - processing
+      - succeeded
+      - retry_waiting
+      - failed
+      type: string
+      description: |-
+        * `pending` - pending
+        * `processing` - processing
+        * `succeeded` - succeeded
+        * `retry_waiting` - retry_waiting
+        * `failed` - failed
+    AnalysisRunTriggerEnum:
+      enum:
+      - ingest
+      - manual
+      - retry
+      - scheduled
+      - message_update
+      type: string
+      description: |-
+        * `ingest` - ingest
+        * `manual` - manual
+        * `retry` - retry
+        * `scheduled` - scheduled
+        * `message_update` - message_update
+    AnalysisStatus:
+      type: object
+      properties:
+        context:
+          $ref: '#/components/schemas/ConversationContext'
+        latest_run:
+          allOf:
+          - $ref: '#/components/schemas/AnalysisRun'
+          nullable: true
+        recent_runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisRun'
+      required:
+      - context
+      - latest_run
+      - recent_runs
+    AnalysisTriggerRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          maxLength: 255
+        source:
+          type: string
+          maxLength: 30
+        force:
+          type: boolean
+          default: false
+    AnalysisTriggerResponse:
+      type: object
+      properties:
+        scheduled:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisRun'
+      required:
+      - runs
+      - scheduled
+    Approval:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        agent_run_id:
+          type: integer
+          readOnly: true
+        agent_step_id:
+          type: integer
+          readOnly: true
+        tool_execution_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        tool_name:
+          type: string
+          readOnly: true
+        operation_summary:
+          type: string
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        input_preview:
+          readOnly: true
+        input_hash:
+          type: string
+          readOnly: true
+        policy_version:
+          type: integer
+          readOnly: true
+        plan_version:
+          type: integer
+          readOnly: true
+        grant_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        grant_version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStatusEnum'
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - agent_run_id
+      - agent_step_id
+      - created_at
+      - decided_at
+      - expires_at
+      - grant_id
+      - grant_version
+      - id
+      - input_hash
+      - input_preview
+      - operation_summary
+      - plan_version
+      - policy_version
+      - reason
+      - rejection_reason
+      - risk_level
+      - status
+      - tool_execution_id
+      - tool_name
+      - updated_at
+    ApprovalDecisionRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+    ApprovalModeEnum:
+      enum:
+      - inherit
+      - always
+      - auto
+      type: string
+      description: |-
+        * `inherit` - inherit
+        * `always` - always
+        * `auto` - auto
+    ApprovalRejectRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+    ApprovalStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      - expired
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - pending
+        * `approved` - approved
+        * `rejected` - rejected
+        * `expired` - expired
+        * `cancelled` - cancelled
+    AssigneeTypeEnum:
+      enum:
+      - current_user
+      - other
+      - unassigned
+      type: string
+      description: |-
+        * `current_user` - current_user
+        * `other` - other
+        * `unassigned` - unassigned
     AuthResponse:
       type: object
       properties:
@@ -733,6 +3941,29 @@ components:
       - expires_in
       - token_type
       - user
+    AuthorizationActionRequest:
+      type: object
+      properties:
+        collection_enabled:
+          type: boolean
+        upload_enabled:
+          type: boolean
+        ai_analysis_enabled:
+          type: boolean
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
+    AutonomyModeEnum:
+      enum:
+      - assist
+      - supervised
+      - autonomous
+      type: string
+      description: |-
+        * `assist` - assist
+        * `supervised` - supervised
+        * `autonomous` - autonomous
     CategoryEnum:
       enum:
       - identity
@@ -768,6 +3999,32 @@ components:
       - assistant_message
       - conversation
       - user_message
+    ConditionTypeEnum:
+      enum:
+      - schedule
+      - project_status_equals
+      - task_status_exists
+      type: string
+      description: |-
+        * `schedule` - schedule
+        * `project_status_equals` - project_status_equals
+        * `task_status_exists` - task_status_exists
+    ContentTypeEnum:
+      enum:
+      - text
+      - image
+      - file
+      - link
+      - rich
+      - unsupported
+      type: string
+      description: |-
+        * `text` - text
+        * `image` - image
+        * `file` - file
+        * `link` - link
+        * `rich` - rich
+        * `unsupported` - unsupported
     Conversation:
       type: object
       properties:
@@ -805,6 +4062,219 @@ components:
       - status
       - title
       - updated_at
+    ConversationAuthorization:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        conversation_id:
+          type: string
+          maxLength: 255
+        conversation_name:
+          type: string
+          maxLength: 255
+        conversation_type:
+          $ref: '#/components/schemas/ConversationTypeEnum'
+        status:
+          type: string
+          readOnly: true
+        authorization_status:
+          type: string
+          readOnly: true
+        is_available:
+          type: boolean
+        collection_enabled:
+          type: boolean
+        upload_enabled:
+          type: boolean
+        ai_analysis_enabled:
+          type: boolean
+        effective_collection:
+          type: boolean
+          readOnly: true
+        effective_upload:
+          type: boolean
+          readOnly: true
+        effective_ai_analysis:
+          type: boolean
+          readOnly: true
+        authorized_at:
+          type: string
+          format: date-time
+          nullable: true
+        paused_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_sync_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_sync_status:
+          type: string
+          readOnly: true
+        last_sync_error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - authorization_status
+      - conversation_id
+      - created_at
+      - effective_ai_analysis
+      - effective_collection
+      - effective_upload
+      - id
+      - last_sync_at
+      - last_sync_error
+      - last_sync_status
+      - source
+      - status
+      - updated_at
+    ConversationAuthorizationEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        authorization_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        source_kind:
+          type: string
+          maxLength: 30
+        conversation_id:
+          type: string
+          maxLength: 255
+        action:
+          $ref: '#/components/schemas/ConversationAuthorizationEventActionEnum'
+        actor:
+          type: string
+          maxLength: 20
+        before: {}
+        after: {}
+        reason:
+          type: string
+          maxLength: 300
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - authorization_id
+      - conversation_id
+      - created_at
+      - id
+      - source_kind
+    ConversationAuthorizationEventActionEnum:
+      enum:
+      - created
+      - granted
+      - updated
+      - paused
+      - resumed
+      - revoked
+      - unavailable
+      - restored
+      type: string
+      description: |-
+        * `created` - created
+        * `granted` - granted
+        * `updated` - updated
+        * `paused` - paused
+        * `resumed` - resumed
+        * `revoked` - revoked
+        * `unavailable` - unavailable
+        * `restored` - restored
+    ConversationAuthorizationSyncResponse:
+      type: object
+      properties:
+        synced:
+          type: integer
+        authorizations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationAuthorization'
+      required:
+      - authorizations
+      - synced
+    ConversationContext:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        conversation_id:
+          type: string
+          maxLength: 255
+        conversation_title:
+          type: string
+          maxLength: 255
+        conversation_type:
+          $ref: '#/components/schemas/ConversationTypeEnum'
+        analysis_enabled:
+          type: boolean
+        context_version:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        pending_analysis:
+          type: boolean
+        pending_message_count:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        last_analyzed_message_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        last_analyzed_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        summary:
+          type: string
+        summary_evidence_ids: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - conversation_id
+      - created_at
+      - id
+      - source
+      - updated_at
     ConversationCreateRequest:
       type: object
       properties:
@@ -819,6 +4289,245 @@ components:
       description: |-
         * `active` - active
         * `archived` - archived
+    ConversationSyncItemRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        name:
+          type: string
+          maxLength: 255
+        type:
+          type: string
+          maxLength: 20
+        available:
+          type: boolean
+          default: true
+      required:
+      - conversation_id
+    ConversationSyncRequestRequest:
+      type: object
+      properties:
+        source:
+          $ref: '#/components/schemas/Source575Enum'
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationSyncItemRequest'
+          maxItems: 500
+        complete:
+          type: boolean
+          default: true
+      required:
+      - conversations
+      - source
+    ConversationTypeEnum:
+      enum:
+      - group
+      - direct
+      - unknown
+      type: string
+      description: |-
+        * `group` - group
+        * `direct` - direct
+        * `unknown` - unknown
+    DefaultRiskPolicyEnum:
+      enum:
+      - approve_all
+      - auto_low
+      - approve_high
+      - deny_high
+      type: string
+      description: |-
+        * `approve_all` - approve_all
+        * `auto_low` - auto_low
+        * `approve_high` - approve_high
+        * `deny_high` - deny_high
+    DuePrecisionEnum:
+      enum:
+      - explicit_date
+      - relative
+      - vague
+      - unknown
+      type: string
+      description: |-
+        * `explicit_date` - explicit_date
+        * `relative` - relative
+        * `vague` - vague
+        * `unknown` - unknown
+    EvidenceMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        source:
+          type: string
+        conversation_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        conversation_type:
+          $ref: '#/components/schemas/ConversationTypeEnum'
+        conversation_title:
+          type: string
+          nullable: true
+          maxLength: 255
+        sender_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        sender_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        content:
+          type: string
+        content_type:
+          $ref: '#/components/schemas/ContentTypeEnum'
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        received_at:
+          type: string
+          format: date-time
+        is_edited:
+          type: boolean
+        is_recalled:
+          type: boolean
+        attachments: {}
+        ai_status:
+          $ref: '#/components/schemas/AiStatusEnum'
+      required:
+      - content
+      - id
+      - received_at
+      - source
+    EvidenceReference:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        evidence_role:
+          $ref: '#/components/schemas/EvidenceRoleEnum'
+        evidence_type:
+          $ref: '#/components/schemas/EvidenceTypeEnum'
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        message:
+          allOf:
+          - $ref: '#/components/schemas/EvidenceMessage'
+          readOnly: true
+      required:
+      - id
+      - message
+    EvidenceRoleEnum:
+      enum:
+      - primary
+      - supporting
+      - context
+      type: string
+      description: |-
+        * `primary` - primary
+        * `supporting` - supporting
+        * `context` - context
+    EvidenceTypeEnum:
+      enum:
+      - message
+      - quoted
+      - context
+      - reply
+      type: string
+      description: |-
+        * `message` - message
+        * `quoted` - quoted
+        * `context` - context
+        * `reply` - reply
+    ExternalMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+        app_package:
+          type: string
+          nullable: true
+          maxLength: 255
+        app_name:
+          type: string
+          nullable: true
+          maxLength: 100
+        sender_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        sender_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        conversation_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        conversation_type:
+          $ref: '#/components/schemas/ConversationTypeEnum'
+        conversation_title:
+          type: string
+          nullable: true
+          maxLength: 255
+        content:
+          type: string
+        content_type:
+          $ref: '#/components/schemas/ContentTypeEnum'
+        received_at:
+          type: string
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_edited:
+          type: boolean
+        edited_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_recalled:
+          type: boolean
+        recalled_at:
+          type: string
+          format: date-time
+          nullable: true
+        attachments: {}
+        metadata: {}
+        ai_status:
+          $ref: '#/components/schemas/AiStatusEnum'
+        filter_reason:
+          type: string
+          nullable: true
+          maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - content
+      - created_at
+      - id
+      - received_at
+      - source
     ForgetRequest:
       type: object
       properties:
@@ -834,6 +4543,12 @@ components:
           maxLength: 120
       required:
       - scope
+    GrantRevokeRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
     HealthResponse:
       type: object
       properties:
@@ -856,6 +4571,189 @@ components:
       - status
       - timestamp
       - version
+    IngestRequestRequest:
+      type: object
+      properties:
+        source:
+          $ref: '#/components/schemas/IngestRequestSourceEnum'
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - items
+      - source
+    IngestRequestSourceEnum:
+      enum:
+      - android_notification
+      - android_share
+      - dingtalk
+      type: string
+      description: |-
+        * `android_notification` - android_notification
+        * `android_share` - android_share
+        * `dingtalk` - dingtalk
+    IngestResponse:
+      type: object
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+        rejected:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngestResult'
+      required:
+      - accepted
+      - duplicates
+      - rejected
+      - results
+    IngestResult:
+      type: object
+      properties:
+        client_message_id:
+          type: string
+          format: uuid
+          nullable: true
+        id:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/IngestResultStatusEnum'
+        error_code:
+          type: string
+          nullable: true
+      required:
+      - client_message_id
+      - error_code
+      - id
+      - status
+    IngestResultStatusEnum:
+      enum:
+      - created
+      - duplicate
+      - rejected
+      type: string
+      description: |-
+        * `created` - created
+        * `duplicate` - duplicate
+        * `rejected` - rejected
+    IntelligenceObservability:
+      type: object
+      properties:
+        authorizations:
+          type: object
+          additionalProperties: {}
+        contexts:
+          type: object
+          additionalProperties: {}
+        analysis_runs:
+          type: object
+          additionalProperties: {}
+        task_candidates:
+          type: object
+          additionalProperties: {}
+        messages:
+          type: object
+          additionalProperties: {}
+        sync_records:
+          type: object
+          additionalProperties: {}
+      required:
+      - analysis_runs
+      - authorizations
+      - contexts
+      - messages
+      - sync_records
+      - task_candidates
+    IntelligenceOverview:
+      type: object
+      properties:
+        window:
+          $ref: '#/components/schemas/WorkbenchWindow'
+        summaries:
+          $ref: '#/components/schemas/WorkbenchSummaries'
+        important:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIInsight'
+        risk:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIInsight'
+        task_candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskCandidate'
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkbenchProject'
+        analysis_runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisRun'
+        counts:
+          $ref: '#/components/schemas/WorkbenchCounts'
+      required:
+      - analysis_runs
+      - counts
+      - important
+      - projects
+      - risk
+      - summaries
+      - task_candidates
+      - window
+    KillSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - enabled
+    KindC62Enum:
+      enum:
+      - summary
+      - event
+      - deadline
+      - notification
+      - decision
+      - progress
+      - risk
+      - problem
+      - requirement
+      - discussion
+      - commitment
+      - cancellation
+      - update
+      - conflict
+      - project
+      - memory
+      type: string
+      description: |-
+        * `summary` - summary
+        * `event` - event
+        * `deadline` - deadline
+        * `notification` - notification
+        * `decision` - decision
+        * `progress` - progress
+        * `risk` - risk
+        * `problem` - problem
+        * `requirement` - requirement
+        * `discussion` - discussion
+        * `commitment` - commitment
+        * `cancellation` - cancellation
+        * `update` - update
+        * `conflict` - conflict
+        * `project` - project
+        * `memory` - memory
     LoginRequest:
       type: object
       properties:
@@ -879,6 +4777,18 @@ components:
           minLength: 1
       required:
       - refresh
+    MaxRiskLevelEnum:
+      enum:
+      - L0
+      - L1
+      - L2
+      - L3
+      type: string
+      description: |-
+        * `L0` - L0
+        * `L1` - L1
+        * `L2` - L2
+        * `L3` - L3
     MemoryAuditLog:
       type: object
       properties:
@@ -1002,7 +4912,7 @@ components:
           readOnly: true
         trigger:
           allOf:
-          - $ref: '#/components/schemas/TriggerEnum'
+          - $ref: '#/components/schemas/MemoryDreamingRunTriggerEnum'
           readOnly: true
         cursor_from:
           type: integer
@@ -1061,6 +4971,14 @@ components:
         * `succeeded` - succeeded
         * `failed` - failed
         * `partial` - partial
+    MemoryDreamingRunTriggerEnum:
+      enum:
+      - manual
+      - scheduled
+      type: string
+      description: |-
+        * `manual` - manual
+        * `scheduled` - scheduled
     MemoryEntry:
       type: object
       properties:
@@ -1210,7 +5128,7 @@ components:
       type: object
       properties:
         mode:
-          $ref: '#/components/schemas/ModeEnum'
+          $ref: '#/components/schemas/MemorySettingsModeEnum'
         auto_write_enabled:
           type: boolean
           nullable: true
@@ -1245,6 +5163,16 @@ components:
           readOnly: true
       required:
       - updated_at
+    MemorySettingsModeEnum:
+      enum:
+      - normal
+      - readonly
+      - 'off'
+      type: string
+      description: |-
+        * `normal` - normal
+        * `readonly` - readonly
+        * `off` - off
     MemoryVectorStatus:
       type: object
       properties:
@@ -1294,6 +5222,84 @@ components:
       - id
       - role
       - usage
+    MessageInsight:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        message_id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/MessageInsightKindEnum'
+        title:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+        reason:
+          type: string
+          maxLength: 300
+        confidence:
+          type: number
+          format: double
+        payload: {}
+        status:
+          $ref: '#/components/schemas/MessageInsightStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - kind
+      - message_id
+      - title
+      - updated_at
+    MessageInsightConfirmResponse:
+      type: object
+      properties:
+        insight:
+          $ref: '#/components/schemas/MessageInsight'
+        result_type:
+          type: string
+        task_id:
+          type: integer
+          nullable: true
+        memory_entry_id:
+          type: integer
+          nullable: true
+      required:
+      - insight
+      - result_type
+    MessageInsightKindEnum:
+      enum:
+      - task
+      - important
+      - memory
+      - project
+      type: string
+      description: |-
+        * `task` - task
+        * `important` - important
+        * `memory` - memory
+        * `project` - project
+    MessageInsightStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - ignored
+      type: string
+      description: |-
+        * `pending` - pending
+        * `confirmed` - confirmed
+        * `ignored` - ignored
     MessageStatusEnum:
       enum:
       - pending
@@ -1304,16 +5310,222 @@ components:
         * `pending` - pending
         * `completed` - completed
         * `failed` - failed
-    ModeEnum:
+    MessageSyncRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: string
+        mode:
+          $ref: '#/components/schemas/Mode2c6Enum'
+        conversation_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/StatusF7eEnum'
+        cursor: {}
+        items_fetched:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        items_created:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        duplicates:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        failures:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        complete:
+          type: boolean
+        error_code:
+          type: string
+          nullable: true
+          maxLength: 50
+        error_message:
+          type: string
+          nullable: true
+          maxLength: 500
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - source
+      - updated_at
+    MessageSyncRequestRequest:
+      type: object
+      properties:
+        source:
+          $ref: '#/components/schemas/Source575Enum'
+        mode:
+          $ref: '#/components/schemas/Mode2c6Enum'
+        conversation_id:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/StatusF7eEnum'
+        cursor:
+          type: object
+          additionalProperties: {}
+        items_fetched:
+          type: integer
+          minimum: 0
+          default: 0
+        items_created:
+          type: integer
+          minimum: 0
+          default: 0
+        duplicates:
+          type: integer
+          minimum: 0
+          default: 0
+        failures:
+          type: integer
+          minimum: 0
+          default: 0
+        complete:
+          type: boolean
+          default: false
+        error_code:
+          type: string
+          maxLength: 50
+        error_message:
+          type: string
+          maxLength: 500
+      required:
+      - mode
+      - source
+    Mode2c6Enum:
       enum:
-      - normal
-      - readonly
-      - 'off'
+      - history
+      - realtime
       type: string
       description: |-
-        * `normal` - normal
-        * `readonly` - readonly
-        * `off` - off
+        * `history` - history
+        * `realtime` - realtime
+    NoteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+    PatchedAgentPolicyUpdateRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        autonomy_mode:
+          $ref: '#/components/schemas/AutonomyModeEnum'
+        default_risk_policy:
+          $ref: '#/components/schemas/DefaultRiskPolicyEnum'
+        max_risk_level:
+          $ref: '#/components/schemas/MaxRiskLevelEnum'
+        max_tool_calls:
+          type: integer
+          maximum: 200
+          minimum: 1
+        max_model_calls:
+          type: integer
+          maximum: 100
+          minimum: 1
+        max_total_tokens:
+          type: integer
+          maximum: 2000000
+          minimum: 100
+        max_execution_seconds:
+          type: integer
+          maximum: 86400
+          minimum: 1
+        max_retries:
+          type: integer
+          maximum: 10
+          minimum: 0
+        max_replans:
+          type: integer
+          maximum: 10
+          minimum: 0
+        allowed_projects:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        allowed_workspaces:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        proactive_enabled:
+          type: boolean
+        max_concurrent_runs:
+          type: integer
+          maximum: 10
+          minimum: 1
+        profile_enabled:
+          type: boolean
+    PatchedAgentTriggerUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        condition_type:
+          $ref: '#/components/schemas/ConditionTypeEnum'
+        condition_json:
+          type: object
+          additionalProperties: {}
+        interval_seconds:
+          type: integer
+          maximum: 604800
+          minimum: 1
+        enabled:
+          type: boolean
+    PatchedAnalysisContextUpdateRequest:
+      type: object
+      properties:
+        analysis_enabled:
+          type: boolean
+    PatchedAuthorizationUpdateRequest:
+      type: object
+      properties:
+        collection_enabled:
+          type: boolean
+        upload_enabled:
+          type: boolean
+        ai_analysis_enabled:
+          type: boolean
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
     PatchedConversationUpdateRequest:
       type: object
       properties:
@@ -1375,7 +5587,7 @@ components:
       type: object
       properties:
         mode:
-          $ref: '#/components/schemas/ModeEnum'
+          $ref: '#/components/schemas/MemorySettingsModeEnum'
         auto_write_enabled:
           type: boolean
           nullable: true
@@ -1404,6 +5616,268 @@ components:
           maximum: 2147483647
           minimum: 0
           nullable: true
+    PatchedProjectRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        goals:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+    PatchedTaskCandidateUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+          maxLength: 200
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        project_id:
+          type: integer
+          nullable: true
+    PatchedTaskUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+          maxLength: 200
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        project_id:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/Status733Enum'
+    PatchedToolGrantUpdateRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        allowed_projects:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        allowed_workspaces:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        allowed_operations:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        max_risk_level:
+          $ref: '#/components/schemas/MaxRiskLevelEnum'
+        approval_mode:
+          $ref: '#/components/schemas/ApprovalModeEnum'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    PriorityEnum:
+      enum:
+      - low
+      - medium
+      - high
+      type: string
+      description: |-
+        * `low` - low
+        * `medium` - medium
+        * `high` - high
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        goals:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    ProjectBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        keywords:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - id
+      - keywords
+      - name
+      - status
+    ProjectDetailBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        goals:
+          type: string
+        status:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - description
+      - goals
+      - id
+      - keywords
+      - name
+      - status
+      - updated_at
+    ProjectFeed:
+      type: object
+      properties:
+        project:
+          $ref: '#/components/schemas/ProjectDetailBrief'
+        insights:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIInsight'
+        task_candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskCandidate'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcceptedTask'
+      required:
+      - insights
+      - project
+      - task_candidates
+      - tasks
+    ProjectRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        goals:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        keywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+      required:
+      - name
+    ProjectStatusEnum:
+      enum:
+      - none
+      - suggested
+      - confirmed
+      - rejected
+      type: string
+      description: |-
+        * `none` - none
+        * `suggested` - suggested
+        * `confirmed` - confirmed
+        * `rejected` - rejected
     RefreshRequestRequest:
       type: object
       properties:
@@ -1486,6 +5960,14 @@ components:
           nullable: true
       required:
       - content
+    Source575Enum:
+      enum:
+      - dingtalk
+      - feishu
+      type: string
+      description: |-
+        * `dingtalk` - dingtalk
+        * `feishu` - feishu
     SourceTypeEnum:
       enum:
       - user_stated
@@ -1512,6 +5994,515 @@ components:
         * `archived` - archived
         * `superseded` - superseded
         * `expired` - expired
+    Status733Enum:
+      enum:
+      - suggested
+      - todo
+      - doing
+      - done
+      - cancelled
+      type: string
+      description: |-
+        * `suggested` - suggested
+        * `todo` - todo
+        * `doing` - doing
+        * `done` - done
+        * `cancelled` - cancelled
+    Status899Enum:
+      enum:
+      - pending
+      - accepted
+      - edited
+      - ignored
+      - superseded
+      type: string
+      description: |-
+        * `pending` - pending
+        * `accepted` - accepted
+        * `edited` - edited
+        * `ignored` - ignored
+        * `superseded` - superseded
+    StatusA26Enum:
+      enum:
+      - queued
+      - planning
+      - ready
+      - running
+      - paused
+      - waiting_approval
+      - retrying
+      - completed
+      - failed
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `queued` - queued
+        * `planning` - planning
+        * `ready` - ready
+        * `running` - running
+        * `paused` - paused
+        * `waiting_approval` - waiting_approval
+        * `retrying` - retrying
+        * `completed` - completed
+        * `failed` - failed
+        * `cancelled` - cancelled
+        * `expired` - expired
+    StatusF72Enum:
+      enum:
+      - pending
+      - confirmed
+      - ignored
+      - superseded
+      type: string
+      description: |-
+        * `pending` - pending
+        * `confirmed` - confirmed
+        * `ignored` - ignored
+        * `superseded` - superseded
+    StatusF7eEnum:
+      enum:
+      - queued
+      - running
+      - succeeded
+      - partial
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `queued` - queued
+        * `running` - running
+        * `succeeded` - succeeded
+        * `partial` - partial
+        * `failed` - failed
+        * `cancelled` - cancelled
+    Task:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status733Enum'
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+          maxLength: 200
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        project_id:
+          type: integer
+          readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/TaskSourceEnum'
+        source_message_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        ai_generated:
+          type: boolean
+        confidence:
+          type: number
+          format: double
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - project_id
+      - project_name
+      - title
+      - updated_at
+    TaskBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        priority:
+          type: string
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        project_id:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - due_at
+      - id
+      - priority
+      - project_id
+      - status
+      - title
+    TaskCandidate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        action:
+          $ref: '#/components/schemas/Action20dEnum'
+        status:
+          $ref: '#/components/schemas/Status899Enum'
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        reason:
+          type: string
+          maxLength: 300
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        due_expression:
+          type: string
+          maxLength: 200
+        normalized_due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        project_id:
+          type: integer
+          readOnly: true
+        project:
+          allOf:
+          - $ref: '#/components/schemas/ProjectBrief'
+          readOnly: true
+        project_confidence:
+          type: number
+          format: double
+        project_status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        target_task_id:
+          type: integer
+          readOnly: true
+        target_task:
+          allOf:
+          - $ref: '#/components/schemas/TaskBrief'
+          readOnly: true
+        accepted_task_id:
+          type: integer
+          readOnly: true
+        confidence:
+          type: number
+          format: double
+        confidence_level:
+          type: string
+          readOnly: true
+        model_confidence:
+          type: number
+          format: double
+        evidence_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        requires_confirmation:
+          type: boolean
+        conversation_id:
+          type: string
+          maxLength: 255
+        payload: {}
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceReference'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        ignored_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accepted_task_id
+      - confidence_level
+      - created_at
+      - evidence
+      - id
+      - project
+      - project_id
+      - target_task
+      - target_task_id
+      - title
+      - updated_at
+    TaskCandidateAcceptResponse:
+      type: object
+      properties:
+        candidate:
+          $ref: '#/components/schemas/TaskCandidate'
+        task:
+          $ref: '#/components/schemas/AcceptedTask'
+      required:
+      - candidate
+      - task
+    TaskCandidateDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        action:
+          $ref: '#/components/schemas/Action20dEnum'
+        status:
+          $ref: '#/components/schemas/Status899Enum'
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        reason:
+          type: string
+          maxLength: 300
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        due_expression:
+          type: string
+          maxLength: 200
+        normalized_due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        project_id:
+          type: integer
+          readOnly: true
+        project:
+          allOf:
+          - $ref: '#/components/schemas/ProjectBrief'
+          readOnly: true
+        project_confidence:
+          type: number
+          format: double
+        project_status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        target_task_id:
+          type: integer
+          readOnly: true
+        target_task:
+          allOf:
+          - $ref: '#/components/schemas/TaskBrief'
+          readOnly: true
+        accepted_task_id:
+          type: integer
+          readOnly: true
+        confidence:
+          type: number
+          format: double
+        confidence_level:
+          type: string
+          readOnly: true
+        model_confidence:
+          type: number
+          format: double
+        evidence_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        requires_confirmation:
+          type: boolean
+        conversation_id:
+          type: string
+          maxLength: 255
+        payload: {}
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceReference'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        ignored_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        feedback:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalysisFeedback'
+          readOnly: true
+      required:
+      - accepted_task_id
+      - confidence_level
+      - created_at
+      - evidence
+      - feedback
+      - id
+      - project
+      - project_id
+      - target_task
+      - target_task_id
+      - title
+      - updated_at
+    TaskCandidateUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+          maxLength: 200
+        due_precision:
+          $ref: '#/components/schemas/DuePrecisionEnum'
+        assignee_type:
+          $ref: '#/components/schemas/AssigneeTypeEnum'
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        project_id:
+          type: integer
+          nullable: true
+    TaskCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          default: ''
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        due_expression:
+          type: string
+          default: ''
+          maxLength: 200
+        due_precision:
+          allOf:
+          - $ref: '#/components/schemas/DuePrecisionEnum'
+          default: unknown
+        assignee_type:
+          allOf:
+          - $ref: '#/components/schemas/AssigneeTypeEnum'
+          default: unassigned
+        assignee_name:
+          type: string
+          nullable: true
+          maxLength: 200
+        project_id:
+          type: integer
+          nullable: true
+        source_message_id:
+          type: integer
+          nullable: true
+        client_request_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - title
+    TaskEvidenceResponse:
+      type: object
+      properties:
+        task_id:
+          type: integer
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceMessage'
+      required:
+      - messages
+      - task_id
+    TaskSourceEnum:
+      enum:
+      - manual
+      - ai_extraction
+      type: string
+      description: |-
+        * `manual` - manual
+        * `ai_extraction` - ai_extraction
     TokenPair:
       type: object
       properties:
@@ -1527,14 +6518,269 @@ components:
       - access
       - expires_in
       - token_type
-    TriggerEnum:
+    ToolDefinition:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tool_name:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        input_schema:
+          readOnly: true
+        output_schema:
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        timeout_seconds:
+          type: integer
+          readOnly: true
+        max_output_bytes:
+          type: integer
+          readOnly: true
+        idempotent:
+          type: boolean
+          readOnly: true
+        requires_approval:
+          type: boolean
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+      required:
+      - category
+      - description
+      - display_name
+      - enabled
+      - id
+      - idempotent
+      - input_schema
+      - max_output_bytes
+      - output_schema
+      - requires_approval
+      - risk_level
+      - timeout_seconds
+      - tool_name
+      - version
+    ToolExecution:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        agent_run_id:
+          type: integer
+          readOnly: true
+        agent_step_id:
+          type: integer
+          readOnly: true
+        tool_name:
+          type: string
+          readOnly: true
+        idempotency_key:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ToolExecutionStatusEnum'
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        input_redacted:
+          readOnly: true
+        output_redacted:
+          readOnly: true
+        error_code:
+          type: string
+          readOnly: true
+        error_message:
+          type: string
+          readOnly: true
+        risk_level:
+          type: string
+          readOnly: true
+        approval_request_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        duration_ms:
+          type: integer
+          readOnly: true
+        worker_id:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - agent_run_id
+      - agent_step_id
+      - approval_request_id
+      - attempts
+      - completed_at
+      - created_at
+      - duration_ms
+      - error_code
+      - error_message
+      - id
+      - idempotency_key
+      - input_redacted
+      - output_redacted
+      - risk_level
+      - started_at
+      - status
+      - tool_name
+      - worker_id
+    ToolExecutionStatusEnum:
       enum:
-      - manual
-      - scheduled
+      - pending
+      - waiting_approval
+      - running
+      - succeeded
+      - failed
+      - cancelled
       type: string
       description: |-
-        * `manual` - manual
-        * `scheduled` - scheduled
+        * `pending` - pending
+        * `waiting_approval` - waiting_approval
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `cancelled` - cancelled
+    ToolGrant:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tool_definition_id:
+          type: integer
+          readOnly: true
+        tool_name:
+          type: string
+          readOnly: true
+        tool_display_name:
+          type: string
+          readOnly: true
+        tool_risk_level:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        allowed_projects:
+          readOnly: true
+        allowed_workspaces:
+          readOnly: true
+        allowed_operations:
+          readOnly: true
+        max_risk_level:
+          type: string
+          readOnly: true
+        approval_mode:
+          type: string
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - allowed_operations
+      - allowed_projects
+      - allowed_workspaces
+      - approval_mode
+      - created_at
+      - enabled
+      - expires_at
+      - id
+      - max_risk_level
+      - revoked_at
+      - tool_definition_id
+      - tool_display_name
+      - tool_name
+      - tool_risk_level
+      - updated_at
+      - version
+    ToolGrantCreateRequest:
+      type: object
+      properties:
+        tool_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        tool_definition_id:
+          type: integer
+          minimum: 1
+        enabled:
+          type: boolean
+        allowed_projects:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        allowed_workspaces:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        allowed_operations:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        max_risk_level:
+          $ref: '#/components/schemas/MaxRiskLevelEnum'
+        approval_mode:
+          $ref: '#/components/schemas/ApprovalModeEnum'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
     User:
       type: object
       properties:
@@ -1566,6 +6812,70 @@ components:
       - id
       - timezone
       - username
+    WorkbenchCounts:
+      type: object
+      properties:
+        important:
+          type: integer
+        risks:
+          type: integer
+        task_candidates:
+          type: integer
+        summaries:
+          type: integer
+      required:
+      - important
+      - risks
+      - summaries
+      - task_candidates
+    WorkbenchProject:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        pending_insights:
+          type: integer
+        pending_task_candidates:
+          type: integer
+      required:
+      - id
+      - keywords
+      - name
+      - pending_insights
+      - pending_task_candidates
+      - status
+    WorkbenchSummaries:
+      type: object
+      properties:
+        insights:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIInsight'
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationContext'
+      required:
+      - conversations
+      - insights
+    WorkbenchWindow:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+      required:
+      - from
+      - to
   securitySchemes:
     jwtAuth:
       type: http

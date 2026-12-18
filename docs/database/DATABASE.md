@@ -674,3 +674,186 @@ CHECK：状态、优先级、长度、`completed_at IS NOT NULL` 与 `status='do
 - [ ] 空库 `migrate` 成功，测试库可重复创建。
 - [ ] `sqlmigrate` 检查无破坏性操作。
 - [ ] 文档与模型一致；不一致时先改文档或代码，不允许长期漂移。
+
+---
+
+## 13. M7 AI 信息理解与上下文分析表结构（2026-12-15 新增）
+
+> 迁移文件（尚未对开发数据库执行）：
+> - `apps/projects/migrations/0001_initial.py`：`projects`
+> - `apps/tasks/migrations/0003_task_assignee_name_task_assignee_type_and_more.py`：`tasks` 新增 `project_id/assignee_type/assignee_name/due_expression/due_precision` 与 `(user, project)` 索引
+> - `apps/external_messages/migrations/0003_aiinsight_analysisfeedback_analysisrun_and_more.py`：扩展 `external_messages` 并新增 `conversation_contexts/analysis_runs/ai_insights/task_candidates/evidence_references/analysis_feedback`
+>
+> 回滚：上述均为新增列（带默认值/可空）与新增表，可在新迁移中 `RemoveField` / `DeleteModel` 回滚；无数据删除。执行前需备份。测试使用隔离 PostgreSQL 测试库。
+
+### 13.1 `external_messages` 扩展字段
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `sent_at` | timestamptz NULL | 平台消息发送时间；未提供时以 `received_at` 代表消息时间 |
+| `is_edited` / `edited_at` | bool NOT NULL / timestamptz NULL | 编辑标记；重复上报编辑时更新 `content/dedup_hash` 并重新排队分析 |
+| `is_recalled` / `recalled_at` | bool NOT NULL / timestamptz NULL | 撤回标记；不删除原文，分析时 `ai_status=skipped` + `filter_reason=recalled` |
+| `filter_reason` | varchar(50) NULL | 跳过分析审计原因：`recalled/empty/unsupported_type/system_noise/duplicate/conversation_excluded/low_priority_only` |
+
+新增索引：`(user, is_recalled)`、`(user, source, conversation_id, sent_at)`。原始正文与 `created_at`（入库时间）、`ai_processed_at`（AI 分析时间）分开保留。
+
+### 13.2 `projects`
+
+最小项目模型，供 AI 上下文检索与任务关联；AI 不会自动写入或覆盖项目核心资料。
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| `id` | bigint | PK |
+| `user_id` | bigint | FK users CASCADE |
+| `name` | varchar(200) | NOT NULL；部分唯一 `(user, name) WHERE deleted_at IS NULL` |
+| `description` | text | NOT NULL default '' |
+| `goals` | text | NOT NULL default '' |
+| `status` | varchar(20) | `active/paused/archived` CHECK |
+| `keywords` | varchar(50)[] | default '{}' |
+| `created_at/updated_at` | timestamptz | |
+| `deleted_at` | timestamptz | 软删除 |
+
+### 13.3 `conversation_contexts`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `user_id/source_id` | FK | 按用户与来源隔离 |
+| `conversation_id` | varchar(255) | 无会话 ID 的消息使用 `__none__:{source_id}` 伪会话键；唯一 `(user, source, conversation_id)` |
+| `conversation_title/type` | varchar | 展示信息 |
+| `analysis_enabled` | bool default true | 用户可排除会话分析 |
+| `context_version` | int default 0 | 每次成功分析递增的上下文版本 |
+| `pending_analysis` / `pending_message_count` | bool / int | 增量待分析标记与数量 |
+| `last_analyzed_message_id` / `last_analyzed_at` | bigint / timestamptz | 分析游标 |
+| `last_message_at` | timestamptz | 最近消息时间 |
+| `summary` / `summary_evidence_ids` | text / jsonb | 最近会话摘要及证据消息 ID |
+
+### 13.4 `analysis_runs`
+
+持久化异步分析任务（DB-backed worker，不依赖 Celery）。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `user_id/source_id/context_id` | FK | 用户隔离；`source/context` 可空 SET NULL |
+| `conversation_id` | varchar(255) | 目标会话 |
+| `trigger` | varchar(20) | `ingest/manual/retry/scheduled/message_update` |
+| `status` | varchar(20) | `pending/processing/succeeded/retry_waiting/failed`；部分唯一 `(user, source, conversation_id)` 仅活跃状态 |
+| `idempotency_key` | varchar(128) | 全局唯一，避免重复排队 |
+| `force` | bool | 强制重分析最近窗口 |
+| `input_message_ids` / `from/to_message_id` / `message_count` | jsonb/bigint/int | 输入消息范围 |
+| `context_version` | int | 本次使用的上下文版本 |
+| `model` / `prompt_name` / `prompt_version` | varchar | 模型与 Prompt 版本 |
+| `prompt_tokens/completion_tokens/total_tokens` | int NULL | token 用量 |
+| `attempts` / `max_attempts` | smallint | 有界重试（默认 3） |
+| `error_code/error_message` | varchar | 失败原因（不含消息正文/密钥） |
+| `result_summary` | jsonb | 计数/跳过原因/检索统计 |
+| `scheduled_at/started_at/finished_at` | timestamptz | 调度与执行时间 |
+
+索引：`(user, status, created_at)`、`(status, scheduled_at)`、`(user, conversation_id)`。卡死的 `processing` 任务由 worker 按 `M7_ANALYSIS_STALE_MINUTES` 恢复为 `retry_waiting` 或 `failed`。
+
+### 13.5 `ai_insights`
+
+上下文级结构化洞察（摘要/事件/截止/通知/决策/进展/风险/问题/需求/讨论/承诺/取消/变更/冲突/项目/记忆）。字段：`user/analysis_run/context/conversation_id`、`kind/status`、`title/content/reason/severity`、`time_expression/normalized_at/time_precision`、`confidence/model_confidence/evidence_count`、`requires_confirmation`、`project/project_confidence/project_status(none/suggested/confirmed/rejected)`、`payload`、`fingerprint`（唯一 `(user, fingerprint)`）、`semantic_key`（去重/忽略抑制）、时间戳。CHECK 约束覆盖枚举与 `confidence ∈ [0,1]`。索引：`(user, kind, status, created_at)`、`(user, project)`、`(user, conversation_id)`。
+
+### 13.6 `task_candidates`
+
+任务候选（不是正式任务），支持 `create/update/complete/cancel` 与 `pending/accepted/edited/ignored/superseded`。字段：`user/analysis_run/source/conversation_id`、`action/status`、`title/description/reason`、`assignee_type/assignee_name`、`due_expression/normalized_due_at/due_precision`、`priority`、`project/project_confidence/project_status`、`target_task`（更新/完成/取消目标）、`accepted_task`（采纳后任务）、`confidence/model_confidence/evidence_count`、`requires_confirmation`、`payload`、`fingerprint`（唯一 `(user, fingerprint)`）、`semantic_key`、`accepted_at/ignored_at`、时间戳。CHECK 覆盖枚举与置信度范围；索引 `(user, status, created_at)`、`(user, project)`、`(user, conversation_id)`。
+
+### 13.7 `evidence_references`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `user_id` | FK users | 隔离 |
+| `insight_id` | FK ai_insights CASCADE NULL | 与 `task_candidate_id` 至少一个非空（CHECK） |
+| `task_candidate_id` | FK task_candidates CASCADE NULL | |
+| `message_id` | FK external_messages CASCADE | 原始证据消息；删除消息时级联删除证据引用 |
+| `evidence_role` | varchar(20) | `primary/supporting/context` |
+| `evidence_type` | varchar(20) | `message/quoted/context/reply` |
+| `position` | smallint | 引用顺序 |
+
+唯一约束：`(insight, message)`（partial）、`(task_candidate, message)`（partial）。证据消息写入前经后端用户归属/撤回/存在性校验。
+
+### 13.8 `analysis_feedback`
+
+记录用户 `accept/edit/ignore` 行为：`user/insight/task_candidate`、`action`、`before/after` jsonb、`note`、`fingerprint`、`semantic_key`（用于忽略后抑制重复推荐）、`created_at`。索引 `(user, created_at)`、`(user, action)`。
+
+### 13.9 `tasks` 扩展
+
+新增 `project_id`（FK projects，SET NULL）、`assignee_type`（`current_user/other/unassigned`）、`assignee_name`、`due_expression`、`due_precision`（`explicit_date/relative/vague/unknown`）与索引 `(user, project)`。正式任务仍遵守 `suggested → todo`（候选采纳是用户明确确认，直接创建 `todo` 并记录反馈；旧 `/messages/insights/{id}/confirm` 仍创建 `suggested`）。
+
+
+---
+
+## 14. M7.2 会话级授权表结构（2026-12-15 新增）
+
+> 迁移文件：`apps/external_messages/migrations/0004_conversationauthorization_and_more.py`（尚未对开发数据库执行；隔离库已验证前向迁移、回滚到 0003、重新迁移）。
+> 回滚影响：删除 `conversation_authorizations` 与 `conversation_authorization_events` 两张表，会丢失会话授权配置与审计记录，不删除消息/洞察/任务。
+
+### 14.1 `conversation_authorizations`
+
+| 字段 | 类型 | 约束/说明 |
+| --- | --- | --- |
+| `id` | bigint | PK |
+| `user_id` | bigint | FK users CASCADE |
+| `source_id` | bigint | FK message_sources CASCADE |
+| `conversation_id` | varchar(255) | 稳定 DWS 会话 ID |
+| `conversation_name` | varchar(255) | 名称（仅展示；不作为权限判断依据） |
+| `conversation_type` | varchar(20) | `group/direct/unknown` CHECK |
+| `status` | varchar(20) | `unauthorized/authorized/paused/revoked` CHECK，默认 unauthorized；对外 effective status 在 `is_available=false` 时为 `unavailable` |
+| `is_available` | bool | DWS 会话当前是否可见可用，默认 true |
+| `collection_enabled` | bool | 默认 false |
+| `upload_enabled` | bool | 默认 false |
+| `ai_analysis_enabled` | bool | 默认 false |
+| `authorized_at/paused_at/revoked_at` | timestamptz NULL | 生命周期时间 |
+| `created_at/updated_at` | timestamptz | |
+
+约束/索引：唯一 `(user, source, conversation_id)`；`(user, status)`、`(user, is_available)` 索引。权限有效性由服务端统一计算（status=authorized + is_available + 分层链式约束）。
+
+### 14.2 `conversation_authorization_events`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `user_id` | FK users CASCADE | 审计归属 |
+| `authorization_id` | FK conversation_authorizations SET NULL NULL | 被删除后仍保留事件标识字段 |
+| `source_kind` | varchar(30) | 来源类型（如 dingtalk） |
+| `conversation_id` | varchar(255) | 会话 ID |
+| `action` | varchar(20) | `created/granted/updated/paused/resumed/revoked/unavailable/restored` CHECK |
+| `actor` | varchar(20) | `user`（当前为授权接口调用者）/`system` |
+| `before` / `after` | jsonb | 仅授权状态/开关/时间戳快照，**不含消息正文或凭据** |
+| `reason` | varchar(300) | 用户填写原因（可选） |
+| `created_at` | timestamptz | |
+
+索引：`(user, created_at)`、`(authorization, created_at)`、`(user, source_kind, conversation_id)`。
+
+### 14.3 与既有表关系
+
+- `conversation_contexts.analysis_enabled` 仍作为额外会话排除开关（即使授权开启也可关闭）；AI 权限最终须同时满足会话授权 `effective_ai_analysis=true` 与上下文未排除。
+- 取消授权不会级联删除 `external_messages/ai_insights/task_candidates/evidence_references`；删除历史数据需独立能力/接口，本轮未新增自动删除。
+
+---
+
+## 15. M8 Agent 表结构（`agent` app，2026-12-15）
+
+> 迁移：`apps.agent.migrations.0001_initial`（新 app `agent`，12 张表；**未对开发库执行**；隔离库已验证 forward / `agent zero` 回滚 / `0001` 重迁）。完整字段、约束与风险见 [M8_DATABASE_DESIGN.md](../agent/M8_DATABASE_DESIGN.md)。
+
+| 表 | 关键内容 |
+| --- | --- |
+| `agent_profiles` | owner OneToOne、enabled、autonomy_mode、max_concurrent_runs |
+| `agent_policies` | owner OneToOne、策略模式/风险策略/风险上限、预算上限、重试/重规划、allowed_projects/workspaces、proactive_enabled、kill_switch、version |
+| `agent_tool_definitions` | tool_name 唯一；input/output Schema、risk_level、enabled、timeout、max_output_bytes、idempotent、requires_approval、version |
+| `agent_tool_grants` | owner+tool_definition 唯一；enabled、范围/操作、max_risk_level、approval_mode、expires_at、revoked_at |
+| `agent_runs` | owner、goal、status、autonomy_mode、trigger、context_refs、policy_snapshot、plan_version、idempotency_key 条件唯一、execution_budget/budget_used、deadline、retry/replan count、result/error、版本与时间戳 |
+| `agent_plans` | agent_run+version 唯一；goal_summary、plan_json、assumptions、expected_outcome、risk_assessment、is_active（历史保留） |
+| `agent_steps` | plan+step_key 唯一；sequence、status、dependencies、tool_name、input_json/output_json、success_criteria、risk、retry/timeout、error |
+| `agent_tool_executions` | idempotency_key 唯一；run/step/tool、status、attempts、input_redacted/output_redacted、error、approval_request、duration_ms、worker_id |
+| `agent_approvals` | run/step/tool_execution、tool_name、operation_summary、risk_level、reason、input_preview/input_json/input_hash、policy_version、status、expires_at、decided_by/at、rejection_reason |
+| `agent_events` | agent_run+sequence 唯一；event_type、step_id、payload_redacted |
+| `agent_jobs` | job_type、agent_run、payload、status、available_at、lease_owner/expires_at、heartbeat_at、attempts、max_attempts、last_error |
+| `agent_triggers` | owner、name、goal、condition_type/condition_json、interval_seconds、enabled、last_triggered_at、next_run_at、last_run |
+
+开发库 `migration_preflight` 当前（M8.6 后）：applied 37、pending **10**（`agent.0001`、`agent.0002` 与 M7.3 8 项）、无分叉；未执行 migrate。
+
+### 15.1 M8.6 迁移 `agent.0002`
+
+- `agent_tool_grants` 新增 `version`（PositiveIntegerField default 1，更新/撤销递增）。
+- `agent_approvals` 新增 `plan_version`（default 0）、`grant`（可空 FK ToolGrant SET_NULL）、`grant_version`（default 0）。
+- 仅为新表新增字段，可逆；隔离库演练 forward/回滚/重迁通过（详见 `docs/agent/M8_6_DATABASE_MIGRATION_READINESS.md`）；本地便携 PostgreSQL 缺 `pg_dump`，迁移前需补齐备份工具。

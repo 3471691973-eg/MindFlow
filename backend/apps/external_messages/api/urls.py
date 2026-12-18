@@ -1,5 +1,37 @@
 from django.urls import path
 
+from .authorization_views import (
+    ConversationAuthorizationDetailView,
+    ConversationAuthorizationEventListView,
+    ConversationAuthorizationGrantView,
+    ConversationAuthorizationListView,
+    ConversationAuthorizationPauseView,
+    ConversationAuthorizationResumeView,
+    ConversationAuthorizationRevokeView,
+    ConversationAuthorizationSyncView,
+)
+from .intelligence_views import (
+    AIInsightConfirmView,
+    AIInsightDetailView,
+    AIInsightEvidenceView,
+    AIInsightIgnoreView,
+    AIInsightListView,
+    AnalysisContextDetailView,
+    AnalysisContextListView,
+    AnalysisFeedbackListView,
+    AnalysisRunDetailView,
+    AnalysisRunListCreateView,
+    AnalysisRunRetryView,
+    AnalysisStatusView,
+    IntelligenceObservabilityView,
+    IntelligenceOverviewView,
+    ProjectFeedView,
+    TaskCandidateAcceptView,
+    TaskCandidateDetailView,
+    TaskCandidateEvidenceView,
+    TaskCandidateIgnoreView,
+    TaskCandidateListView,
+)
 from .views import (
     MessageDetailView,
     MessageIngestView,
@@ -23,6 +55,141 @@ urlpatterns = [
         "insights/<int:insight_id>/ignore",
         MessageInsightIgnoreView.as_view(),
         name="messages-insight-ignore",
+    ),
+    # M7.2 per-conversation authorization
+    path(
+        "conversation-authorizations",
+        ConversationAuthorizationListView.as_view(),
+        name="messages-conversation-authorizations",
+    ),
+    path(
+        "conversation-authorizations/sync",
+        ConversationAuthorizationSyncView.as_view(),
+        name="messages-conversation-authorizations-sync",
+    ),
+    path(
+        "conversation-authorizations/<int:authorization_id>",
+        ConversationAuthorizationDetailView.as_view(),
+        name="messages-conversation-authorization-detail",
+    ),
+    path(
+        "conversation-authorizations/<int:authorization_id>/grant",
+        ConversationAuthorizationGrantView.as_view(),
+        name="messages-conversation-authorization-grant",
+    ),
+    path(
+        "conversation-authorizations/<int:authorization_id>/pause",
+        ConversationAuthorizationPauseView.as_view(),
+        name="messages-conversation-authorization-pause",
+    ),
+    path(
+        "conversation-authorizations/<int:authorization_id>/resume",
+        ConversationAuthorizationResumeView.as_view(),
+        name="messages-conversation-authorization-resume",
+    ),
+    path(
+        "conversation-authorizations/<int:authorization_id>/revoke",
+        ConversationAuthorizationRevokeView.as_view(),
+        name="messages-conversation-authorization-revoke",
+    ),
+    path(
+        "conversation-authorization-events",
+        ConversationAuthorizationEventListView.as_view(),
+        name="messages-conversation-authorization-events",
+    ),
+    # M7 analysis scheduling / status
+    path("analysis-runs", AnalysisRunListCreateView.as_view(), name="messages-analysis-runs"),
+    path(
+        "analysis-runs/<int:run_id>",
+        AnalysisRunDetailView.as_view(),
+        name="messages-analysis-run-detail",
+    ),
+    path(
+        "analysis-runs/<int:run_id>/retry",
+        AnalysisRunRetryView.as_view(),
+        name="messages-analysis-run-retry",
+    ),
+    path("analysis-status", AnalysisStatusView.as_view(), name="messages-analysis-status"),
+    path(
+        "analysis-contexts",
+        AnalysisContextListView.as_view(),
+        name="messages-analysis-contexts",
+    ),
+    path(
+        "analysis-contexts/<int:context_id>",
+        AnalysisContextDetailView.as_view(),
+        name="messages-analysis-context-detail",
+    ),
+    # M7 AI insights / workbench
+    path(
+        "intelligence/observability",
+        IntelligenceObservabilityView.as_view(),
+        name="messages-intelligence-observability",
+    ),
+    path(
+        "intelligence/overview",
+        IntelligenceOverviewView.as_view(),
+        name="messages-intelligence-overview",
+    ),
+    path(
+        "intelligence/project-feed",
+        ProjectFeedView.as_view(),
+        name="messages-intelligence-project-feed",
+    ),
+    path(
+        "intelligence/insights",
+        AIInsightListView.as_view(),
+        name="messages-ai-insights",
+    ),
+    path(
+        "intelligence/insights/<int:insight_id>",
+        AIInsightDetailView.as_view(),
+        name="messages-ai-insight-detail",
+    ),
+    path(
+        "intelligence/insights/<int:insight_id>/evidence",
+        AIInsightEvidenceView.as_view(),
+        name="messages-ai-insight-evidence",
+    ),
+    path(
+        "intelligence/insights/<int:insight_id>/confirm",
+        AIInsightConfirmView.as_view(),
+        name="messages-ai-insight-confirm",
+    ),
+    path(
+        "intelligence/insights/<int:insight_id>/ignore",
+        AIInsightIgnoreView.as_view(),
+        name="messages-ai-insight-ignore",
+    ),
+    path(
+        "task-candidates",
+        TaskCandidateListView.as_view(),
+        name="messages-task-candidates",
+    ),
+    path(
+        "task-candidates/<int:candidate_id>",
+        TaskCandidateDetailView.as_view(),
+        name="messages-task-candidate-detail",
+    ),
+    path(
+        "task-candidates/<int:candidate_id>/evidence",
+        TaskCandidateEvidenceView.as_view(),
+        name="messages-task-candidate-evidence",
+    ),
+    path(
+        "task-candidates/<int:candidate_id>/accept",
+        TaskCandidateAcceptView.as_view(),
+        name="messages-task-candidate-accept",
+    ),
+    path(
+        "task-candidates/<int:candidate_id>/ignore",
+        TaskCandidateIgnoreView.as_view(),
+        name="messages-task-candidate-ignore",
+    ),
+    path(
+        "feedback",
+        AnalysisFeedbackListView.as_view(),
+        name="messages-analysis-feedback",
     ),
     path("", MessageListView.as_view(), name="messages-list"),
     path("<int:message_id>", MessageDetailView.as_view(), name="messages-detail"),

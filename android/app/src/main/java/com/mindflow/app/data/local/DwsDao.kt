@@ -16,8 +16,39 @@ interface DwsConversationDao {
     @Query("SELECT * FROM dws_conversations ORDER BY name")
     suspend fun all(): List<DwsConversationEntity>
 
-    @Query("SELECT * FROM dws_conversations WHERE enabled = 1 ORDER BY name")
+    @Query(
+        "SELECT * FROM dws_conversations WHERE authStatus = 'authorized' " +
+            "AND isAvailable = 1 AND collectionEnabled = 1 ORDER BY name"
+    )
     suspend fun enabled(): List<DwsConversationEntity>
+
+    @Query("SELECT * FROM dws_conversations WHERE id = :id")
+    suspend fun get(id: String): DwsConversationEntity?
+
+    @Query(
+        "UPDATE dws_conversations SET authorizationId = :authorizationId, " +
+            "authStatus = :authStatus, isAvailable = :isAvailable, " +
+            "collectionEnabled = :collection, uploadEnabled = :upload, " +
+            "aiAnalysisEnabled = :ai, enabled = :collection, name = :name, type = :type " +
+            "WHERE id = :id"
+    )
+    suspend fun updateAuthorization(
+        id: String,
+        authorizationId: Long?,
+        authStatus: String,
+        isAvailable: Boolean,
+        collection: Boolean,
+        upload: Boolean,
+        ai: Boolean,
+        name: String,
+        type: String,
+    )
+
+    @Query(
+        "UPDATE dws_conversations SET lastSyncStatus = :status, lastSyncError = :error, " +
+            "lastSyncAt = :at WHERE id = :id"
+    )
+    suspend fun setSyncState(id: String, status: String, error: String?, at: Long = System.currentTimeMillis())
 
     @Upsert
     suspend fun upsertAll(items: List<DwsConversationEntity>)
@@ -52,6 +83,12 @@ interface DwsMessageDao {
 
     @Query("SELECT COUNT(*) FROM dws_messages WHERE conversationId = :conversationId")
     suspend fun countForConversation(conversationId: String): Int
+
+    @Query(
+        "SELECT * FROM dws_messages WHERE conversationId = :conversationId " +
+            "AND syncStatus = 'local' ORDER BY sentAt LIMIT :limit"
+    )
+    suspend fun localOnlyForConversation(conversationId: String, limit: Int = 200): List<DwsMessageEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(items: List<DwsMessageEntity>): List<Long>
@@ -96,6 +133,24 @@ interface DwsOutboxDao {
 
     @Query("SELECT COUNT(*) FROM dws_outbox WHERE status = 'failed'")
     fun observeFailedCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM dws_outbox WHERE status = 'blocked'")
+    fun observeBlockedCount(): Flow<Int>
+
+    @Query(
+        "UPDATE dws_outbox SET status = 'blocked', lastError = :reason, updatedAt = :at " +
+            "WHERE id = :id"
+    )
+    suspend fun block(id: Long, reason: String, at: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM dws_outbox WHERE status = 'blocked'")
+    suspend fun allBlocked(): List<DwsOutboxEntity>
+
+    @Query("SELECT * FROM dws_outbox WHERE status IN ('pending', 'failed')")
+    suspend fun allUnsent(): List<DwsOutboxEntity>
+
+    @Query("UPDATE dws_outbox SET status = 'pending', lastError = NULL, updatedAt = :at WHERE id IN (:ids)")
+    suspend fun unblock(ids: List<Long>, at: Long = System.currentTimeMillis())
 
     @Query("UPDATE dws_outbox SET status = :status, attempts = attempts + 1, lastError = :error, updatedAt = :at WHERE id = :id")
     suspend fun mark(id: Long, status: String, error: String?, at: Long = System.currentTimeMillis())

@@ -14,23 +14,35 @@ android {
         applicationId = "com.mindflow.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.9.3"
+        versionCode = 2
+        versionName = "0.9.3-rc.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
-        // 与 docs/api/API_CONVENTIONS.md §1 保持一致；真机可用
-        // ./gradlew assembleDebug -PapiBaseUrl=http://127.0.0.1:8000/api/v1/ + adb reverse。
-        val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?)
-            ?: "http://10.0.2.2:8000/api/v1/"
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
+        val providedApiBaseUrl = (project.findProperty("apiBaseUrl") as String?)?.trim().orEmpty()
+        debug {
+            // 与 docs/api/API_CONVENTIONS.md §1 保持一致；真机可用
+            // ./gradlew assembleDebug -PapiBaseUrl=http://127.0.0.1:8000/api/v1/ + adb reverse。
+            val debugApiBaseUrl = providedApiBaseUrl.ifBlank { "http://10.0.2.2:8000/api/v1/" }
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+        }
         release {
-            isMinifyEnabled = false
+            // Release 必须使用 HTTPS；默认占位地址不可解析，必须在发布构建时通过
+            // -PapiBaseUrl=https://<real-domain>/api/v1/ 注入真实后端地址。
+            val releaseApiBaseUrl = providedApiBaseUrl.ifBlank {
+                "https://api.mindflow.invalid/api/v1/"
+            }
+            require(releaseApiBaseUrl.startsWith("https://")) {
+                "Release build requires an https:// apiBaseUrl"
+            }
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            isMinifyEnabled = true
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -46,6 +58,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 
     packaging {
@@ -96,6 +114,11 @@ dependencies {
     implementation(libs.okhttp.logging)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -27,6 +27,8 @@ alwaysApply: true
 - 进程桥（nativeLibraryDir + JSON-lines）是当前方案，不是 AAR/JNI；临时 build tag 补丁不是 DWS 上游正式支持。
 - 采集范围必须由用户选择（指定群聊/私聊），默认不采集全部聊天，并支持撤销与清理。
 - 钉钉 token 不上传 MindFlow 后端；Android 用 Keystore 保存，不复制 Windows DPAPI 凭证。
+- **M7.2 验收（2026-12-15）**：会话级三层授权/服务端强制/Android 会话管理与 Outbox 门禁/Compose UI 测试/任务 Prompt v3/检索评估/可观测/迁移预检；真实钉钉端到端、真机重装、开发库迁移 BLOCKED。详见 [M7.2 报告](docs/integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md)。
+- **M7.1 验收（2026-12-15）**：后端 218 passed；真实 DeepSeek 16 场景合成评估、Android 真机工作台/任务/项目、隔离迁移/回滚、OpenAPI、Gradle Wrapper 官方 URL 已验证；Tasks/Projects/Welcome/Assistant 已统一后端数据（保留演示页已标注）。真实钉钉 AI 端到端仍 BLOCKED，开发库迁移未执行；详见 [M7.1 报告](docs/integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md)。
 - 只改任务范围内的文件，不顺手重构。
 
 复杂任务（跨模块、改契约、改数据模型、接入平台）先输出只读审计与实施计划，等待用户确认后再编码。

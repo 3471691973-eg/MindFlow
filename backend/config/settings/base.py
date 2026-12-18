@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from pathlib import Path
+import sys
 
 import environ
 
@@ -34,9 +35,11 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.common",
     "apps.users",
+    "apps.projects",
     "apps.external_messages",
     "apps.tasks",
     "apps.memory",
+    "apps.agent",
     "apps.ai",
     "apps.integrations",
 ]
@@ -166,9 +169,65 @@ AI_MAX_TOKENS = env.int("AI_MAX_TOKENS", default=1024)
 AI_TEMPERATURE = env.float("AI_TEMPERATURE", default=0.7)
 AI_MAX_CONTEXT_MESSAGES = env.int("AI_MAX_CONTEXT_MESSAGES", default=20)
 AI_MAX_CONTEXT_TOKENS = env.int("AI_MAX_CONTEXT_TOKENS", default=16000)
+AI_INPUT_PRICE_PER_1M_USD = env.float("AI_INPUT_PRICE_PER_1M_USD", default=0.0)
+AI_OUTPUT_PRICE_PER_1M_USD = env.float("AI_OUTPUT_PRICE_PER_1M_USD", default=0.0)
 AI_MEMORY_EXTRACTION_ENABLED = env.bool("AI_MEMORY_EXTRACTION_ENABLED", default=True)
 
+# ---------------------------------------------------------------------------
+# M7: multi-message context understanding & intelligent task discovery
+# ---------------------------------------------------------------------------
+M7_ANALYSIS_ENABLED = env.bool("M7_ANALYSIS_ENABLED", default=True)
+M7_ANALYSIS_MAX_ATTEMPTS = env.int("M7_ANALYSIS_MAX_ATTEMPTS", default=3)
+M7_ANALYSIS_BATCH_MESSAGES = env.int("M7_ANALYSIS_BATCH_MESSAGES", default=30)
+M7_ANALYSIS_CONTEXT_MESSAGES = env.int("M7_ANALYSIS_CONTEXT_MESSAGES", default=20)
+M7_ANALYSIS_MAX_CONTEXT_CHARS = env.int("M7_ANALYSIS_MAX_CONTEXT_CHARS", default=12000)
+M7_ANALYSIS_MAX_MESSAGE_CHARS = env.int("M7_ANALYSIS_MAX_MESSAGE_CHARS", default=2000)
+M7_ANALYSIS_STALE_MINUTES = env.int("M7_ANALYSIS_STALE_MINUTES", default=15)
+M7_ANALYSIS_RETRY_BASE_SECONDS = env.int("M7_ANALYSIS_RETRY_BASE_SECONDS", default=60)
+M7_ANALYSIS_MAX_RETRY_SECONDS = env.int("M7_ANALYSIS_MAX_RETRY_SECONDS", default=3600)
+M7_ANALYSIS_DEBOUNCE_SECONDS = env.int("M7_ANALYSIS_DEBOUNCE_SECONDS", default=0)
+M7_ANALYSIS_MAX_ITEMS = env.int("M7_ANALYSIS_MAX_ITEMS", default=20)
+M7_ANALYSIS_MAX_TOKENS = env.int("M7_ANALYSIS_MAX_TOKENS", default=2000)
+M7_ANALYSIS_JSON_MODE = env.bool("M7_ANALYSIS_JSON_MODE", default=True)
+M7_ANALYSIS_SCHEMA_VERSION = env("M7_ANALYSIS_SCHEMA_VERSION", default="1.0")
+M7_RETRIEVAL_LIMIT = env.int("M7_RETRIEVAL_LIMIT", default=8)
+M7_RETRIEVAL_MESSAGE_LIMIT = env.int("M7_RETRIEVAL_MESSAGE_LIMIT", default=6)
+M7_RETRIEVAL_SYNONYMS_ENABLED = env.bool("M7_RETRIEVAL_SYNONYMS_ENABLED", default=True)
+M7_RETRIEVAL_PROJECT_ALIAS_ENABLED = env.bool("M7_RETRIEVAL_PROJECT_ALIAS_ENABLED", default=True)
+M7_CONFIDENCE_HIGH = env.float("M7_CONFIDENCE_HIGH", default=0.80)
+M7_CONFIDENCE_MEDIUM = env.float("M7_CONFIDENCE_MEDIUM", default=0.55)
+M7_PROJECT_MATCH_HIGH = env.float("M7_PROJECT_MATCH_HIGH", default=0.75)
+M7_PROJECT_MATCH_MEDIUM = env.float("M7_PROJECT_MATCH_MEDIUM", default=0.45)
+M7_MEMORY_LINK_ENABLED = env.bool("M7_MEMORY_LINK_ENABLED", default=True)
+
 # Durable memory-extraction worker (management command; no Celery required).
+
+# ---------------------------------------------------------------------------
+# M8: high-autonomy personal agent
+# ---------------------------------------------------------------------------
+AGENT_ENABLED = env.bool("AGENT_ENABLED", default=True)
+AGENT_WORKSPACE_ROOT = env(
+    "AGENT_WORKSPACE_ROOT", default=str(BASE_DIR / "agent_workspaces")
+)
+AGENT_MAX_CONTEXT_CHARS = env.int("AGENT_MAX_CONTEXT_CHARS", default=12000)
+AGENT_PLAN_MAX_STEPS = env.int("AGENT_PLAN_MAX_STEPS", default=12)
+AGENT_PLAN_MAX_REPAIR_ATTEMPTS = env.int("AGENT_PLAN_MAX_REPAIR_ATTEMPTS", default=1)
+AGENT_APPROVAL_TTL_SECONDS = env.int("AGENT_APPROVAL_TTL_SECONDS", default=3600)
+AGENT_MAX_TOOL_OUTPUT_BYTES = env.int("AGENT_MAX_TOOL_OUTPUT_BYTES", default=65536)
+AGENT_MAX_FILE_BYTES = env.int("AGENT_MAX_FILE_BYTES", default=200000)
+AGENT_COMMAND_TIMEOUT_SECONDS = env.int("AGENT_COMMAND_TIMEOUT_SECONDS", default=60)
+AGENT_JOB_LEASE_SECONDS = env.int("AGENT_JOB_LEASE_SECONDS", default=120)
+AGENT_TOOL_CPU_SECONDS = env.int("AGENT_TOOL_CPU_SECONDS", default=60)
+AGENT_TOOL_MEMORY_MB = env.int("AGENT_TOOL_MEMORY_MB", default=512)
+AGENT_TOOL_FSIZE_MB = env.int("AGENT_TOOL_FSIZE_MB", default=16)
+AGENT_TEST_COMMANDS = {
+    "workspace_unittest": {
+        "label": "工作区 unittest（白名单固定命令）",
+        "argv": [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+        "timeout_seconds": 60,
+    }
+}
+
 MEMORY_EXTRACTION_MAX_ATTEMPTS = env.int("MEMORY_EXTRACTION_MAX_ATTEMPTS", default=3)
 MEMORY_EXTRACTION_STALE_MINUTES = env.int("MEMORY_EXTRACTION_STALE_MINUTES", default=10)
 MEMORY_EXTRACTION_BATCH_SIZE = env.int("MEMORY_EXTRACTION_BATCH_SIZE", default=20)

@@ -2,7 +2,12 @@
 
 MindFlow 是一款面向个人用户的私人 AI 助手。它通过用户授权的信息来源理解其工作与生活上下文，完成信息收集、消息统一管理、AI 理解与总结、任务提取、长期记忆和主动提醒。
 
-> **当前阶段（2026-12-14）：后端 M1（认证/AI 对话/长期记忆）已实现；Android 已接入认证/对话/记忆页面（登录已真机联调）。**
+> **当前阶段（2026-12-15 M7.2 验收）：新增会话级三层授权（采集/上传/AI 分析）、服务端强制校验与撤销阻断、Android 会话管理与 Compose UI 自动化测试、任务拆分/合并 Prompt v3、检索别名/同义词增强；真实 DeepSeek 23 场景评估通过、后端全量与 Android 39 项测试通过；真实钉钉完整端到端与开发库迁移仍 BLOCKED。** 详见 [M7.2 验收报告](docs/integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md)。
+>
+> **M7.1 状态（2026-12-15 M7.1 验收）：后端 M1/M3/M5/M6/M7 已实现（218 项测试通过）；真实 DeepSeek 16 场景合成评估、Android 真机工作台/任务页/项目页、隔离数据库迁移/回滚、OpenAPI 与 Gradle Wrapper 已验证；真实钉钉消息完整 AI 端到端与开发库迁移仍 BLOCKED。**
+>
+> 详见 [M7.1 验收报告](docs/integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md)（结论 CONDITIONAL PASS）。项目技能见 `.claude/skills/mindflow-device-verification/` 与 `.claude/skills/mindflow-regression-check/`。
+> M7.1 新增/修复：DeepSeek JSON 模式与异常映射、近重复洞察合并、任务上下文检索修复、Tasks/Projects/Welcome/Assistant 数据源统一、OpenAPI 生成与校验命令、Gradle Wrapper 官方 URL；真实 DeepSeek 评估（16 场景）、隔离迁移/回滚与 vivo V2196A 真机验证通过；后端 **218 passed**，Android **15 unit tests + assembleDebug** 通过。
 > `backend/` 已有用户、AI 对话、长期记忆与外部消息（`external_messages`）的模型/服务/API/测试；`tasks`、`integrations` 仍是空 app 壳。
 > Android M3 消息域处于开发中：后端消息 API/AI 候选/任务、Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev / 未登录）与实时前台服务已实现；Mock 上传已禁用；真实钉钉认证/历史/Stream、SafeChat、JNI 未完成，最新 APK 未重装真机。开发库迁移尚未执行。
 > 结果以本文件“已验证状态”和各 [模块记录](docs/modules/INDEX.md) 为准。
@@ -149,7 +154,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | --- | --- |
 | 后端依赖安装（独立 venv） | 完成（Django 5.2.20 / DRF 3.18.3 等） |
 | `manage.py check` / 初始迁移 | 通过；**M1 迁移文件已生成但未对开发库执行** |
-| 后端测试 `pytest` | **172 passed**（含 M1 认证/AI/记忆、M3 消息域、AI 候选与任务 API，2026-12-14 实测） |
+| 后端测试 `pytest` | **194 passed**（含 M1/M3/M5/M6 与 M7 上下文智能、评估集，2026-12-15 实测；隔离 PostgreSQL 测试库） |
 | `GET /api/v1/health/` | **200**，`status=ok`、`database=ok`、`version=0.1.0` |
 | OpenAPI `/api/schema/`、Swagger `/api/docs/` | 200；M1 schema 生成 **0 errors** |
 | M1 后端认证/AI/记忆 | 已实现并测试；真实 DeepSeek/Qdrant/ONNX 按 E2E 报告已联调；Android 已接入登录/AI 对话/记忆（编译与 DTO 单元测试通过，未真机联调） |
@@ -157,7 +162,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Android 通知监听/分享 | 通知监听已有骨架；系统分享未实现 |
 | 后端消息/任务/平台接入 | 消息 API 已实现；`tasks`、`integrations` 仍为空壳 |
 | Android `assembleDebug` | 成功；APK 约 13 MB |
-| Android 单元 + JVM 集成测试 | **13 passed**（4 ViewModel + 3 错误映射 + 1 真实后端 + 5 页面渲染） |
+| Android 单元测试 | **14 passed**（DWS mapper/mock + DTO 契约 + 智能工作台 DTO/标签/重复点击保护，2026-12-15 实测） |
 | APK 静态验收 | 包名 `com.mindflow.app`、`INTERNET`、启动 Activity `MainActivity` |
 | 五页面 UI 预览 | 已生成：[JVM 预览页](docs/screenshots/preview/index.html)（Robolectric 渲染） |
 | **真机安装/启动/五页面/健康检查** | **通过**：iQOO Neo6（V2196A，Android 15 / API 35），USB + `adb reverse`；页面显示“连接成功 / 数据库 ok” |

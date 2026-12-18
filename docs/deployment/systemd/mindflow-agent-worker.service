@@ -1,0 +1,40 @@
+# Sample hardened systemd unit for MindFlow Agent Worker (Linux production reference).
+# NOT executed or verified in the Windows dev environment. Adapt paths/user before use.
+[Unit]
+Description=MindFlow Agent Worker (hardened)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mindflow-agent
+Group=mindflow-agent
+WorkingDirectory=/srv/mindflow/backend
+EnvironmentFile=/etc/mindflow/agent-worker.env
+ExecStart=/srv/mindflow/backend/.venv/bin/python manage.py run_agent_worker --loop --sleep 2
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# OS-level sandboxing (systemd >= 240; adjust to target distro)
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/srv/mindflow/workspaces /srv/mindflow/backend/agent_workspaces /var/log/mindflow
+# Resource limits: tune to host capacity (4C/4GB baseline)
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

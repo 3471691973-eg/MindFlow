@@ -50,7 +50,7 @@ interface CachedItemDao {
         DwsOutboxEntity::class,
         DwsAccountEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class MindFlowDatabase : RoomDatabase() {
@@ -60,6 +60,24 @@ abstract class MindFlowDatabase : RoomDatabase() {
     abstract fun dwsCursorDao(): DwsCursorDao
     abstract fun dwsOutboxDao(): DwsOutboxDao
     abstract fun dwsAccountDao(): DwsAccountDao
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // M7.2: explicit per-conversation authorization. Existing rows are
+        // intentionally reset to unauthorized (previous local toggles are not
+        // treated as upload/AI consent).
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `authorizationId` INTEGER")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `authStatus` TEXT NOT NULL DEFAULT 'unauthorized'")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `isAvailable` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `collectionEnabled` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `uploadEnabled` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `aiAnalysisEnabled` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `lastSyncStatus` TEXT NOT NULL DEFAULT 'never'")
+        db.execSQL("ALTER TABLE `dws_conversations` ADD COLUMN `lastSyncError` TEXT")
+        db.execSQL("UPDATE `dws_conversations` SET `enabled` = 0")
+        db.execSQL("ALTER TABLE `dws_outbox` ADD COLUMN `conversationId` TEXT NOT NULL DEFAULT ''")
+    }
 }
 
 val MIGRATION_2_3 = object : Migration(2, 3) {

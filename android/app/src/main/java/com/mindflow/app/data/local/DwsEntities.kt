@@ -12,10 +12,18 @@ data class DwsConversationEntity(
     @PrimaryKey val id: String,
     val name: String,
     val type: String = "group",
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val lastSyncAt: Long? = null,
     val lastMessageAt: Long? = null,
     val unreadCount: Int = 0,
+    val authorizationId: Long? = null,
+    val authStatus: String = "unauthorized",
+    val isAvailable: Boolean = true,
+    val collectionEnabled: Boolean = false,
+    val uploadEnabled: Boolean = false,
+    val aiAnalysisEnabled: Boolean = false,
+    val lastSyncStatus: String = "never",
+    val lastSyncError: String? = null,
 )
 
 @Entity(
@@ -67,6 +75,7 @@ data class DwsOutboxEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val source: String = "dingtalk",
     val externalId: String,
+    val conversationId: String = "",
     val payloadJson: String,
     val status: String = "pending",
     val attempts: Int = 0,

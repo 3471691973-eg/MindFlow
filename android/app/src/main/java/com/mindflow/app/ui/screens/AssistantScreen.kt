@@ -108,49 +108,43 @@ fun AssistantScreen(
     onOpenTask: (String) -> Unit,
     onNavigate: (String) -> Unit,
 ) {
-    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
-    val events by viewModel.events.collectAsStateWithLifecycle()
+    val intelligence by viewModel.intelligence.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val chatBusy by viewModel.chatBusy.collectAsStateWithLifecycle()
     val chatError by viewModel.chatError.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    LaunchedEffect(Unit) { viewModel.refreshWorkbench() }
 
     val userName = (session as? SessionState.LoggedIn)?.user?.displayName.orEmpty()
+    val overview = intelligence.overview
+    val candidates = remember(overview) { overview?.task_candidates.orEmpty() }
 
-    val projects = remember(tasks, memories) {
-        (tasks.map { it.project } + memories.map { it.project })
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
+    val projects = remember(overview) {
+        overview?.projects.orEmpty().map { it.name }.filter { it.isNotBlank() }.distinct().sorted()
     }
     var selectedProject by rememberSaveable { mutableStateOf<String?>(null) }
     var projectMenuOpen by remember { mutableStateOf(false) }
 
-    val scopedTasks = remember(tasks, selectedProject) {
-        if (selectedProject == null) tasks else tasks.filter { it.project == selectedProject }
-    }
-    val scopedEvents = remember(events, selectedProject) {
-        if (selectedProject == null) events else events.filter { it.project == selectedProject }
+    val scopedCandidates = remember(candidates, selectedProject) {
+        if (selectedProject == null) candidates
+        else candidates.filter { it.project?.name == selectedProject }
     }
     val scopedMemories = remember(memories, selectedProject) {
         if (selectedProject == null) memories else memories.filter { it.project == selectedProject }
     }
 
-    val pendingTasks = scopedTasks.filter {
-        it.status == TaskStatus.WAITING_CONFIRMATION ||
-            it.status == TaskStatus.WAITING_REVIEW ||
-            it.status == TaskStatus.RUNNING
-    }
-    val unread = scopedEvents.count { it.status == EventStatus.PENDING }
+    val pendingCandidates = scopedCandidates.filter { it.status == "pending" }
+    val unread = (overview?.counts?.important ?: 0) + (overview?.counts?.risks ?: 0)
     val scopePrefix = selectedProject?.let { "在「$it」里，" } ?: ""
-    val taskPart = if (pendingTasks.isEmpty()) {
-        "今天暂时没有待决定的事"
+    val taskPart = if (pendingCandidates.isEmpty()) {
+        if (overview == null && intelligence.error != null) "暂时无法连接后端获取 AI 分析结果"
+        else "今天暂时没有待确认的 AI 任务候选"
     } else {
-        "今天有 ${pendingTasks.size} 件事等你决定：${pendingTasks.take(2).joinToString("、") { it.title }}"
+        "今天有 ${pendingCandidates.size} 个 AI 任务候选等你确认：${pendingCandidates.take(2).joinToString("、") { it.title }}"
     }
-    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
+    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。还有 $unread 条重要信息/风险。你想先看任务还是消息？"
 
     val displayMessages = remember(chat, dailyBrief) {
         if (chat.isEmpty()) {
@@ -231,7 +225,7 @@ fun AssistantScreen(
                     }
                 }
                 Chip("${scopedMemories.count { it.status == MemoryStatus.ACTIVE }} 条记忆", MindFlowTextSecondary)
-                Chip("${scopedTasks.count { it.status !in DONE_STATUSES }} 个任务", MindFlowTextSecondary)
+                Chip("${pendingCandidates.size} 个待确认候选", MindFlowTextSecondary)
             }
         }
 
@@ -276,6 +270,7 @@ fun AssistantScreen(
                         // 与 AI 气泡左缘对齐：头像 32dp + 间距 7dp
                         modifier = Modifier.padding(start = 49.dp, top = 6.dp),
                         onSend = { send(it) },
+                        onOpenWorkbench = { onNavigate("workbench") },
                     )
                 }
             }
@@ -473,7 +468,7 @@ private val QUICK_ACTIONS = listOf(
     QuickAction("总结今天的消息", "把今天的消息合并成摘要", Icons.Outlined.Description),
     QuickAction("提取今天的任务", "从消息里找出待确认任务", Icons.Outlined.Assignment),
     QuickAction("查看项目记忆", "看看项目记住了什么", Icons.Outlined.Memory),
-    QuickAction("继续处理退款", "回到 MF-2041 上下文", Icons.Outlined.ChevronRight),
+    QuickAction("打开智能工作台", "查看 AI 候选、摘要与证据", Icons.Outlined.ChevronRight),
 )
 
 @Composable
@@ -481,6 +476,7 @@ private fun QuickActions(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
     onSend: (String) -> Unit,
+    onOpenWorkbench: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -493,7 +489,10 @@ private fun QuickActions(
                         action = action,
                         backdrop = backdrop,
                         modifier = Modifier.weight(1f),
-                        onClick = { onSend(action.title) },
+                        onClick = {
+                            if (action.title == "打开智能工作台") onOpenWorkbench()
+                            else onSend(action.title)
+                        },
                     )
                 }
                 if (rowActions.size == 1) Spacer(Modifier.weight(1f))

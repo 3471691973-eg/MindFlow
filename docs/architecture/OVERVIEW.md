@@ -411,3 +411,40 @@ flowchart TD
 - 自建模型推理。
 
 这些不是永远不做，而是**不在 MVP 承诺范围内**。
+
+---
+
+## M7 AI 信息理解与上下文分析（2026-12-15 实现）
+
+```text
+Android DWS 采集 -> Room/Outbox/WorkManager -> POST /api/v1/messages/ingest
+  -> external_messages 持久化 + ConversationContext 标记待分析 + AnalysisRun(pending)（不调用 LLM）
+  -> 管理命令 process_analysis_runs（DB-backed durable worker，可重启恢复/退避重试）
+       -> G1 预处理/过滤/重要性预筛选/会话上下文窗口（增量、版本、Token 预算）
+       -> G2 混合检索（PostgreSQL 关键词 + 既有记忆 hybrid retrieval；项目/任务/历史消息）
+       -> G3 DeepSeek 结构化输出（5 个版本化 Prompt）+ 严格 Schema/证据/时间/置信度校验
+       -> G4 项目建议关联、任务去重/更新/完成/取消候选、EvidenceReference、用户反馈与忽略抑制
+       -> MemoryCandidate（复用长期记忆候选/敏感检测/去重）
+  -> Android 智能工作台（Overview / 洞察 / 任务候选 / 项目动态 / 证据 / 分析状态 / 确认·修改·忽略）
+  -> 采纳任务候选 -> 正式 Task（项目/负责人/时间精度）-> 任务列表（后端任务）
+```
+
+约束：所有查询按当前用户隔离；跨用户返回 404；消息原文不被 AI 预处理覆盖；采集与 AI 分析解耦；异步分析使用 PostgreSQL 持久化队列（未引入 Celery/新依赖）；`projects` 为最小模型，AI 只建议不篡改项目；阶段状态见 [M7 实施报告](../integrations/M7_AI_CONTEXT_INTELLIGENCE_IMPLEMENTATION_REPORT.md)。
+
+---
+
+## M8 高自主个人 Agent（2026-12-15 实现）
+
+```text
+Android Agent Center（首页/新目标/Plan Viewer/Run 详情/Approval Center/Tool Permissions/Settings/Kill Switch）
+  -> Django /api/v1/agent/*（认证 + owner 隔离 + 幂等）
+       -> AgentJob DB 队列（lease/heartbeat/recover） -> run_agent_worker
+            -> Context Builder（项目/任务/M7.3 授权消息/既有 Memory；未授权消息过滤）
+            -> Planner/Replanner（DeepSeek JSON mode；仅已授权工具） + Plan Validator
+            -> Policy Engine（默认拒绝 + Grant 范围/风险/审批绑定） -> Approval Service
+            -> Tool Registry/Executor（25 内置工具：project/task/document/workspace/test白名单/git只读）
+            -> Observation（success_criteria） -> 重试/重规划/取消/暂停/恢复/预算/deadline
+            -> AgentEvent 有序审计 + ToolExecution 脱敏记录 + 完成写入简洁 Memory 经验
+```
+
+约束：消息授权与工具执行授权完全分离；未授权工具默认拒绝；模型输出永不直接执行（必须过 Validator/Policy/审批/预算/幂等）；固定 argv 子进程隔离（非容器沙箱）；真实钉钉 E2E 仍 BLOCKED；开发库未迁移。详见 [M8 架构](../agent/M8_ARCHITECTURE.md)、[安全模型](../agent/M8_SECURITY_MODEL.md)、[最终验收报告](../agent/M8_5_FINAL_ACCEPTANCE_REPORT.md)。

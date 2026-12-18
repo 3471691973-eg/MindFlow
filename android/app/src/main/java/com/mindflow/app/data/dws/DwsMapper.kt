@@ -25,6 +25,14 @@ object DwsMapper {
         lastSyncAt = entity.lastSyncAt,
         lastMessageAt = entity.lastMessageAt,
         unreadCount = entity.unreadCount,
+        authorizationId = entity.authorizationId,
+        authStatus = entity.authStatus,
+        isAvailable = entity.isAvailable,
+        collectionEnabled = entity.collectionEnabled,
+        uploadEnabled = entity.uploadEnabled,
+        aiAnalysisEnabled = entity.aiAnalysisEnabled,
+        lastSyncStatus = entity.lastSyncStatus,
+        lastSyncError = entity.lastSyncError,
     )
 
     fun message(entity: DwsMessageEntity): DwsMessage = DwsMessage(

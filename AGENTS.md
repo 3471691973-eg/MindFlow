@@ -28,7 +28,12 @@ MindFlow 是个人 AI 助手，处理用户的消息、任务和长期记忆。�
 8. **采集范围由用户选择**：指定群聊、私聊或会话范围；默认不采集全部聊天；支持撤销与清理。
 9. **加密消息必须如实处理**：Issue #1091 报告的“只能拿到元数据、正文不可读”必须在目标企业/当前版本重新验证；无法解密时明确标记，不伪造正文。
 10. 历史消息与实时订阅是两条独立链路，验收必须分别完成；只完成一条不得宣称迁移成功。
-11. **Mock ≠ 真实钉钉**：`--mock`、命令帮助、编译通过都不能替代真实授权账号、真实网络、真实 Stream 与加密消息验证。
+11. **M7.2 验收（2026-12-15）**：会话级三层授权（采集/上传/AI）+ 服务端强制（ingest 拒绝未授权上传、撤销取消活跃 AnalysisRun、pipeline 模型调用前后校验）、Android 会话管理与 Outbox blocked/采集/实时门禁、Compose UI 自动化测试 21 项、任务拆分合并 Prompt v3、检索同义词/项目别名增强、可观测性与迁移预检已实现并测试；真实钉钉端到端、真机重装与开发库迁移仍 BLOCKED/未执行。详见 [M7.2 验收报告](docs/integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md)。
+12. **M7.1 验收（2026-12-15）**：后端 218 项测试通过；真实 DeepSeek 16 场景合成评估/Provider 冒烟、Android vivo V2196A 真机工作台/任务/项目交互、隔离数据库旧→新→回滚→重迁、OpenAPI 快照(0 errors)、Gradle Wrapper 官方 8.14.5 已验证；Tasks/Projects/Welcome/Assistant 已统一后端数据，保留演示页已标注。**真实钉钉消息完整 AI 端到端 BLOCKED（真实聊天未送 DeepSeek），开发库迁移未执行，Android Instrumented Tests 未建立。** 详见 [M7.1 验收报告](docs/integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md)。不得用 Mock/编译通过冒充真实模型或真机验收。
+12. **M7.3 验收（2026-12-15，CONDITIONAL PASS）**：后端权限并发行锁加固与审计有效权限快照，后端 243 项测试（23 项授权/权限含并发）、Android 46 项测试（7 Repository 权限/重启 + 21 Compose UI）通过；发布候选 `0.9.3-rc.1`（2）Debug/Release（未签名、R8、禁明文、HTTPS 强制/占位域名）构建成功；开发库只读预检 37 applied/8 pending、未迁移；真实钉钉 E2E 与真机重装（`INSTALL_FAILED_ABORTED` 设备拒绝）BLOCKED，未自动授权任何真实会话、未发送真实聊天给 DeepSeek。详见 [M7.3 最终报告](docs/release/M7_3_FINAL_ACCEPTANCE_REPORT.md)。
+12. **M8 高自主个人 Agent（2026-12-15，CONDITIONAL PASS）**：`apps.agent` 控制面 + Planner/Validator + 25 注册工具 + 自主 Runtime/审批/预算/Kill Switch + DB Job Worker + Android Agent Center 已实现并测试（后端 289 passed、Android 69 passed、真实 DeepSeek 合成 E2E 4/4、Fake 8/8、越权执行 0/重复副作用 0、隔离迁移前向/回滚/重迁通过）；开发库新增 `agent.0001` 未迁移（现 9 项 pending）；真实钉钉 E2E 与真机仍 BLOCKED，未自动授权真实会话/未发送真实聊天给 DeepSeek；工具隔离为同机固定 argv 子进程非容器沙箱。详见 [M8 最终验收报告](docs/agent/M8_5_FINAL_ACCEPTANCE_REPORT.md)。
+12. **M8.6 加固与验收（2026-12-15，CONDITIONAL PASS）**：审批绑定 Plan/Grant 版本（`agent.0002`，开发库 10 项 pending 未迁移）、Worker 心跳/fencing、子进程树终止与环境隔离、密钥脱敏等安全加固完成；后端 303 passed、Android 71 passed、Fake 评测 42/42、真实 DeepSeek 合成 5/5（越权/重复副作用/未授权上下文/预算超限 0）、隔离迁移演练与逻辑备份恢复通过；合成消息 E2E 通过；真实钉钉 E2E、真机安装、开发库迁移、生产部署仍 BLOCKED（需用户授权/批准）。详见 [M8.6 最终验收报告](docs/agent/M8_6_FINAL_ACCEPTANCE_REPORT.md)。
+12. **Mock ≠ 真实钉钉**：`--mock`、命令帮助、编译通过都不能替代真实授权账号、真实网络、真实 Stream 与加密消息验证。
 
 ---
 

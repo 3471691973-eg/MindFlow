@@ -40,7 +40,10 @@ class MockDwsGatewayTest {
         val conversations = gateway.listConversations()
 
         assertEquals(3, conversations.size)
-        assertTrue(conversations.all { it.enabled })
+        // M7.2: every conversation defaults to unauthorized collection/upload/AI.
+        assertTrue(conversations.all { !it.enabled })
+        assertTrue(conversations.all { it.authStatus == "unauthorized" })
+        assertFalse(conversations.any { it.collectionEnabled || it.uploadEnabled || it.aiAnalysisEnabled })
         assertEquals(setOf("group", "direct"), conversations.map { it.type }.toSet())
     }
 }

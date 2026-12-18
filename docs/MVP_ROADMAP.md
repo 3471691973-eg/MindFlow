@@ -1,6 +1,6 @@
 # 第一阶段 MVP 路线图
 
-> 状态：已设计（2026-12-14 DWS Android Spike 校正）
+> 状态：已设计（2026-12-15 M7 AI 上下文智能实施更新）
 > 目标：在 Android 真机上完成一条可演示、可验证的个人 AI 助手闭环。
 > 相关：[API 契约](api/API_CONVENTIONS.md) · [总体架构](architecture/OVERVIEW.md) · [平台接入](architecture/INTEGRATIONS.md) · [ADR-0009](decisions/0009-dws-as-dingtalk-collection-core.md)
 
@@ -13,6 +13,12 @@
 > **登录 → AI 对话 → 采集通知/分享 → 消息中心 → AI 提取任务并确认 → 基础记忆** 的真实闭环，部署在 HTTPS 后端上，能在 Android 真机演示。
 >
 > 2026-12-14 进度：后端认证/AI 对话/长期记忆/消息/AI 候选/任务 API 已实现并通过测试（172 passed）；Android 已接入认证/对话/记忆页面；DWS Android 已完成后端消息 API、Room/Outbox/WorkManager、DWS 页面、真实 DWS Runtime 桥（Native DWS vdev/未登录）、实时前台服务与 AI 候选 UI；Mock 上传已禁用；真实钉钉认证/历史/Stream、JNI/SafeChat 未完成；开发库迁移尚未执行。详见 [完整实施报告](integrations/DWS_FULL_IMPLEMENTATION_REPORT.md)。
+
+2026-12-15 M7.2 实施：新增会话级三层授权（采集/上传/AI）、新会话默认未授权、服务端 ingest/scheduler/pipeline 强制与撤销阻断、Android 会话管理与 Outbox 门禁、Compose UI 自动化测试 21 项、任务拆分合并 Prompt v3 与真实 DeepSeek 23 场景评估、检索同义词/项目别名增强（Recall@3 1.0）、可观测性 API 与迁移预检；真实钉钉端到端、真机重装、开发库迁移仍 BLOCKED/未执行。详见 [M7.2 验收报告](integrations/M7_2_REAL_BUSINESS_LOOP_ACCEPTANCE_REPORT.md)。
+
+2026-12-15 M7.1 验收：真实 DeepSeek 16 场景合成评估、Provider 异常测试、Android 真机工作台/任务/项目操作、隔离库迁移/回滚、OpenAPI 快照（0 errors）、Gradle Wrapper 官方分发均验证通过；Tasks/Projects/Welcome/Assistant 统一后端数据源；后端 218 项测试、Android 15 JVM 单测通过。真实钉钉消息完整 AI 端到端与开发库迁移仍 BLOCKED。详见 [M7.1 验收报告](integrations/M7_1_REAL_ENVIRONMENT_ACCEPTANCE_REPORT.md)。
+
+2026-12-15 M7 实施：多消息上下文分析（预处理/增量上下文/混合检索/结构化 AI 理解/证据引用/项目建议关联/任务候选生命周期/记忆候选联动）、后端 API 与 Android 智能工作台（Overview/候选/证据/项目动态/分析状态）已实现并通过后端 194 项测试与 Android 编译/14 项 JVM 单测；真实 DeepSeek、Android 真机与开发库迁移未验证/未执行。详见 [M7 实施报告](integrations/M7_AI_CONTEXT_INTELLIGENCE_IMPLEMENTATION_REPORT.md)。
 
 必须遵守：
 

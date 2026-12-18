@@ -80,12 +80,13 @@ class FakeLLMClient:
         self.error = error
         self.calls = []
 
-    def chat(self, messages, *, temperature=None, max_tokens=None):
+    def chat(self, messages, *, temperature=None, max_tokens=None, json_mode=False):
         self.calls.append(
             {
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens,
+                "json_mode": json_mode,
             }
         )
         if self.error:

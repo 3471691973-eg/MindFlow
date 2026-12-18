@@ -17,6 +17,7 @@ class LLMResponse:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
+    finish_reason: str | None = None
 
 
 class LLMError(Exception):
@@ -67,6 +68,11 @@ class LLMContextError(LLMError):
     status = 400
 
 
+class LLMQuotaExceeded(LLMError):
+    code = "AI_QUOTA_EXCEEDED"
+    status = 429
+
+
 class LLMClient(Protocol):
     def chat(
         self,
@@ -74,5 +80,6 @@ class LLMClient(Protocol):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        json_mode: bool = False,
     ) -> LLMResponse:
         ...

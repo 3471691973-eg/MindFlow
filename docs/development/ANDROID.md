@@ -167,7 +167,7 @@ RemoteDataSource (Retrofit) / LocalDataSource (Room、DataStore)
 
 - 每个领域一个 Retrofit 接口，放在对应 `feature/<x>/data/` 或 `core/network`（跨功能时）。
 - Base URL 通过 `BuildConfig.API_BASE_URL` 注入；模拟器默认 `10.0.2.2`。
-- 真机 USB 推荐 `adb reverse tcp:8000 tcp:8000` + `-PapiBaseUrl=http://127.0.0.1:8000/api/v1/` 重新构建；也可使用局域网 IP。release 必须 HTTPS。
+- 真机 USB 推荐 `adb reverse tcp:8000 tcp:8000` + `-PapiBaseUrl=http://127.0.0.1:8000/api/v1/` 重新构建；也可使用局域网 IP。release 必须 HTTPS，并在构建时通过 `-PapiBaseUrl=https://<real-domain>/api/v1/` 注入（未提供时仅为不可解析占位地址）；`src/main/res/xml/network_security_config.xml` 禁止明文，本地 HTTP 例外仅存在于 `src/debug` 源集。
 - JSON：kotlinx.serialization；`Json { ignoreUnknownKeys = true; explicitNulls = false }`。
 - DTO 只做传输，禁止直接进入 UI；必须经 Mapper 转领域模型。
 - `Authorization` 由拦截器统一添加，业务代码不手写 token。

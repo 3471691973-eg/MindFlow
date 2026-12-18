@@ -5,6 +5,7 @@ import pytest
 from django.utils import timezone
 
 from apps.external_messages.models import ExternalMessage, MessageSource
+from tests.auth_helpers import authorize_conversation, client_user
 
 INGEST = "/api/v1/messages/ingest"
 LIST = "/api/v1/messages/"
@@ -31,6 +32,12 @@ def payload_item(**overrides):
 
 
 def ingest(client, items, source="dingtalk"):
+    user = client_user(client)
+    if user is not None and source in {"dingtalk", "feishu"}:
+        for item in items:
+            cid = item.get("conversation_id")
+            if cid:
+                authorize_conversation(user, cid, source)
     return client.post(INGEST, {"source": source, "items": items}, format="json")
 
 

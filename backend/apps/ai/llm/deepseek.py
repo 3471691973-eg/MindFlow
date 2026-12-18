@@ -14,6 +14,7 @@ from .base import (
     LLMEmptyResponse,
     LLMMessage,
     LLMOutputInvalid,
+    LLMQuotaExceeded,
     LLMResponse,
     LLMTimeoutError,
     LLMUpstreamError,
@@ -57,6 +58,7 @@ class DeepSeekClient:
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        json_mode: bool = False,
     ) -> LLMResponse:
         if not self.api_key:
             raise LLMConfigurationError(
@@ -73,6 +75,8 @@ class DeepSeekClient:
             "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
             "stream": False,
         }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
         last_error: Exception | None = None
@@ -89,7 +93,7 @@ class DeepSeekClient:
                     response.completion_tokens,
                 )
                 return response
-            except LLMConfigurationError:
+            except (LLMConfigurationError, LLMQuotaExceeded):
                 raise
             except LLMUpstreamRateLimited as exc:
                 last_error = exc
@@ -107,6 +111,8 @@ class DeepSeekClient:
                     break
                 time.sleep(0.5 * (attempt + 1))
 
+        if isinstance(last_error, LLMQuotaExceeded):
+            raise last_error
         if isinstance(last_error, LLMUpstreamRateLimited):
             raise last_error
         if isinstance(last_error, LLMTimeoutError):
@@ -134,11 +140,17 @@ class DeepSeekClient:
             status = exc.code
             if status in (401, 403):
                 raise LLMConfigurationError("AI 服务认证失败，请检查服务端密钥配置。") from exc
+            if status == 402:
+                raise LLMQuotaExceeded("AI 服务账户余额不足或配额已用尽。") from exc
             if status == 429:
                 raise LLMUpstreamRateLimited("AI 服务限流，请稍后重试。") from exc
             if 500 <= status:
                 raise LLMUpstreamError("AI 服务暂时不可用，请稍后重试。") from exc
-            raise LLMUpstreamError("AI 服务拒绝了请求。", details={"upstream_status": status}) from exc
+            error = LLMUpstreamError(
+                "AI 服务拒绝了请求。", details={"upstream_status": status}
+            )
+            error.retryable = False
+            raise error from exc
         except (TimeoutError, socket.timeout) as exc:
             raise LLMTimeoutError("AI 服务请求超时。") from exc
         except urllib.error.URLError as exc:
@@ -148,10 +160,25 @@ class DeepSeekClient:
 
         try:
             data = json.loads(raw.decode("utf-8"))
-            content = data["choices"][0]["message"]["content"]
-        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
             raise LLMOutputInvalid("AI 服务返回格式异常。") from exc
-
+        if not isinstance(data, dict):
+            raise LLMOutputInvalid("AI 服务返回格式异常。")
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise LLMEmptyResponse("AI 服务未返回 choices，请重试。")
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            raise LLMOutputInvalid("AI 服务返回格式异常。")
+        finish_reason = choice.get("finish_reason")
+        if finish_reason == "length":
+            raise LLMOutputInvalid("AI 输出因长度限制被截断，请减少输入或重试。")
+        if finish_reason == "content_filter":
+            raise LLMOutputInvalid("AI 输出被内容安全策略过滤。")
+        message = choice.get("message")
+        if not isinstance(message, dict):
+            raise LLMOutputInvalid("AI 服务返回格式异常。")
+        content = message.get("content")
         if not isinstance(content, str) or not content.strip():
             raise LLMEmptyResponse("AI 返回为空，请重试。")
 
@@ -162,4 +189,5 @@ class DeepSeekClient:
             prompt_tokens=usage.get("prompt_tokens"),
             completion_tokens=usage.get("completion_tokens"),
             total_tokens=usage.get("total_tokens"),
+            finish_reason=finish_reason,
         )

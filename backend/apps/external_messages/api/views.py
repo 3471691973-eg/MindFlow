@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
-from drf_spectacular.utils import extend_schema, extend_schema_view
+from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,6 +17,8 @@ from ..serializers import (
     IngestItemSerializer,
     IngestRequestSerializer,
     IngestResponseSerializer,
+    MessageInsightConfirmResponseSerializer,
+    MessageInsightSerializer,
     MessageSyncRecordSerializer,
     MessageSyncRequestSerializer,
 )
@@ -80,15 +82,13 @@ class MessageIngestView(APIView):
         )
 
 
-@extend_schema_view(
-    get=extend_schema(
-        responses={200: ExternalMessageSerializer(many=True)},
-        operation_id="messages_list",
-    )
-)
 class MessageListView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses={200: ExternalMessageSerializer(many=True)},
+        operation_id="messages_list",
+    )
     def get(self, request):
         since = parse_datetime(request.query_params.get("since", "")) if request.query_params.get("since") else None
         before = parse_datetime(request.query_params.get("before", "")) if request.query_params.get("before") else None
@@ -115,6 +115,10 @@ class MessageListView(APIView):
 class MessageDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses={200: ExternalMessageSerializer},
+        operation_id="messages_detail",
+    )
     def get(self, request, message_id: int):
         message = get_message(request.user, message_id)
         if message is None:
@@ -129,6 +133,10 @@ class MessageDetailView(APIView):
 class MessageSyncListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses={200: MessageSyncRecordSerializer(many=True)},
+        operation_id="messages_sync_records_list",
+    )
     def get(self, request):
         queryset = request.user.message_sync_records.select_related("source").order_by(
             "-created_at", "-id"
@@ -139,6 +147,11 @@ class MessageSyncListCreateView(APIView):
             MessageSyncRecordSerializer(page, many=True).data
         )
 
+    @extend_schema(
+        request=MessageSyncRequestSerializer,
+        responses={201: MessageSyncRecordSerializer},
+        operation_id="messages_sync_records_create",
+    )
     def post(self, request):
         serializer = MessageSyncRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -151,6 +164,10 @@ class MessageSyncListCreateView(APIView):
 class MessageSyncDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses={200: MessageSyncRecordSerializer},
+        operation_id="messages_sync_record_detail",
+    )
     def get(self, request, sync_id: int):
         record = get_sync_record(request.user, sync_id)
         if record is None:
@@ -165,6 +182,10 @@ class MessageSyncDetailView(APIView):
 class MessageInsightListView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        responses={200: MessageInsightSerializer(many=True)},
+        operation_id="messages_insights_list",
+    )
     def get(self, request):
         from ..models import MessageInsight
 
@@ -180,8 +201,6 @@ class MessageInsightListView(APIView):
             queryset = queryset.filter(message_id=message_id)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset, request)
-        from ..serializers import MessageInsightSerializer
-
         return paginator.get_paginated_response(
             MessageInsightSerializer(page, many=True).data
         )
@@ -190,13 +209,17 @@ class MessageInsightListView(APIView):
 class MessageInsightConfirmView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        responses={200: MessageInsightConfirmResponseSerializer},
+        operation_id="messages_insight_confirm",
+    )
     def post(self, request, insight_id: int):
         from apps.memory.models import MemoryEntry
         from apps.tasks.models import Task
 
         from ..analysis import confirm_insight
         from ..models import MessageInsight
-        from ..serializers import MessageInsightSerializer
 
         insight = MessageInsight.objects.filter(
             user=request.user, id=insight_id
@@ -221,10 +244,14 @@ class MessageInsightConfirmView(APIView):
 class MessageInsightIgnoreView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=None,
+        responses={200: MessageInsightSerializer},
+        operation_id="messages_insight_ignore",
+    )
     def post(self, request, insight_id: int):
         from ..analysis import ignore_insight
         from ..models import MessageInsight
-        from ..serializers import MessageInsightSerializer
 
         insight = MessageInsight.objects.filter(
             user=request.user, id=insight_id

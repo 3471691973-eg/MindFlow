@@ -2,7 +2,7 @@
 
 > 状态：开发中（后端 API + Android 数据层 + 真实 DWS Runtime 桥已实现；真实钉钉采集/SafeChat/前台服务未验收）
 > 优先级：P0
-> 最后更新：2026-12-14
+> 最后更新：2026-12-15（M7.1）
 > 相关：[API §10](../api/API_CONVENTIONS.md) · [数据库 §5.3–5.5](../database/DATABASE.md) · [平台接入](../architecture/INTEGRATIONS.md) · [ADR-0009](../decisions/0009-dws-as-dingtalk-collection-core.md) · [Spike 报告](../development/DWS_ANDROID_SPIKE_REPORT.md) · [迁移报告](../integrations/DWS_ANDROID_MIGRATION_REPORT.md) · [架构](../integrations/DWS_ANDROID_ARCHITECTURE.md)
 
 ## 1. 模块目标
@@ -49,3 +49,21 @@
 - **附件**：仅元数据，未实现二进制下载/存储。
 - **App 内完整 CLI**：只验证了 Go 探针/进程 IPC，完整 CLI 未在 App 沙箱运行。
 - 开发库未执行迁移；测试使用隔离 DB。
+
+
+## 6. M7 上下文分析联动（2026-12-15）
+
+- `ExternalMessage` 新增 `sent_at/is_edited/edited_at/is_recalled/recalled_at/filter_reason`；重复上报编辑/撤回会更新状态并重新排队分析，原文不被 AI 预处理覆盖。
+- 消息入库后自动创建/更新 `ConversationContext` 并排队 `AnalysisRun`（不调用 LLM、不阻塞采集）；由 `python manage.py process_analysis_runs --once|--loop` 异步处理。
+- 新增 `/messages/analysis-runs*`、`/messages/analysis-status`、`/messages/analysis-contexts*`、`/messages/intelligence/*`、`/messages/task-candidates*`、`/messages/feedback` API；详见 [API §17](../api/API_CONVENTIONS.md#17-m7-ai-上下文智能接口) 与 [ai-intelligence.md](ai-intelligence.md)。
+- 过滤只更新 `ai_status=skipped` + `filter_reason`，不删除原始消息；用户可排除会话分析并恢复。
+
+
+---
+
+## 7. M7.1 联调与检索质量（2026-12-15）
+
+- DeepSeek Provider 修复与 17 项异常测试；真实 16 场景评估在隔离库完成（见 M7.1 报告）。
+- 检索增强：上下文窗口/摘要加入检索 query；停用词与最低相关性阈值；未完成任务作为上下文保留；基准 Recall@3=0.75、Precision@3=0.6875、无关命中 0。
+- 真机 DWS 观察到 Native DWS 会话与 Outbox 自动上报 1 个会话 50 条到隔离库并创建 pending AnalysisRun；未对真实聊天调用 DeepSeek，隔离库已删除；完整真实钉钉 AI 端到端 BLOCKED。
+- OpenAPI 快照重新生成并通过 `openapi_snapshot --check`；Gradle Wrapper 改用官方 URL。
