@@ -79,20 +79,28 @@ fun WelcomeScreen(
     userName: String = "林深",
     onEnter: () -> Unit,
 ) {
-    val intelligence by viewModel.intelligence.collectAsStateWithLifecycle()
+    val tasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val events by viewModel.events.collectAsStateWithLifecycle()
     val entrance = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { viewModel.refreshWorkbench() }
 
-    val overview = intelligence.overview
-    val pendingCount = overview?.counts?.task_candidates ?: 0
-    val focusItems = overview?.task_candidates.orEmpty().take(2).map { candidate ->
-        WelcomeTaskItem(
-            title = candidate.title,
-            subtitle = "候选 #${candidate.id} · " + (candidate.project?.name ?: "未关联项目"),
-            badge = candidateStatusLabel(candidate.status),
-            highlighted = candidate.confidence_level == "high",
+    val focusTasks = tasks
+        .filter { it.status !in DONE_STATUSES }
+        .sortedWith(
+            compareBy<Task> {
+                when (it.status) {
+                    TaskStatus.WAITING_CONFIRMATION, TaskStatus.WAITING_REVIEW -> 0
+                    TaskStatus.RUNNING, TaskStatus.READY, TaskStatus.VERIFYING -> 1
+                    else -> 2
+                }
+            }.thenBy { it.priority.ordinal }.thenByDescending { it.updatedAt },
         )
+        .take(2)
+    val pendingCount = tasks.count {
+        it.status == TaskStatus.WAITING_CONFIRMATION ||
+            it.status == TaskStatus.WAITING_REVIEW ||
+            it.status == TaskStatus.RUNNING
     }
+    val unread = events.count { it.status == EventStatus.PENDING }
 
     var screenW by remember { mutableFloatStateOf(0f) }
     var screenH by remember { mutableFloatStateOf(0f) }
@@ -153,11 +161,7 @@ fun WelcomeScreen(
 
             Spacer(Modifier.height(26.dp))
 
-            TodayWelcomeCard(
-                tasks = focusItems,
-                count = pendingCount,
-                error = intelligence.error,
-            )
+            TodayWelcomeCard(tasks = focusTasks, count = pendingCount)
 
             Spacer(Modifier.height(190.dp))
         }
@@ -238,26 +242,10 @@ fun WelcomeScreen(
     }
 }
 
-private data class WelcomeTaskItem(
-    val title: String,
-    val subtitle: String,
-    val badge: String,
-    val highlighted: Boolean,
-)
-
-private fun candidateStatusLabel(status: String): String = when (status) {
-    "pending" -> "待确认"
-    "accepted" -> "已采纳"
-    "edited" -> "已修改采纳"
-    "ignored" -> "已忽略"
-    else -> status
-}
-
 @Composable
 private fun TodayWelcomeCard(
-    tasks: List<WelcomeTaskItem>,
+    tasks: List<Task>,
     count: Int,
-    error: String? = null,
 ) {
     val cardShape = RoundedCornerShape(40.dp)
     Column(
@@ -366,7 +354,7 @@ private fun TodayWelcomeCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "数据来源：后端 AI 分析任务候选（非本地演示数据）。",
+                    "优先级从待确认、待审核到执行中自动排序。",
                     color = MindFlowTextSecondary,
                     fontSize = 9.5.sp,
                     modifier = Modifier.padding(top = 3.dp),
@@ -384,22 +372,6 @@ private fun TodayWelcomeCard(
 
         Spacer(Modifier.height(12.dp))
 
-        if (error != null) {
-            Text(
-                "加载失败：$error",
-                color = Color(0xFFB3261E),
-                fontSize = 10.sp,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        if (tasks.isEmpty()) {
-            Text(
-                if (error != null) "无法加载后端任务候选" else "暂无待确认的任务候选",
-                color = MindFlowTextSecondary,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
         tasks.forEachIndexed { index, task ->
             Row(
                 modifier = Modifier
@@ -429,7 +401,7 @@ private fun TodayWelcomeCard(
                 Box(
                     Modifier
                         .size(6.dp)
-                        .background(if (task.highlighted) MindFlowMint else Color(0xFFFF7A59), CircleShape),
+                        .background(statusColor(task.status), CircleShape),
                 )
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
@@ -442,18 +414,14 @@ private fun TodayWelcomeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        task.subtitle,
+                        "${task.id} · ${task.project}",
                         color = MindFlowTextSecondary,
                         fontSize = 8.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    task.badge,
-                    color = MindFlowMint,
-                    fontSize = 9.5.sp,
-                )
+                StatusChip(task.status)
             }
             if (index < tasks.lastIndex) Spacer(Modifier.height(8.dp))
         }

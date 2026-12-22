@@ -46,6 +46,7 @@ import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.GlassAlertDialog
 import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.components.MintFilterChip
 import com.mindflow.app.ui.components.ProjectEditorSheet
 import com.mindflow.app.ui.components.TaskListItem
 import com.mindflow.app.ui.components.repoBranchWebUrl
@@ -207,16 +208,10 @@ fun ProjectDetailScreen(
                         ProjectTab.TASKS -> projectTasks.size
                         ProjectTab.MEMORIES -> projectMemories.size
                     }
-                    FilterChip(
+                    MintFilterChip(
+                        text = "${item.label} $count",
                         selected = tab == item,
                         onClick = { tab = item },
-                        label = { Text("${item.label} $count", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MindFlowMint.copy(alpha = 0.16f),
-                            selectedLabelColor = MindFlowMint,
-                            labelColor = MindFlowTextTertiary,
-                            containerColor = MindFlowSurface,
-                        ),
                     )
                 }
             }

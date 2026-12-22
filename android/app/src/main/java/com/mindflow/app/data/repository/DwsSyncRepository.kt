@@ -375,6 +375,10 @@ class DwsSyncRepository(
         _state.update { it.copy(authMessage = null, authError = null) }
     }
 
+    suspend fun setConversationEnabled(conversationId: String, enabled: Boolean) {
+        conversationDao.setEnabled(conversationId, enabled)
+    }
+
     suspend fun syncHistory(conversationId: String): DwsSyncOutcome {
         if (_state.value.syncing) return DwsSyncOutcome(stopReason = "already_running")
         val model = conversationDao.get(conversationId)?.let(DwsMapper::conversation)

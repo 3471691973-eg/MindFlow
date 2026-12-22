@@ -85,7 +85,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import com.mindflow.app.data.model.SessionState
 import com.mindflow.app.data.model.UserProfile
-import com.mindflow.app.ui.screens.AgentCenterScreen
 import com.mindflow.app.ui.screens.ApprovalsScreen
 import com.mindflow.app.ui.screens.AssistantScreen
 import com.mindflow.app.ui.screens.ChangePasswordScreen
@@ -105,7 +104,6 @@ import com.mindflow.app.ui.screens.SettingsScreen
 import com.mindflow.app.ui.screens.TaskDetailScreen
 import com.mindflow.app.ui.screens.TasksScreen
 import com.mindflow.app.ui.screens.WelcomeScreen
-import com.mindflow.app.ui.screens.WorkbenchScreen
 import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
@@ -119,8 +117,6 @@ import kotlinx.coroutines.launch
 
 object Routes {
     const val ASSISTANT = "assistant"
-    const val WORKBENCH = "workbench"
-    const val AGENT = "agent"
     const val MESSAGES = "messages"
     const val TASKS = "tasks"
     const val PROFILE = "profile"
@@ -167,15 +163,13 @@ private data class DrawerEntry(
 private val drawerGroups = listOf(
     "工作区" to listOf(
         DrawerEntry(Routes.ASSISTANT, "AI 助手", Icons.Outlined.AutoAwesome),
-        DrawerEntry(Routes.WORKBENCH, "智能工作台", Icons.Outlined.AutoAwesome),
-        DrawerEntry(Routes.AGENT, "Agent Center", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.TASKS, "待办", Icons.Outlined.Assignment),
         DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
     ),
     "运行与连接" to listOf(
-        DrawerEntry(Routes.APPROVALS, "待你决定（演示）", Icons.Outlined.VerifiedUser),
-        DrawerEntry(Routes.EXECUTION, "执行跟踪（演示）", Icons.Outlined.PlayArrow),
-        DrawerEntry(Routes.DELIVERY, "结果审核（演示）", Icons.Outlined.CheckCircle),
+        DrawerEntry(Routes.APPROVALS, "待你决定", Icons.Outlined.VerifiedUser),
+        DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
+        DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
     ),
 )
 
@@ -320,17 +314,11 @@ private fun MindFlowContent() {
                 composable(Routes.ASSISTANT) {
                     AssistantScreen(viewModel = viewModel, onOpenTask = openTask, onNavigate = navigate)
                 }
-                composable(Routes.WORKBENCH) {
-                    WorkbenchScreen(viewModel = viewModel)
-                }
-                composable(Routes.AGENT) {
-                    AgentCenterScreen(viewModel = viewModel)
-                }
                 composable(Routes.MESSAGES) {
                     MessagesScreen(viewModel = viewModel, onOpenTask = openTask, onNavigate = navigate)
                 }
                 composable(Routes.TASKS) {
-                    TasksScreen(viewModel = viewModel)
+                    TasksScreen(viewModel = viewModel, onOpenTask = openTask)
                 }
                 composable(Routes.PROFILE) {
                     ProfileScreen(viewModel = viewModel, onNavigate = pushNavigate)
@@ -341,7 +329,12 @@ private fun MindFlowContent() {
                         viewModel = viewModel,
                     )
                 }
-                composable(Routes.PROJECTS) { ProjectsScreen(viewModel = viewModel) }
+                composable(Routes.PROJECTS) {
+                    ProjectsScreen(
+                        viewModel = viewModel,
+                        onOpenProject = { projectId -> navController.navigate(Routes.projectDetail(projectId)) },
+                    )
+                }
                 composable(Routes.PROJECT_DETAIL) { entry ->
                     ProjectDetailScreen(
                         projectId = entry.arguments?.getString("projectId").orEmpty(),
@@ -705,9 +698,7 @@ private fun SessionLoading() {
 
 private fun titleFor(route: String): String = when (route) {
     Routes.ASSISTANT -> "MindFlow"
-    Routes.WORKBENCH -> "智能工作台"
-    Routes.AGENT -> "Agent Center"
-    Routes.MESSAGES -> "消息（本地演示）"
+    Routes.MESSAGES -> "消息"
     Routes.TASKS -> "待办"
     Routes.PROFILE -> "账号管理"
     Routes.TASK_DETAIL -> "待办详情"
@@ -715,9 +706,9 @@ private fun titleFor(route: String): String = when (route) {
     Routes.PROJECT_DETAIL -> "项目详情"
     Routes.CONNECTIONS -> "连接管理"
     Routes.DWS -> "钉钉消息采集"
-    Routes.APPROVALS -> "待你决定（演示）"
-    Routes.EXECUTION -> "执行跟踪（演示）"
-    Routes.DELIVERY -> "结果审核（演示）"
+    Routes.APPROVALS -> "待你决定"
+    Routes.EXECUTION -> "执行跟踪"
+    Routes.DELIVERY -> "结果审核"
     Routes.SETTINGS -> "设置"
     Routes.PRIVACY -> "隐私与权限"
     Routes.CHANGE_PASSWORD -> "修改密码"

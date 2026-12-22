@@ -228,6 +228,30 @@ fun Chip(
 }
 
 @Composable
+fun MintFilterChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) MindFlowMint else Color.White.copy(alpha = 0.55f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else MindFlowTextSecondary,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 fun StatusChip(status: TaskStatus) {
     // 统一状态标签配色：进行中/待处理用品牌薄荷，已结束用中性灰，失败用红色
     val color = when (status) {

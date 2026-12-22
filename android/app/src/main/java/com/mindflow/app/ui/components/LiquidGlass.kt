@@ -4,6 +4,32 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -102,12 +128,7 @@ half4 main(float2 fragCoord) {
         RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
 }
 
-/**
- * 底部向上滑进入：
- * - 箭头 + 文案上下浮动；
- * - 上滑时通过 onLens 上报玻璃球（屏幕像素坐标）的位置和半径；
- * - 滑过阈值后进入主页面。
- */
+/** 调整逻辑见下方实现 */
 @Composable
 fun LiquidSwipeToEnter(
     modifier: Modifier = Modifier,
@@ -118,88 +139,181 @@ fun LiquidSwipeToEnter(
     onEnter: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val threshold = with(density) { 170.dp.toPx() }
-    val maxRadius = with(density) { 56.dp.toPx() }
-    val baseY = screenHeightPx - with(density) { 84.dp.toPx() }
-    var drag by remember { mutableFloatStateOf(0f) }
-    var entering by remember { mutableStateOf(false) }
-    val progress = (-drag / threshold).coerceIn(0f, 1f)
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val infinite = rememberInfiniteTransition(label = "swipe-arrow")
-    val bob by infinite.animateFloat(
+    val threshold = 0.72f
+    val trackHeight = 60.dp
+    val thumbSize = 46.dp
+    val trackPadding = 7.dp
+    val thumbPx = with(density) { thumbSize.toPx() }
+    val trackPaddingPx = with(density) { trackPadding.toPx() }
+
+    var progress by remember { mutableFloatStateOf(0f) }
+    var entering by remember { mutableStateOf(false) }
+    var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    val maxTravel = (trackWidthPx - thumbPx - trackPaddingPx * 2f).coerceAtLeast(1f)
+
+    LaunchedEffect(Unit) { onLensClear() }
+
+    val infinite = rememberInfiniteTransition(label = "slide-hint")
+    val arrowBob by infinite.animateFloat(
         initialValue = 0f,
-        targetValue = -9f,
+        targetValue = 4f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900),
+            animation = tween(650),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "arrow-bob",
     )
 
-    fun updateLens(d: Float) {
-        val p = (-d / threshold).coerceIn(0f, 1f)
-        val radius = maxRadius * p
-        val cy = baseY + d
-        onLens(screenWidthPx / 2f, cy, radius)
+    val triggered = progress >= threshold
+    val hintText = if (triggered) "松开开始" else "向右滑动开始"
+    val hintAlpha = when {
+        entering -> 0f
+        triggered -> 0.95f
+        else -> (1f - progress * 1.15f).coerceIn(0f, 1f)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(180.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 22.dp)
+            .padding(bottom = 18.dp),
     ) {
-        Column(
-            modifier = Modifier.graphicsLayer {
-                alpha = (1f - progress).coerceIn(0f, 1f)
-                translationY = bob
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                Icons.Outlined.KeyboardArrowUp,
-                contentDescription = "向上滑",
-                tint = MindFlowMint,
-                modifier = Modifier.size(36.dp),
-            )
-            Text("向上滑", color = MindFlowTextSecondary, fontSize = 11.sp)
-        }
-
         Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(screenWidthPx, screenHeightPx) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, delta ->
-                            if (entering) return@detectVerticalDragGestures
-                            change.consume()
-                            drag = (drag + delta).coerceIn(-threshold * 1.15f, 0f)
-                            updateLens(drag)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(trackHeight)
+                .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            Color(0xFFF2FAF8).copy(alpha = 0.88f),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(50))
+                .semantics { contentDescription = "向右滑动进入" }
+                .pointerInput(trackWidthPx, entering) {
+                    if (entering) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            if (!entering) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        onDragCancel = {
+                            if (!entering) {
+                                scope.launch {
+                                    animate(progress, 0f, animationSpec = tween(240)) { value, _ ->
+                                        progress = value
+                                    }
+                                }
+                            }
                         },
                         onDragEnd = {
-                            if (-drag > threshold * 0.55f) {
+                            if (entering) return@detectHorizontalDragGestures
+                            if (progress >= threshold) {
                                 entering = true
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 scope.launch {
-                                    val start = drag
-                                    animate(start, -threshold) { value, _ ->
-                                        drag = value
-                                        updateLens(value)
+                                    animate(progress, 1f, animationSpec = tween(160)) { value, _ ->
+                                        progress = value
                                     }
                                     onEnter()
                                 }
                             } else {
                                 scope.launch {
-                                    val start = drag
-                                    animate(start, 0f) { value, _ ->
-                                        drag = value
-                                        updateLens(value)
+                                    animate(progress, 0f, animationSpec = tween(280)) { value, _ ->
+                                        progress = value
                                     }
-                                    onLensClear()
                                 }
                             }
                         },
+                        onHorizontalDrag = { change, dragAmount ->
+                            if (entering) return@detectHorizontalDragGestures
+                            change.consume()
+                            val next = (progress + dragAmount / maxTravel).coerceIn(0f, 1f)
+                            if (progress < threshold && next >= threshold) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            progress = next
+                        },
                     )
                 },
-        )
+        ) {
+            // 薄荷进度填充
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(50))
+                    .drawBehind {
+                        if (progress > 0.01f) {
+                            val fillWidth = (thumbPx + progress * maxTravel + trackPaddingPx)
+                                .coerceAtMost(size.width)
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        MindFlowMint.copy(alpha = 0.18f),
+                                        MindFlowMint.copy(alpha = 0.34f),
+                                    ),
+                                    startX = 0f,
+                                    endX = fillWidth.coerceAtLeast(1f),
+                                ),
+                                size = androidx.compose.ui.geometry.Size(fillWidth, size.height),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                            )
+                        }
+                    },
+            )
+
+            // 提示文字
+            Text(
+                text = hintText,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer { alpha = hintAlpha },
+                color = if (triggered) MindFlowMint else MindFlowTextSecondary,
+                fontSize = 13.sp,
+            )
+
+            // 可拖动滑块
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(horizontal = trackPadding)
+                    .offset {
+                        IntOffset(
+                            x = (progress * maxTravel).roundToInt(),
+                            y = 0,
+                        )
+                    }
+                    .size(thumbSize)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0x330E7C72),
+                        spotColor = Color(0x330E7C72),
+                    )
+                    .background(Color.White, CircleShape)
+                    .border(1.dp, Color(0xFFDCEFEA), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (triggered) Icons.Outlined.Check else Icons.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MindFlowMint,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .graphicsLayer {
+                            if (progress <= 0.01f && !entering) {
+                                translationX = with(density) { arrowBob.dp.toPx() }
+                            }
+                        },
+                )
+            }
+        }
     }
 }

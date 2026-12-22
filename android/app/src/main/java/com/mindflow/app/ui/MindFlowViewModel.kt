@@ -226,6 +226,10 @@ class MindFlowViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { dwsRepository.ignoreInsight(id) }
     }
 
+    fun setDwsConversationEnabled(conversationId: String, enabled: Boolean) {
+        viewModelScope.launch { dwsRepository.setConversationEnabled(conversationId, enabled) }
+    }
+
     fun syncDwsHistory(conversationId: String) {
         viewModelScope.launch { dwsRepository.syncHistory(conversationId) }
     }

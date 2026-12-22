@@ -55,6 +55,7 @@ import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.glassTextFieldColors
 import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.components.MintFilterChip
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowLineSoft
@@ -92,17 +93,6 @@ fun MessagesScreen(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text(
-                "本地演示数据：本页事件来自 App 内置示例/本地通知演示，不代表 MindFlow 后端的真实消息。真实消息与 AI 分析结果请查看智能工作台或钉钉 DWS 采集。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MindFlowTextTertiary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MindFlowSurface, RoundedCornerShape(12.dp))
-                    .padding(10.dp),
-            )
-        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
@@ -149,11 +139,10 @@ fun MessagesScreen(
                     colors = messageChipColors(),
                 )
                 SourceType.entries.forEach { source ->
-                    FilterChip(
+                    MintFilterChip(
+                        text = source.label,
                         selected = sourceFilter == source,
                         onClick = { sourceFilter = source },
-                        label = { Text(source.label, fontSize = 11.sp) },
-                        colors = messageChipColors(),
                     )
                 }
             }

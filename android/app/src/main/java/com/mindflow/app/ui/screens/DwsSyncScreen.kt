@@ -1,31 +1,33 @@
 package com.mindflow.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,443 +35,440 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindflow.app.data.dws.DwsConversation
 import com.mindflow.app.data.dws.DwsMessage
+import com.mindflow.app.data.model.Project
 import com.mindflow.app.data.remote.dto.MessageInsightDto
-import com.mindflow.app.data.repository.DwsSyncState
 import com.mindflow.app.ui.MindFlowViewModel
-import com.mindflow.app.ui.components.glassTextFieldColors
+import com.mindflow.app.ui.components.Chip
+import com.mindflow.app.ui.components.EmptyHint
+import com.mindflow.app.ui.components.GlassOutlinedButton
+import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.components.ProjectPickerSheet
+import com.mindflow.app.ui.theme.MindFlowLine
 import com.mindflow.app.ui.theme.MindFlowMint
-import com.mindflow.app.ui.theme.MindFlowSurface
+import com.mindflow.app.ui.theme.MindFlowRed
 import com.mindflow.app.ui.theme.MindFlowText
+import com.mindflow.app.ui.theme.MindFlowTextSecondary
 import com.mindflow.app.ui.theme.MindFlowTextTertiary
-import com.mindflow.app.util.DwsAuthorizationFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * 钉钉消息采集：入口在「设置 → 连接与通知」。
+ * 视觉沿用全局玻璃卡片 + 薄荷主色的风格。
+ */
 @Composable
 fun DwsSyncScreen(
     viewModel: MindFlowViewModel,
     onBack: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val state by viewModel.dwsState.collectAsStateWithLifecycle()
-    val conversations by viewModel.dwsConversations.collectAsState(initial = emptyList())
-    val messages by viewModel.dwsRecentMessages.collectAsState(initial = emptyList())
-    val pending by viewModel.dwsPendingUploads.collectAsState(initial = 0)
-    val failed by viewModel.dwsFailedUploads.collectAsState(initial = 0)
-    val blocked by viewModel.dwsBlockedUploads.collectAsState(initial = 0)
+    val conversations by viewModel.dwsConversations.collectAsStateWithLifecycle(initialValue = emptyList())
+    val messages by viewModel.dwsRecentMessages.collectAsStateWithLifecycle(initialValue = emptyList())
+    val pending by viewModel.dwsPendingUploads.collectAsStateWithLifecycle(initialValue = 0)
+    val failed by viewModel.dwsFailedUploads.collectAsStateWithLifecycle(initialValue = 0)
     val insights by viewModel.dwsInsights.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val bindings by viewModel.conversationBindings.collectAsStateWithLifecycle()
 
-    DwsSyncContent(
-        state = state,
-        conversations = conversations,
-        messages = messages,
-        pending = pending,
-        failed = failed,
-        blocked = blocked,
-        insights = insights,
-        onRefresh = { viewModel.refreshDws() },
-        onToggleRealtime = {
-            if (state.realtimeActive) viewModel.stopDwsRealtime() else viewModel.startDwsRealtime()
-        },
-        onUpload = { viewModel.uploadDwsPending() },
-        onGrant = { id -> viewModel.grantDwsConversation(id) },
-        onUpdatePermissions = { id, collection, upload, ai ->
-            viewModel.updateDwsPermissions(id, collection, upload, ai)
-        },
-        onPause = { id -> viewModel.pauseDwsConversation(id) },
-        onResume = { id -> viewModel.resumeDwsConversation(id) },
-        onRevoke = { id, reason -> viewModel.revokeDwsConversation(id, reason) },
-        onSyncHistory = { id -> viewModel.syncDwsHistory(id) },
-        onConfirmInsight = { id -> viewModel.confirmDwsInsight(id) },
-        onIgnoreInsight = { id -> viewModel.ignoreDwsInsight(id) },
-        onClearAuthMessage = { viewModel.clearDwsAuthMessage() },
-    )
-}
+    val enabledCount = conversations.count { it.enabled }
+    var pickerConversation by remember { mutableStateOf<DwsConversation?>(null) }
 
-@Composable
-fun DwsSyncContent(
-    state: DwsSyncState,
-    conversations: List<DwsConversation>,
-    messages: List<DwsMessage>,
-    pending: Int,
-    failed: Int,
-    blocked: Int,
-    insights: List<MessageInsightDto>,
-    onRefresh: () -> Unit,
-    onToggleRealtime: () -> Unit,
-    onUpload: () -> Unit,
-    onGrant: (String) -> Unit,
-    onUpdatePermissions: (String, Boolean, Boolean, Boolean) -> Unit,
-    onPause: (String) -> Unit,
-    onResume: (String) -> Unit,
-    onRevoke: (String, String) -> Unit,
-    onSyncHistory: (String) -> Unit,
-    onConfirmInsight: (Long) -> Unit,
-    onIgnoreInsight: (Long) -> Unit,
-    onClearAuthMessage: () -> Unit,
-    initialRevokeTarget: DwsConversation? = null,
-) {
-    var revokeTarget by remember { mutableStateOf(initialRevokeTarget) }
-    var revokeReason by remember { mutableStateOf("") }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("钉钉 DWS 会话授权与采集", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            buildString {
-                append("后端=").append(state.status.backend).append(" · ")
-                if (state.status.isMock) {
-                    append("Mock DWS（未打包原生桥）")
-                } else {
-                    append("Native DWS")
-                    if (state.status.version.isNotBlank()) append(" v").append(state.status.version)
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
-        if (state.status.message.isNotBlank()) {
-            Text(state.status.message, style = MaterialTheme.typography.bodySmall)
-        }
-        Text(
-            "Outbox：待上传 $pending · 失败 $failed · 权限阻止 $blocked（仅已授权采集+上传的会话会上传）",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRefresh, enabled = !state.authBusy) { Text("刷新") }
-            Button(onClick = onToggleRealtime) {
-                Text(if (state.realtimeActive) "停止实时" else "开始实时")
-            }
-            OutlinedButton(onClick = onUpload, enabled = pending > 0) { Text("上传") }
-        }
-
-        state.authMessage?.let { message ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    message,
-                    color = MindFlowMint,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onClearAuthMessage) { Text("知道了") }
-            }
-        }
-        state.authError?.let { error ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "授权操作失败：$error",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onClearAuthMessage) { Text("关闭") }
-            }
-        }
-
-        if (state.syncing) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text("同步中：${state.pagesFetched} 页 / ${state.messagesReceived} 条")
-            }
-        } else {
-            Text(
-                buildString {
-                    append("最近同步：")
-                    append(state.lastComplete?.let { if (it) "完整" else "不完整" } ?: "无")
-                    state.lastStopReason?.let { append(" · $it") }
+        item {
+            StatusCard(
+                state = state,
+                pending = pending,
+                failed = failed,
+                onRefresh = { viewModel.refreshDws() },
+                onToggleRealtime = {
+                    if (state.realtimeActive) viewModel.stopDwsRealtime()
+                    else viewModel.startDwsRealtime()
                 },
-                style = MaterialTheme.typography.bodySmall,
+                onUpload = { viewModel.uploadDwsPending() },
             )
         }
-        state.lastError?.let { Text("错误：$it", color = MaterialTheme.colorScheme.error) }
 
-        Text(
-            "会话权限（授权与同步状态独立；新会话默认未授权）",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (conversations.isEmpty()) {
-            Text("暂无可管理的 DWS 会话。请先完成 DWS 授权并刷新。", style = MaterialTheme.typography.bodySmall)
+        item {
+            SectionHeader(
+                title = "会话范围",
+                subtitle = "只采集已开启的会话，默认全部关闭",
+                trailing = if (conversations.isNotEmpty()) "已开启 $enabledCount 个" else null,
+            )
         }
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+        if (conversations.isEmpty()) {
+            item { EmptyHint("暂无会话，先刷新连接状态") }
+        } else {
             items(conversations, key = { it.id }) { conversation ->
-                AuthorizationConversationCard(
+                val binding = bindings.firstOrNull { it.conversationId == conversation.id }
+                val boundProjects = binding?.projectIds.orEmpty()
+                    .mapNotNull { id -> projects.firstOrNull { it.id == id } }
+                    .sortedByDescending { it.id == binding?.primaryProjectId }
+                ConversationCard(
                     conversation = conversation,
-                    syncing = state.syncing && state.syncingConversationId == conversation.id,
-                    busy = state.authBusy || state.syncing,
-                    onGrant = { onGrant(conversation.id) },
-                    onUpdatePermissions = { collection, upload, ai ->
-                        onUpdatePermissions(conversation.id, collection, upload, ai)
+                    boundProjects = boundProjects,
+                    primaryProjectId = binding?.primaryProjectId,
+                    onToggle = { enabled ->
+                        viewModel.setDwsConversationEnabled(conversation.id, enabled)
+                        Toast.makeText(
+                            context,
+                            if (enabled) "已开启采集：${conversation.name}" else "已关闭采集：${conversation.name}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     },
-                    onPause = { onPause(conversation.id) },
-                    onResume = { onResume(conversation.id) },
-                    onRevoke = {
-                        revokeReason = ""
-                        revokeTarget = conversation
-                    },
-                    onSync = { onSyncHistory(conversation.id) },
+                    onSync = { viewModel.syncDwsHistory(conversation.id) },
+                    onEditProjects = { pickerConversation = conversation },
                 )
             }
-            item {
-                Text(
-                    "AI 候选${if (insights.isEmpty()) "（暂无，后端分析后出现）" else "（${insights.size}）"}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-            }
+        }
+
+        item {
+            SectionHeader(
+                title = "AI 候选",
+                subtitle = if (insights.isEmpty()) "后端分析后在这里出现" else "共 ${insights.size} 条，确认后才会创建任务或记忆",
+            )
+        }
+        if (insights.isEmpty()) {
+            item { EmptyHint("暂无候选") }
+        } else {
             items(insights, key = { "insight-${it.id}" }) { insight ->
                 InsightCard(
                     insight = insight,
-                    onConfirm = { onConfirmInsight(insight.id) },
-                    onIgnore = { onIgnoreInsight(insight.id) },
+                    onConfirm = { viewModel.confirmDwsInsight(insight.id) },
+                    onIgnore = { viewModel.ignoreDwsInsight(insight.id) },
                 )
             }
-            item {
-                Text("最近消息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-            }
-            items(messages.take(30), key = { it.externalId }) { message ->
+        }
+
+        item {
+            SectionHeader(
+                title = "最近消息",
+                subtitle = if (messages.isEmpty()) "暂无已采集消息" else "最近 ${minOf(messages.size, 30)} 条",
+            )
+        }
+        if (messages.isEmpty()) {
+            item { EmptyHint("同步后在这里查看已采集的消息") }
+        } else {
+            items(messages.take(30), key = { it.externalId.ifBlank { "${it.conversationId}-${it.sentAt}" } }) { message ->
                 MessageCard(message)
             }
         }
+
+        item { Spacer(Modifier.height(8.dp)) }
     }
 
-    revokeTarget?.let { target ->
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { if (initialRevokeTarget == null) revokeTarget = null },
-        ) {
-            Column(
+    pickerConversation?.let { conversation ->
+        val binding = bindings.firstOrNull { it.conversationId == conversation.id }
+        ProjectPickerSheet(
+            title = "为「${conversation.name}」选择项目",
+            projects = projects,
+            initialProjectIds = binding?.projectIds.orEmpty(),
+            initialPrimaryId = binding?.primaryProjectId,
+            onDismiss = { pickerConversation = null },
+            onSave = { projectIds, primaryId ->
+                viewModel.setConversationProjects(conversation.id, projectIds, primaryId)
+                Toast.makeText(
+                    context,
+                    if (projectIds.isEmpty()) "已取消关联项目"
+                    else "已为「${conversation.name}」关联 ${projectIds.size} 个项目",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
+    }
+}
+
+@Composable
+private fun StatusCard(
+    state: com.mindflow.app.data.repository.DwsSyncState,
+    pending: Int,
+    failed: Int,
+    onRefresh: () -> Unit,
+    onToggleRealtime: () -> Unit,
+    onUpload: () -> Unit,
+) {
+    val status = state.status
+    val connected = status.connected
+    MindFlowCard(contentPadding = 20.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .background(if (connected) MindFlowMint else MindFlowTextTertiary, CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        status.isMock -> "预览模式"
+                        connected -> "钉钉已连接"
+                        else -> "钉钉未连接"
+                    },
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MindFlowText,
+                )
+                val detail = buildString {
+                    if (status.isMock) {
+                        append("当前为演示数据，未接入真实钉钉")
+                    } else {
+                        append("Native DWS")
+                        if (status.version.isNotBlank()) append(" v").append(status.version)
+                        status.account.displayName?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                    }
+                }
+                Text(
+                    detail,
+                    fontSize = 12.sp,
+                    color = MindFlowTextTertiary,
+                )
+            }
+            Chip(
+                text = if (state.realtimeActive) "实时采集中" else "未开始实时",
+                color = if (state.realtimeActive) MindFlowMint else MindFlowTextTertiary,
+            )
+        }
+
+        if (status.message.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                status.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MindFlowTextSecondary,
+            )
+        }
+
+        if (state.syncing) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MindFlowMint,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "同步中：${state.pagesFetched} 页 / ${state.messagesReceived} 条",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MindFlowTextSecondary,
+                )
+            }
+        } else {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildString {
+                        append("最近同步：")
+                        append(state.lastComplete?.let { if (it) "完整" else "不完整" } ?: "无")
+                        state.lastStopReason?.let { append(" · $it") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MindFlowTextTertiary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "待上传 $pending · 失败 $failed",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (failed > 0) MindFlowRed else MindFlowTextTertiary,
+                )
+            }
+        }
+
+        state.lastError?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                it,
+                color = MindFlowRed,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MindFlowSurface, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("确认撤销会话授权？", style = MaterialTheme.typography.titleMedium, color = MindFlowText)
-                RevokeConversationForm(
-                    conversationName = target.name,
-                    initialReason = revokeReason,
-                    onCancel = { revokeTarget = null },
-                    onConfirm = { reason ->
-                        onRevoke(target.id, reason)
-                        revokeTarget = null
-                        revokeReason = ""
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun RevokeConversationForm(
-    conversationName: String,
-    initialReason: String = "",
-    busy: Boolean = false,
-    onCancel: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var reason by remember(initialReason) { mutableStateOf(initialReason) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(conversationName, style = MaterialTheme.typography.titleMedium, color = MindFlowText)
-        Text(
-            "撤销后将停止该会话的新增采集、阻止待上传 Outbox 与后续 AI 分析，并取消未执行的分析任务。已上传的历史消息不会被自动删除。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MindFlowTextTertiary,
-        )
-        OutlinedTextField(
-            value = reason,
-            onValueChange = { reason = it },
-            label = { Text("撤销原因（可选）") },
-            minLines = 2,
-            modifier = Modifier.fillMaxWidth(),
-            colors = glassTextFieldColors(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onCancel, enabled = !busy) { Text("取消") }
-            Button(
-                onClick = { onConfirm(reason) },
-                enabled = !busy,
-            ) { Text("确认撤销") }
-        }
-    }
-}
-
-@Composable
-private fun AuthorizationConversationCard(
-    conversation: DwsConversation,
-    syncing: Boolean,
-    busy: Boolean,
-    onGrant: () -> Unit,
-    onUpdatePermissions: (Boolean, Boolean, Boolean) -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onRevoke: () -> Unit,
-    onSync: () -> Unit,
-) {
-    val effectiveStatus = DwsAuthorizationFormat.effectiveStatus(
-        conversation.authStatus, conversation.isAvailable
-    )
-    val canCollect = DwsAuthorizationFormat.canCollect(conversation)
-    val isAuthorized = effectiveStatus == DwsAuthorizationFormat.AUTHORIZED
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(conversation.name, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "${conversation.type} · ${conversation.id}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                FilterChip(
-                    selected = isAuthorized,
-                    onClick = {},
-                    label = { Text(DwsAuthorizationFormat.statusLabel(effectiveStatus)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MindFlowMint.copy(alpha = 0.16f),
-                        selectedLabelColor = MindFlowMint,
-                    ),
-                )
-            }
-            Text(
-                "同步状态：" + DwsAuthorizationFormat.syncStateLabel(conversation, syncing),
-                style = MaterialTheme.typography.bodySmall,
+                    .background(MindFlowRed.copy(alpha = 0.09f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onToggleRealtime,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.height(38.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (state.realtimeActive) MindFlowText else MindFlowMint,
+                    contentColor = Color.White,
+                ),
+            ) {
+                Text(
+                    if (state.realtimeActive) "停止实时" else "开始实时",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            GlassOutlinedButton(onClick = onRefresh) {
+                Text("刷新", fontSize = 13.sp)
+            }
+            GlassOutlinedButton(onClick = onUpload) {
+                Text("上传", fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    subtitle: String? = null,
+    trailing: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, start = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Column(Modifier.weight(1f)) {
             Text(
-                conversation.lastSyncAt?.let { "最后同步：${formatTime(it)}" } ?: "尚未同步",
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MindFlowText,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle,
+                    fontSize = 12.sp,
+                    color = MindFlowTextTertiary,
+                )
+            }
+        }
+        if (trailing != null) {
+            Text(
+                trailing,
                 style = MaterialTheme.typography.labelSmall,
                 color = MindFlowTextTertiary,
             )
-            conversation.lastSyncError?.takeIf { it.isNotBlank() }?.let { error ->
-                Text(
-                    "同步错误：$error",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (!conversation.isAvailable) {
-                Text(
-                    "该会话当前在 DWS 中不可用；权限已暂停生效。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (isAuthorized) {
-                PermissionToggleRow(
-                    label = "采集权限",
-                    checked = conversation.collectionEnabled,
-                    enabled = !busy,
-                    onCheckedChange = { collection ->
-                        onUpdatePermissions(
-                            collection,
-                            if (collection) conversation.uploadEnabled else false,
-                            if (collection) conversation.aiAnalysisEnabled else false,
-                        )
-                    },
-                )
-                PermissionToggleRow(
-                    label = "上传权限",
-                    checked = conversation.uploadEnabled,
-                    enabled = !busy && conversation.collectionEnabled,
-                    onCheckedChange = { upload ->
-                        onUpdatePermissions(
-                            conversation.collectionEnabled,
-                            upload,
-                            if (upload) conversation.aiAnalysisEnabled else false,
-                        )
-                    },
-                )
-                PermissionToggleRow(
-                    label = "AI 分析权限（同意发送到后端模型）",
-                    checked = conversation.aiAnalysisEnabled,
-                    enabled = !busy && conversation.collectionEnabled && conversation.uploadEnabled,
-                    onCheckedChange = { ai ->
-                        onUpdatePermissions(
-                            conversation.collectionEnabled,
-                            conversation.uploadEnabled,
-                            ai,
-                        )
-                    },
-                )
-            } else {
-                Text(
-                    when (effectiveStatus) {
-                        DwsAuthorizationFormat.UNAUTHORIZED -> "未授权：不采集、不上传、不分析"
-                        DwsAuthorizationFormat.PAUSED -> "已暂停：保留权限配置但不执行采集/上传/分析"
-                        DwsAuthorizationFormat.REVOKED -> "已撤销：权限已清空，需重新授权"
-                        else -> ""
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (effectiveStatus) {
-                    DwsAuthorizationFormat.UNAUTHORIZED, DwsAuthorizationFormat.REVOKED -> {
-                        Button(onClick = onGrant, enabled = !busy) { Text("授权会话") }
-                    }
-                    DwsAuthorizationFormat.AUTHORIZED -> {
-                        OutlinedButton(onClick = onPause, enabled = !busy) { Text("暂停") }
-                    }
-                    DwsAuthorizationFormat.PAUSED -> {
-                        Button(onClick = onResume, enabled = !busy) { Text("恢复") }
-                    }
-                    else -> Unit
-                }
-                if (effectiveStatus != DwsAuthorizationFormat.UNAUTHORIZED &&
-                    effectiveStatus != DwsAuthorizationFormat.REVOKED
-                ) {
-                    OutlinedButton(onClick = onRevoke, enabled = !busy) { Text("撤销") }
-                }
-                OutlinedButton(
-                    onClick = onSync,
-                    enabled = canCollect && !busy && !syncing,
-                ) { Text("同步历史") }
-            }
-            if (!canCollect && effectiveStatus == DwsAuthorizationFormat.AUTHORIZED) {
-                Text(
-                    "开启采集权限后才能同步历史消息。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun PermissionToggleRow(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+private fun ConversationCard(
+    conversation: DwsConversation,
+    boundProjects: List<Project>,
+    primaryProjectId: String?,
+    onToggle: (Boolean) -> Unit,
+    onSync: () -> Unit,
+    onEditProjects: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            modifier = Modifier.testTag("toggle_$label"),
-        )
+    MindFlowCard(contentPadding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    conversation.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MindFlowText,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    buildString {
+                        append(
+                            when (conversation.type) {
+                                "group" -> "群聊"
+                                "direct" -> "单聊"
+                                else -> "会话"
+                            },
+                        )
+                        append(" · ")
+                        append(conversation.lastSyncAt?.let { "上次同步 ${formatTime(it)}" } ?: "尚未同步")
+                    },
+                    fontSize = 12.sp,
+                    color = MindFlowTextTertiary,
+                )
+            }
+            Switch(
+                checked = conversation.enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = MindFlowMint,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = MindFlowLine,
+                    uncheckedBorderColor = Color.Transparent,
+                ),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (boundProjects.isEmpty()) {
+                Text(
+                    "未关联项目",
+                    fontSize = 12.sp,
+                    color = MindFlowTextTertiary,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    boundProjects.take(2).forEach { project ->
+                        val isPrimary = project.id == primaryProjectId
+                        Chip(
+                            if (isPrimary) "${project.name} ★" else project.name,
+                            if (isPrimary) MindFlowMint else MindFlowTextSecondary,
+                        )
+                    }
+                    if (boundProjects.size > 2) {
+                        Chip("+${boundProjects.size - 2}", MindFlowTextTertiary)
+                    }
+                }
+            }
+            TextButton(
+                onClick = onEditProjects,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    if (boundProjects.isEmpty()) "关联项目" else "编辑",
+                    fontSize = 12.sp,
+                    color = MindFlowMint,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (conversation.enabled) "已授权，仅采集此会话" else "未开启，不采集此会话",
+                fontSize = 12.sp,
+                color = if (conversation.enabled) MindFlowMint else MindFlowTextTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            GlassOutlinedButton(onClick = onSync, enabled = conversation.enabled) {
+                Text("同步历史", fontSize = 12.sp)
+            }
+        }
     }
 }
 
@@ -479,22 +478,67 @@ private fun InsightCard(
     onConfirm: () -> Unit,
     onIgnore: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(insight.title.ifBlank { insight.kind }, fontWeight = FontWeight.SemiBold)
-            if (insight.content.isNotBlank()) {
-                Text(insight.content, style = MaterialTheme.typography.bodyMedium)
-            }
+    val kindLabel = when (insight.kind) {
+        "task" -> "任务"
+        "important" -> "重要"
+        "memory" -> "记忆"
+        "project" -> "项目"
+        else -> insight.kind
+    }
+    MindFlowCard(contentPadding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Chip(kindLabel, MindFlowMint)
+            Spacer(Modifier.weight(1f))
             Text(
-                "${insight.kind} · 置信度 ${(insight.confidence * 100).toInt()}%",
-                style = MaterialTheme.typography.labelSmall,
+                "置信度 ${(insight.confidence * 100).toInt()}%",
+                fontSize = 12.sp,
+                color = MindFlowTextTertiary,
             )
-            if (insight.reason.isNotBlank()) {
-                Text(insight.reason, style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            insight.title.ifBlank { kindLabel },
+            style = MaterialTheme.typography.titleMedium,
+            color = MindFlowText,
+        )
+        if (insight.content.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                insight.content,
+                style = MaterialTheme.typography.bodySmall,
+                color = MindFlowTextSecondary,
+            )
+        }
+        if (insight.reason.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                insight.reason,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MindFlowTextTertiary,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MindFlowMint,
+                    contentColor = Color.White,
+                ),
+            ) {
+                Text(
+                    if (insight.kind == "memory") "记住" else "采纳",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onConfirm) { Text(if (insight.kind == "memory") "记住" else "采纳") }
-                TextButton(onClick = onIgnore) { Text("忽略") }
+            Spacer(Modifier.width(4.dp))
+            TextButton(onClick = onIgnore) {
+                Text("忽略", fontSize = 13.sp, color = MindFlowTextTertiary)
             }
         }
     }
@@ -502,17 +546,38 @@ private fun InsightCard(
 
 @Composable
 private fun MessageCard(message: DwsMessage) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    MindFlowCard(contentPadding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${message.conversationName.ifBlank { message.conversationId }} · " +
                     (message.senderName ?: "未知发送者"),
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 12.sp,
+                color = MindFlowTextTertiary,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
             )
-            Text(message.content.ifBlank { "[${message.messageType}]" })
             Text(
-                "${formatTime(message.sentAt)} · ${message.contentStatus}",
-                style = MaterialTheme.typography.labelSmall,
+                formatTime(message.sentAt),
+                fontSize = 12.sp,
+                color = MindFlowTextTertiary,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            message.content.ifBlank { "[${message.messageType}]" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MindFlowText,
+        )
+        if (message.contentStatus.isNotBlank() && message.contentStatus != "normal") {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                when (message.contentStatus) {
+                    "encrypted" -> "加密消息，暂无法读取正文"
+                    "unsupported" -> "暂不支持的消息类型"
+                    else -> message.contentStatus
+                },
+                fontSize = 12.sp,
+                color = MindFlowTextTertiary,
             )
         }
     }
