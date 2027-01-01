@@ -234,10 +234,11 @@ fun DevicesScreen(viewModel: MindFlowViewModel) {
             MindFlowCard {
                 SectionTitle("安全审计", "只读记录，保留认证、授权与高风险操作拦截。")
                 Spacer(Modifier.height(6.dp))
-                AuditLine("Worker 设备认证通过", "worker-win-01 · 证书指纹匹配", MindFlowGreen)
-                AuditLine("金融通知端侧脱敏", "EVT-769 金额与订单号已替换为占位符", MindFlowCyan)
-                AuditLine("高风险操作已被拦截", "MF-2041 尝试 git push 被策略拒绝", MindFlowAmber)
-                AuditLine("用户删除一条过期记忆", "M-009 原负责人信息已失效并删除", MindFlowTextTertiary)
+                Text(
+                    "暂无审计记录。设备认证、授权变更与高风险操作拦截发生后，会如实记录在这里。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MindFlowTextTertiary,
+                )
             }
         }
 

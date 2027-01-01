@@ -278,7 +278,7 @@ private fun DeliveryContent(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "${task.reviewer ?: "林深"} 于 ${formatDateTime(task.updatedAt)} 审核通过，默认未提交、未推送。",
+                    "${task.reviewer ?: "你"} 于 ${formatDateTime(task.updatedAt)} 审核通过，默认未提交、未推送。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MindFlowTextSecondary,
                 )

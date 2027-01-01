@@ -41,12 +41,20 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,10 +111,14 @@ import com.mindflow.app.ui.screens.ProjectsScreen
 import com.mindflow.app.ui.screens.SettingsScreen
 import com.mindflow.app.ui.screens.TaskDetailScreen
 import com.mindflow.app.ui.screens.TasksScreen
+import com.mindflow.app.ui.screens.AgentCenterScreen
 import com.mindflow.app.ui.screens.WelcomeScreen
+import com.mindflow.app.ui.screens.WorkbenchScreen
 import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
+import com.mindflow.app.ui.theme.GlassFill
+import com.mindflow.app.ui.theme.GlassFillSoft
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowMint
@@ -120,6 +132,8 @@ object Routes {
     const val MESSAGES = "messages"
     const val TASKS = "tasks"
     const val PROFILE = "profile"
+    const val WORKBENCH = "workbench"
+    const val AGENT = "agent"
 
     const val TASK_DETAIL = "task/{taskId}"
     const val PROJECTS = "projects"
@@ -163,11 +177,14 @@ private data class DrawerEntry(
 private val drawerGroups = listOf(
     "工作区" to listOf(
         DrawerEntry(Routes.ASSISTANT, "AI 助手", Icons.Outlined.AutoAwesome),
-        DrawerEntry(Routes.TASKS, "待办", Icons.Outlined.Assignment),
-        DrawerEntry(Routes.PROJECTS, "项目管理", Icons.Outlined.Folder),
+        DrawerEntry(Routes.MESSAGES, "消息", Icons.Outlined.ChatBubbleOutline),
+        DrawerEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
+        DrawerEntry(Routes.PROJECTS, "项目", Icons.Outlined.Folder),
+        DrawerEntry(Routes.WORKBENCH, "工作台", Icons.Outlined.Dashboard),
     ),
     "运行与连接" to listOf(
-        DrawerEntry(Routes.APPROVALS, "待你决定", Icons.Outlined.VerifiedUser),
+        DrawerEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
+        DrawerEntry(Routes.AGENT, "Agent 中心", Icons.Outlined.SmartToy),
         DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
     ),
@@ -213,6 +230,11 @@ private fun MindFlowContent() {
     }
 
     val user = (session as SessionState.LoggedIn).user
+    val allTasks by viewModel.tasks.collectAsStateWithLifecycle()
+    val pendingDecisionCount = allTasks.count {
+        it.status == com.mindflow.app.data.model.TaskStatus.WAITING_CONFIRMATION ||
+            it.status == com.mindflow.app.data.model.TaskStatus.WAITING_REVIEW
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route ?: Routes.ASSISTANT
     val drawerProgress = remember { Animatable(0f) }
@@ -295,6 +317,15 @@ private fun MindFlowContent() {
         ) {
         Scaffold(
             containerColor = Color.Transparent,
+            bottomBar = {
+                if (route in BOTTOM_ROUTES) {
+                    MindFlowBottomBar(
+                        route = route,
+                        pendingDecisionCount = pendingDecisionCount,
+                        onNavigate = navigate,
+                    )
+                }
+            },
             topBar = {
                 MindFlowTopBar(
                     title = titleFor(route),
@@ -323,6 +354,8 @@ private fun MindFlowContent() {
                 composable(Routes.PROFILE) {
                     ProfileScreen(viewModel = viewModel, onNavigate = pushNavigate)
                 }
+                composable(Routes.WORKBENCH) { WorkbenchScreen(viewModel = viewModel) }
+                composable(Routes.AGENT) { AgentCenterScreen(viewModel = viewModel) }
                 composable(Routes.TASK_DETAIL) { entry ->
                     TaskDetailScreen(
                         taskId = entry.arguments?.getString("taskId").orEmpty(),
@@ -525,7 +558,7 @@ private fun DrawerContent(
                                 },
                             )
                             .clickable { onNavigate(entry.route) }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -575,7 +608,7 @@ private fun DrawerContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).background(MindFlowGreen, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text("3 台设备已同步", color = MindFlowTextTertiary, fontSize = 10.sp)
+                    Text("设备与连接", color = MindFlowTextTertiary, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -617,18 +650,24 @@ private fun MindFlowTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Transparent)
+            .background(GlassFillSoft)
             .statusBarsPadding()
             .height(56.dp)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = if (showBack) onBack else onMenu) {
-            Icon(
-                if (showBack) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.Menu,
-                contentDescription = if (showBack) "返回" else "打开菜单",
-                tint = MindFlowTextSecondary,
-            )
+        // v3 验收清单 #3：已有底部导航，顶栏不再放汉堡菜单（低频入口在「我的」里）；
+        // 仅二级页面显示返回键。onMenu 保留参数兼容调用方。
+        if (showBack) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "返回",
+                    tint = MindFlowTextSecondary,
+                )
+            }
+        } else {
+            Spacer(Modifier.width(16.dp))
         }
         if (showBack) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -649,7 +688,7 @@ private fun MindFlowTopBar(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "MindFlow · 个人 AI 助手",
+                    "批准前不执行 · 执行完你审核",
                     style = MaterialTheme.typography.labelSmall,
                     color = MindFlowTextTertiary,
                 )
@@ -672,6 +711,64 @@ private fun MindFlowTopBar(
                 Text(initial, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
             Spacer(Modifier.width(6.dp))
+        }
+    }
+}
+
+private val BOTTOM_ROUTES = setOf(
+    Routes.ASSISTANT,
+    Routes.MESSAGES,
+    Routes.TASKS,
+    Routes.APPROVALS,
+    Routes.PROFILE,
+    Routes.PROJECTS,
+    Routes.WORKBENCH,
+    Routes.AGENT,
+)
+
+private data class BottomEntry(val route: String, val label: String, val icon: ImageVector)
+
+private val bottomEntries = listOf(
+    BottomEntry(Routes.ASSISTANT, "助手", Icons.Outlined.AutoAwesome),
+    BottomEntry(Routes.MESSAGES, "消息", Icons.Outlined.ChatBubbleOutline),
+    BottomEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
+    BottomEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
+    BottomEntry(Routes.PROFILE, "我的", Icons.Outlined.Person),
+)
+
+@Composable
+private fun MindFlowBottomBar(
+    route: String,
+    pendingDecisionCount: Int,
+    onNavigate: (String) -> Unit,
+) {
+    NavigationBar(
+        containerColor = GlassFill, // v3 毛玻璃底栏，透出环境光
+        tonalElevation = 0.dp,
+    ) {
+        bottomEntries.forEach { entry ->
+            val selected = route == entry.route
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onNavigate(entry.route) },
+                icon = {
+                    if (entry.route == Routes.APPROVALS && pendingDecisionCount > 0) {
+                        BadgedBox(badge = { Badge { Text("$pendingDecisionCount") } }) {
+                            Icon(entry.icon, contentDescription = entry.label)
+                        }
+                    } else {
+                        Icon(entry.icon, contentDescription = entry.label)
+                    }
+                },
+                label = { Text(entry.label, fontSize = 11.sp) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MindFlowMint,
+                    selectedTextColor = MindFlowMint,
+                    indicatorColor = MindFlowMint.copy(alpha = 0.12f),
+                    unselectedIconColor = MindFlowTextTertiary,
+                    unselectedTextColor = MindFlowTextTertiary,
+                ),
+            )
         }
     }
 }
@@ -699,14 +796,16 @@ private fun SessionLoading() {
 private fun titleFor(route: String): String = when (route) {
     Routes.ASSISTANT -> "MindFlow"
     Routes.MESSAGES -> "消息"
-    Routes.TASKS -> "待办"
-    Routes.PROFILE -> "账号管理"
+    Routes.TASKS -> "任务"
+    Routes.PROFILE -> "我的"
+    Routes.WORKBENCH -> "工作台"
+    Routes.AGENT -> "Agent 中心"
     Routes.TASK_DETAIL -> "待办详情"
     Routes.PROJECTS -> "项目管理"
     Routes.PROJECT_DETAIL -> "项目详情"
     Routes.CONNECTIONS -> "连接管理"
     Routes.DWS -> "钉钉消息采集"
-    Routes.APPROVALS -> "待你决定"
+    Routes.APPROVALS -> "审批"
     Routes.EXECUTION -> "执行跟踪"
     Routes.DELIVERY -> "结果审核"
     Routes.SETTINGS -> "设置"

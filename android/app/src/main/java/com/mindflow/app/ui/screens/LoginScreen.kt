@@ -297,7 +297,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                 if (!errorText.isNullOrBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        errorText,
+                        com.mindflow.app.ui.components.friendlyError(errorText),
                         color = MindFlowRed,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,

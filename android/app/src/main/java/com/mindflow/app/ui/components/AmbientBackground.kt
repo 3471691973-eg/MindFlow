@@ -9,32 +9,18 @@ import androidx.compose.ui.graphics.Color
 import com.mindflow.app.ui.theme.MindFlowBg
 
 /**
- * 全局环境光背景：灰底 + 很淡的薄荷/蜜桃/浅蓝光斑。
- * 液态玻璃需要背景有颜色变化才能"折射"出来，所有页面共用同一层。
+ * v4 背景大简化（总裁意见：太复杂、花哨）：纯净浅灰底，
+ * 只有一处极淡的单色纵向渐变（近白 → 浅灰），无多色光晕。
+ * 玻璃感只留在卡片与底栏的半透明 + 细描边上。
  */
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        drawRect(MindFlowBg)
         drawRect(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF8FE7DB).copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(size.width * 0.92f, 0f),
-                radius = size.width * 1.0f,
-            ),
-        )
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFFBBD8F5).copy(alpha = 0.45f), Color.Transparent),
-                center = Offset(size.width * 0.02f, size.height * 0.74f),
-                radius = size.width * 0.90f,
-            ),
-        )
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFFBFEFE7).copy(alpha = 0.42f), Color.Transparent),
-                center = Offset(size.width * 0.55f, size.height * 1.0f),
-                radius = size.width * 0.95f,
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFFFAFAFB), MindFlowBg),
+                startY = 0f,
+                endY = size.height * 0.45f,
             ),
         )
     }

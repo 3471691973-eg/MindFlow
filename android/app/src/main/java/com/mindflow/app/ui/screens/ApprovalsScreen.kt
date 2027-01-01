@@ -52,6 +52,13 @@ import com.mindflow.app.util.timeAgo
 
 private enum class ApprovalMode { APPROVE, REJECT }
 
+// v4：审批页同样有醒目 Tab 筛选
+private enum class ApprovalTab(val label: String) {
+    APPROVE("待批准"),
+    REVIEW("待审核"),
+    DONE("已处理"),
+}
+
 @Composable
 fun ApprovalsScreen(
     viewModel: MindFlowViewModel,
@@ -60,6 +67,8 @@ fun ApprovalsScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val approvals = tasks.filter { it.status == TaskStatus.WAITING_CONFIRMATION }
     val reviews = tasks.filter { it.status == TaskStatus.WAITING_REVIEW }
+    val handled = tasks.filter { it.status in DONE_STATUSES }
+    var tab by remember { mutableStateOf(ApprovalTab.APPROVE) }
 
     var dialogTask by remember { mutableStateOf<Task?>(null) }
     var mode by remember { mutableStateOf(ApprovalMode.APPROVE) }
@@ -70,27 +79,42 @@ fun ApprovalsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            MindFlowCard {
+            Column {
+                Text("等你拍板", fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MindFlowText)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${approvals.size} 个方案等你批准 · ${reviews.size} 个结果等你审核。批准前 AI 不会执行，执行完也要你审核才算数。",
+                    fontSize = 13.sp,
+                    color = MindFlowTextSecondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                FlowSteps(current = 2)
+                Spacer(Modifier.height(16.dp))
+                // 醒目分段 Tab + 数量角标
+                SegmentedTabs(
+                    labels = ApprovalTab.entries.map { it.label },
+                    counts = listOf(approvals.size, reviews.size, handled.size),
+                    selectedIndex = tab.ordinal,
+                    onSelect = { tab = ApprovalTab.entries[it] },
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Outlined.Shield,
                         contentDescription = null,
                         tint = MindFlowGreen,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(15.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text("默认安全边界", style = MaterialTheme.typography.titleMedium, color = MindFlowText)
-                        Text(
-                            "不自动提交、推送、合并、部署或迁移数据；需要时单独二次确认。",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MindFlowTextTertiary,
-                        )
-                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "默认不自动提交、推送、合并或部署，需要时单独二次确认。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MindFlowTextTertiary,
+                    )
                 }
             }
         }
-
+        if (tab == ApprovalTab.APPROVE) {
         item {
             SectionTitle(
                 "待你授权 · ${approvals.size}",
@@ -102,7 +126,7 @@ fun ApprovalsScreen(
             item { EmptyHint("没有待授权的任务") }
         }
 
-        items(approvals, key = { it.id }) { task ->
+        items(approvals, key = { it.id }, contentType = { "approval" }) { task ->
             ApprovalCard(
                 task = task,
                 onOpen = { onOpenTask(task.id) },
@@ -118,8 +142,9 @@ fun ApprovalsScreen(
             )
         }
 
+        }
+        if (tab == ApprovalTab.REVIEW) {
         item {
-            Spacer(Modifier.height(4.dp))
             SectionTitle(
                 "待你审核 · ${reviews.size}",
                 "测试通过只是验证证据，最终需要你确认差异与业务正确性。",
@@ -130,12 +155,28 @@ fun ApprovalsScreen(
             item { EmptyHint("没有待审核的结果") }
         }
 
-        items(reviews, key = { it.id }) { task ->
+        items(reviews, key = { it.id }, contentType = { "review" }) { task ->
             ReviewCard(
                 task = task,
                 onOpen = { onOpenTask(task.id) },
                 onQuickApprove = { viewModel.reviewTask(task.id, accept = true) },
             )
+        }
+
+        }
+        if (tab == ApprovalTab.DONE) {
+            item {
+                SectionTitle(
+                    "已处理 · ${handled.size}",
+                    "已交付、失败或取消的任务，点开可回看记录。",
+                )
+            }
+            if (handled.isEmpty()) {
+                item { EmptyHint("还没有已处理的任务") }
+            }
+            items(handled, key = { it.id }, contentType = { "handled" }) { task ->
+                TaskListItem(task = task, onClick = { onOpenTask(task.id) })
+            }
         }
 
         item { Spacer(Modifier.height(12.dp)) }
@@ -221,6 +262,16 @@ private fun ApprovalCard(
     val confirmed = task.impacts.count { it.relation == com.mindflow.app.data.model.ImpactRelation.CONFIRMED }
     val grantedLabels = task.permissions.filter { it.granted }.take(4).joinToString("、") { it.label }
     MindFlowCard(onClick = onOpen) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SourceChip(task.source)
+            RiskChip(task.risk)
+            Spacer(Modifier.weight(1f))
+            Text(timeAgo(task.updatedAt), style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+        }
+        Spacer(Modifier.height(10.dp))
         Text(task.title, style = MaterialTheme.typography.titleMedium, color = MindFlowText)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -229,9 +280,25 @@ private fun ApprovalCard(
             color = MindFlowTextTertiary,
             maxLines = 2,
         )
+        if (task.plan.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("方案步骤", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+            Spacer(Modifier.height(4.dp))
+            task.plan.take(3).forEachIndexed { index, step ->
+                Text(
+                    "${index + 1}. ${step.title}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MindFlowTextSecondary,
+                    maxLines = 1,
+                )
+            }
+            if (task.plan.size > 3) {
+                Text("…共 ${task.plan.size} 步，点开看全部", style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Text(
-            "计划 ${task.plan.size} 步 · 影响 ${task.impacts.size} 项 · $confirmed 项有证据",
+            "影响 ${task.impacts.size} 项 · $confirmed 项有证据",
             style = MaterialTheme.typography.labelSmall,
             color = MindFlowTextTertiary,
         )
@@ -248,14 +315,14 @@ private fun ApprovalCard(
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Button(
                 onClick = onApprove,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
                     contentColor = Color.White,
                 ),
-            ) { Text("审核并授权", fontSize = 12.sp) }
+            ) { Text("批准方案", fontSize = 14.sp) }
             GlassOutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
-                Text("拒绝", fontSize = 12.sp)
+                Text("打回", fontSize = 14.sp)
             }
         }
     }
@@ -294,7 +361,7 @@ private fun ReviewCard(
             }
             Button(
                 onClick = onQuickApprove,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
                     contentColor = Color.White,

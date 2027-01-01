@@ -76,29 +76,10 @@ fun MindFlowCard(
     contentPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-    val border = BorderStroke(
-        1.2.dp,
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.98f),
-                Color(0xFFB4C2BF).copy(alpha = 0.75f),
-                Color(0xFF869A95).copy(alpha = 0.85f),
-            ),
-        ),
-    )
-    val shape = RoundedCornerShape(22.dp)
-    // 全透明玻璃卡片 + 淡渐变
-    val glassBackground = Brush.linearGradient(
-        listOf(
-            MindFlowMint.copy(alpha = 0.10f),
-            Color.White.copy(alpha = 0.04f),
-            MindFlowAccent.copy(alpha = 0.06f),
-        ),
-    )
-    val glassSheen = Brush.verticalGradient(
-        listOf(Color.Transparent, Color.Transparent),
-    )
+    // v4 克制玻璃：近白半透明填充 + 浅灰细描边，无投影，干净留白
+    val colors = CardDefaults.cardColors(containerColor = GlassFill)
+    val border = BorderStroke(1.dp, GlassBorder)
+    val shape = RoundedCornerShape(20.dp)
     if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val pressed by interactionSource.collectIsPressedAsState()
@@ -119,21 +100,10 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(
-                Modifier
-                    .background(glassBackground)
-                    .background(glassSheen)
-                    .drawBehind {
-                        drawRect(
-                            Brush.radialGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                                center = Offset(size.width * 0.15f, 0f),
-                                radius = size.width * 0.90f,
-                            ),
-                        )
-                    }
-                    .padding(contentPadding),
+                Modifier.padding(contentPadding),
                 content = content,
             )
         }
@@ -143,21 +113,10 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
             Column(
-                Modifier
-                    .background(glassBackground)
-                    .background(glassSheen)
-                    .drawBehind {
-                        drawRect(
-                            Brush.radialGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                                center = Offset(size.width * 0.15f, 0f),
-                                radius = size.width * 0.90f,
-                            ),
-                        )
-                    }
-                    .padding(contentPadding),
+                Modifier.padding(contentPadding),
                 content = content,
             )
         }
@@ -177,12 +136,12 @@ fun GlassOutlinedButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, Color(0xFF93A6A1).copy(alpha = 0.65f)),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White.copy(alpha = 0.55f),
+            containerColor = GlassFill,
             contentColor = MindFlowText,
             disabledContainerColor = Color.White.copy(alpha = 0.25f),
             disabledContentColor = MindFlowTextTertiary,
@@ -195,7 +154,7 @@ fun GlassOutlinedButton(
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MindFlowMint,
     unfocusedBorderColor = MindFlowMint.copy(alpha = 0.40f),
-    focusedContainerColor = Color.White.copy(alpha = 0.95f),
+    focusedContainerColor = Color.White.copy(alpha = 0.85f),
     unfocusedContainerColor = MindFlowSurface.copy(alpha = 0.75f),
     cursorColor = MindFlowMint,
     focusedTextColor = MindFlowText,
@@ -214,7 +173,7 @@ fun Chip(
         modifier = modifier
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
             .border(1.dp, color.copy(alpha = 0.26f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(
             text = text,
@@ -237,9 +196,10 @@ fun MintFilterChip(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) MindFlowMint else Color.White.copy(alpha = 0.55f))
+            .background(if (selected) MindFlowMint else GlassFillSoft)
+            .border(1.dp, if (selected) MindFlowMint else GlassBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
     ) {
         Text(
             text = text,
@@ -293,7 +253,9 @@ fun SectionTitle(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold,
                 color = MindFlowText,
             )
             if (subtitle != null) {
@@ -320,8 +282,8 @@ fun StatTile(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MindFlowSurface),
-        border = BorderStroke(1.dp, MindFlowLine),
+        colors = CardDefaults.cardColors(containerColor = GlassFillSoft),
+        border = BorderStroke(1.dp, GlassBorder),
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -351,60 +313,157 @@ fun TaskListItem(
     task: Task,
     onClick: () -> Unit,
 ) {
-    MindFlowCard(onClick = onClick, contentPadding = 22.dp) {
-        Text(
-            task.title,
-            fontSize = 19.sp,
-            lineHeight = 27.sp,
-            fontWeight = FontWeight.Bold,
-            color = MindFlowText,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            task.summary,
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-            color = MindFlowTextTertiary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (task.status == TaskStatus.RUNNING && task.execution != null) {
-            Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(
-                progress = { task.execution.progress / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp),
-                color = MindFlowCyan,
-                trackColor = MindFlowLine,
-            )
-        }
-        Spacer(Modifier.height(14.dp))
+    // v4 紧凑任务行：任务很多时一屏多看几条。状态色点 + 标题一行 + 元信息一行，
+    // 来源/风险降为小字文本，品牌色只点在状态点和下一步上。
+    MindFlowCard(onClick = onClick, contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusChip(task.status)
-            if (task.project.isNotBlank()) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    task.project,
-                    fontSize = 12.sp,
-                    color = MindFlowTextTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .background(statusColor(task.status), RoundedCornerShape(999.dp)),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                task.title,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MindFlowText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(Modifier.width(8.dp))
             Text(
-                timeAgo(task.updatedAt),
+                task.status.label,
+                fontSize = 12.sp,
+                color = statusColor(task.status),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(18.dp))
+            Text(
+                listOf(
+                    task.source.label,
+                    task.project,
+                    if (task.priority != Priority.P2) task.priority.label else "",
+                    task.risk.label,
+                )
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
                 fontSize = 12.sp,
                 color = MindFlowTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(timeAgo(task.updatedAt), fontSize = 12.sp, color = MindFlowTextTertiary)
+        }
+        if (task.status == TaskStatus.RUNNING && task.execution != null) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(18.dp))
+                LinearProgressIndicator(
+                    progress = { task.execution.progress / 100f },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(3.dp),
+                    color = MindFlowMint,
+                    trackColor = MindFlowLineSoft,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("${task.execution.progress}%", fontSize = 11.sp, color = MindFlowTextTertiary)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(18.dp))
+            Text(
+                nextStepText(task.status),
+                fontSize = 12.sp,
+                color = MindFlowMint,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
+}
+
+/**
+ * v4 醒目分段 Tab 筛选：浅灰轨道 + 纯白选中块 + 数量角标，
+ * 苹果式 segmented control。等宽铺满一行，不藏、不小，触控高 44dp。
+ */
+@Composable
+fun SegmentedTabs(
+    labels: List<String>,
+    counts: List<Int>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(SegmentTrack, RoundedCornerShape(14.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        labels.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (selected) SegmentSelected else Color.Transparent)
+                    .border(
+                        1.dp,
+                        if (selected) MindFlowLineSoft else Color.Transparent,
+                        RoundedCornerShape(11.dp),
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        label,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) MindFlowText else MindFlowTextSecondary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        counts.getOrElse(index) { 0 }.let { if (it > 99) "99+" else "$it" },
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        color = if (selected) MindFlowMint else MindFlowTextTertiary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 用户视角：这件事下一步等谁做什么，一眼看清。 */
+fun nextStepText(status: TaskStatus): String = when (status) {
+    TaskStatus.RECEIVED -> "下一步：AI 理解中"
+    TaskStatus.UNDERSTANDING -> "下一步：AI 出方案"
+    TaskStatus.WAITING_CONFIRMATION -> "下一步：等你批准方案"
+    TaskStatus.READY -> "下一步：等待执行"
+    TaskStatus.RUNNING -> "下一步：执行中"
+    TaskStatus.VERIFYING -> "下一步：验证结果"
+    TaskStatus.WAITING_REVIEW -> "下一步：等你审核"
+    TaskStatus.DELIVERED -> "已交付"
+    TaskStatus.FAILED -> "下一步：查看失败原因"
+    TaskStatus.CANCELLED -> "已取消"
+    TaskStatus.ARCHIVED -> "已归档"
 }
 
 @Composable
@@ -502,7 +561,7 @@ fun LogPane(
             .verticalScroll(scroll),
     ) {
         Text(
-            text = if (live) "● LIVE · worker-win-01" else "worker-win-01 · 执行日志",
+            text = if (live) "● LIVE · 执行设备" else "执行设备 · 执行日志",
             color = if (live) Color(0xFF6EE7D8) else Color(0xFF8FA6B8),
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
@@ -544,13 +603,98 @@ fun LogPane(
 
 @Composable
 fun EmptyHint(text: String, modifier: Modifier = Modifier) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 26.dp),
-        contentAlignment = Alignment.Center,
+            .background(Color.White, RoundedCornerShape(20.dp))
+            .border(1.dp, MindFlowLineSoft, RoundedCornerShape(20.dp))
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text("暂时没有内容", color = MindFlowText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
         Text(text, color = MindFlowTextTertiary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** 把原始报错翻译成人话，绝不把堆栈/状态码直接弹给用户。 */
+fun friendlyError(raw: String?): String {
+    val text = raw.orEmpty()
+    return when {
+        text.isBlank() -> "出了点小问题，请稍后再试。"
+        "401" in text || "unauthorized" in text.lowercase() -> "登录状态已过期，请重新登录。"
+        "403" in text || "forbidden" in text.lowercase() -> "没有权限完成这个操作，如需开通请联系管理员。"
+        "404" in text -> "没找到你要的内容，可能已被删除或移动。"
+        "timeout" in text.lowercase() || "timed out" in text.lowercase() -> "网络有点慢，请求超时了，请重试。"
+        "network" in text.lowercase() || "connect" in text.lowercase() -> "连不上服务器，请检查网络后重试。"
+        "500" in text || "502" in text || "503" in text -> "服务器暂时忙不过来，请稍后再试。"
+        else -> "操作没成功，请稍后再试；如果一直失败，可以把情况告诉管理员。"
+    }
+}
+
+@Composable
+fun FriendlyErrorBar(raw: String?, modifier: Modifier = Modifier) {
+    if (raw.isNullOrBlank()) return
+    Text(
+        friendlyError(raw),
+        color = MindFlowRed,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MindFlowRed.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    )
+}
+
+/** 全流程闭环进度：消息→方案→批准→执行→审核→推送，current 为当前步下标。 */
+@Composable
+fun FlowSteps(current: Int, modifier: Modifier = Modifier) {
+    // v3 修复验收清单 #1：等宽列 + 连接线 + 内边距，圆点/文字不再被卡片边框切掉
+    val steps = listOf("消息", "方案", "批准", "执行", "审核", "推送")
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        steps.forEachIndexed { index, label ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(14.dp)) {
+                    if (index > 0) {
+                        Box(
+                            Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f).height(2.dp)
+                                .background(if (index <= current) MindFlowMint else MindFlowLine),
+                        )
+                    }
+                    if (index < steps.lastIndex) {
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.5f).height(2.dp)
+                                .background(if (index < current) MindFlowMint else MindFlowLine),
+                        )
+                    }
+                    Box(
+                        Modifier.size(if (index == current) 12.dp else 10.dp).background(
+                            when {
+                                index < current -> MindFlowMint
+                                index == current -> MindFlowAccent
+                                else -> MindFlowLine
+                            },
+                            androidx.compose.foundation.shape.CircleShape,
+                        ).border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    label,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    color = if (index == current) MindFlowText else MindFlowTextSecondary,
+                    fontWeight = if (index == current) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
     }
 }
 

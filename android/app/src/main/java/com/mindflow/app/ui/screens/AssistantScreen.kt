@@ -81,11 +81,15 @@ import com.mindflow.app.data.model.MemoryStatus
 import com.mindflow.app.data.model.SessionState
 import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
+import com.mindflow.app.ui.Routes
+import com.mindflow.app.ui.components.FriendlyErrorBar
 import com.mindflow.app.ui.components.OrbAvatar
 import com.mindflow.app.ui.components.AmbientBackground
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.components.StatusChip
+import com.mindflow.app.ui.theme.GlassBorder
+import com.mindflow.app.ui.theme.GlassFill
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowInk
@@ -221,7 +225,7 @@ fun AssistantScreen(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
                         shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.White,
+                        containerColor = Color.White.copy(alpha = 0.92f),
                         tonalElevation = 0.dp,
                         shadowElevation = 10.dp,
                         border = BorderStroke(1.dp, Color(0xFFD9E5E1)),
@@ -258,6 +262,43 @@ fun AssistantScreen(
             }
         }
 
+        // 今日待处理：打开先看到等你拍板的事，待批准最醒目
+        val waitingApproval = scopedTasks.count { it.status == TaskStatus.WAITING_CONFIRMATION }
+        val waitingReview = scopedTasks.count { it.status == TaskStatus.WAITING_REVIEW }
+        val running = scopedTasks.count { it.status == TaskStatus.RUNNING }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 4.dp)
+                .background(GlassFill, RoundedCornerShape(20.dp))
+                .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+                .clickable { onNavigate(Routes.APPROVALS) }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("今日待处理", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MindFlowText)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    when {
+                        waitingApproval > 0 -> "$waitingApproval 个方案等你批准 · $waitingReview 个结果等你审核"
+                        waitingReview > 0 -> "$waitingReview 个结果等你审核 · $running 个执行中"
+                        running > 0 -> "$running 个任务执行中，暂时不用你拍板"
+                        else -> "暂时没有等你决定的事"
+                    },
+                    fontSize = 13.sp,
+                    color = if (waitingApproval > 0) MindFlowMint else MindFlowTextSecondary,
+                    fontWeight = if (waitingApproval > 0) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = "去审批",
+                tint = MindFlowTextTertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -279,17 +320,7 @@ fun AssistantScreen(
             }
 
             chatError?.takeIf { it.isNotBlank() }?.let { error ->
-                item {
-                    Text(
-                        error,
-                        color = MindFlowRed,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MindFlowRed.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    )
-                }
+                item { FriendlyErrorBar(error) }
             }
 
             if (!chatBusy && displayMessages.none { it.fromUser }) {
@@ -533,7 +564,7 @@ private val QUICK_ACTIONS = listOf(
     QuickAction("总结今天的消息", "把今天的消息合并成摘要", Icons.Outlined.Description),
     QuickAction("提取今天的任务", "从消息里找出待确认任务", Icons.Outlined.Assignment),
     QuickAction("查看项目记忆", "看看项目记住了什么", Icons.Outlined.Memory),
-    QuickAction("继续处理退款", "回到 MF-2041 上下文", Icons.Outlined.ChevronRight),
+    QuickAction("看看待我决定的事", "待批准与待审核一目了然", Icons.Outlined.ChevronRight),
 )
 
 @Composable
@@ -603,14 +634,14 @@ private fun QuickActionCard(
         Text(
             action.title,
             color = MindFlowText,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
         )
         Text(
             action.subtitle,
             color = MindFlowTextTertiary,
-            fontSize = 9.sp,
-            lineHeight = 12.sp,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
         )
     }
 }
