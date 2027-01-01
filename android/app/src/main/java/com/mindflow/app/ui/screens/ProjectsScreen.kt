@@ -67,18 +67,21 @@ fun ProjectsScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "共 ${projects.size} 个项目",
-                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text("项目", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MindFlowText)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "共 ${projects.size} 个项目 · ${tasks.count { it.status == com.mindflow.app.data.model.TaskStatus.WAITING_CONFIRMATION }} 个方案等你批准",
+                        fontSize = 13.sp,
+                        color = MindFlowTextSecondary,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(MindFlowMint, RoundedCornerShape(50))
                         .clickable { showCreate = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -192,7 +195,7 @@ private fun ProjectCard(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "$messageCount 条消息 · $taskCount 个待办 · $memoryCount 条记忆",
+            "$messageCount 条消息 · $taskCount 个任务 · $memoryCount 条记忆",
             fontSize = 12.sp,
             color = MindFlowTextTertiary,
         )

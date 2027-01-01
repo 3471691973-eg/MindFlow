@@ -145,11 +145,11 @@ fun ProfileScreen(
 
         item {
             MindFlowCard {
-                MenuRow(Icons.Outlined.Link, "登录设备管理", "3 台设备已同步") {
+                MenuRow(Icons.Outlined.Link, "登录设备管理", "查看已登录设备") {
                     onNavigate(Routes.CONNECTIONS)
                 }
                 MenuDivider()
-                MenuRow(Icons.Outlined.VerifiedUser, "授权管理", "1 个已授权应用") {
+                MenuRow(Icons.Outlined.VerifiedUser, "授权管理", "查看已授权应用") {
                     onNavigate(Routes.PRIVACY)
                 }
             }

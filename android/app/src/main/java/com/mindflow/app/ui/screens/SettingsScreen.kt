@@ -95,12 +95,12 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
                             .background(MindFlowMint, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("林", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("我", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("林深", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
-                        Text("个人版 · Aurora 项目", fontSize = 10.sp, color = MindFlowTextTertiary)
+                        Text("我的账号", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版", fontSize = 10.sp, color = MindFlowTextTertiary)
                     }
                     Text("管理", fontSize = 11.sp, color = MindFlowTextSecondary)
                     Icon(
