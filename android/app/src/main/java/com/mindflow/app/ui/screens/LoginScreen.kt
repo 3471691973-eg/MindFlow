@@ -374,7 +374,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
             Text(
                 "密码只发送到 MindFlow 后端；令牌使用 Android Keystore 加密保存在本机。",
                 color = MindFlowTextTertiary,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
                 textAlign = TextAlign.Center,
             )

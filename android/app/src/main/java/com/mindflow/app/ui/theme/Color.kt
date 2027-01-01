@@ -9,8 +9,8 @@ val MindFlowSurfaceHigh = Color(0xFFECECF0)
 val MindFlowLine = Color(0xFFD2D2D7)
 val MindFlowLineSoft = Color(0xFFE8E8ED)
 val MindFlowText = Color(0xFF1D1D1F)
-val MindFlowTextSecondary = Color(0xFF5A5A60) // v6: 玻璃底上加深二级文字
-val MindFlowTextTertiary = Color(0xFF5F5F66) // v3: 加深小灰字对比度（验收清单 #6）
+val MindFlowTextSecondary = Color(0xFF4A4A52) // v6: 玻璃底上加深二级文字
+val MindFlowTextTertiary = Color(0xFF4F4F57) // v3: 加深小灰字对比度（验收清单 #6）
 
 // v5 液态玻璃 token：半透明填充透出薄荷渐变底 + 白色高光描边 + 柔投影
 val GlassFill = Color(0xD6FFFFFF)        // v6: 84% 白，深墨字对比度优先        // 卡片填充 ~78% 白，透出底色

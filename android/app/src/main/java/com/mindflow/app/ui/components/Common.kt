@@ -606,8 +606,8 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(20.dp))
-            .border(1.dp, MindFlowLineSoft, RoundedCornerShape(20.dp))
+            .background(GlassFill, RoundedCornerShape(20.dp))
+            .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
             .padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
