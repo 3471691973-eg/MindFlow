@@ -106,7 +106,7 @@ fun ProfileScreen(
                 ) {
                     Box(
                         Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .background(MindFlowSurfaceHigh, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -240,7 +240,7 @@ private fun MenuRow(
     ) {
         Box(
             Modifier
-                .size(36.dp)
+                .size(40.dp)
                 .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {

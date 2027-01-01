@@ -452,7 +452,7 @@ private fun ChatBubble(
                     },
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.65f), bubbleShape)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Text(
                 message.text,
@@ -615,7 +615,7 @@ private fun QuickActionCard(
             )
             .border(1.dp, Color.White.copy(alpha = 0.65f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(

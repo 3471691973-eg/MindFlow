@@ -252,7 +252,7 @@ private fun DeviceCard(device: DeviceInfo) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .background(
                         when (device.kind) {
                             DeviceKind.ANDROID -> MindFlowCyan.copy(alpha = 0.12f)

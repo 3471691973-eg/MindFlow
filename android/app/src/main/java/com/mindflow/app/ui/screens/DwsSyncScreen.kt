@@ -309,7 +309,7 @@ private fun StatusCard(
             Button(
                 onClick = onToggleRealtime,
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.height(38.dp),
+                modifier = Modifier.height(44.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (state.realtimeActive) MindFlowText else MindFlowMint,
@@ -523,7 +523,7 @@ private fun InsightCard(
             Button(
                 onClick = onConfirm,
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.height(44.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowMint,

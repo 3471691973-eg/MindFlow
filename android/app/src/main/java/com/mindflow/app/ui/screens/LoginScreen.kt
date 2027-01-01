@@ -304,7 +304,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MindFlowRed.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
 

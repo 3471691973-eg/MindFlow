@@ -123,7 +123,7 @@ fun TasksScreen(
                         .clip(RoundedCornerShape(50))
                         .background(MindFlowMint, RoundedCornerShape(50))
                         .clickable { showAddDialog = true }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -157,7 +157,7 @@ fun TasksScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(

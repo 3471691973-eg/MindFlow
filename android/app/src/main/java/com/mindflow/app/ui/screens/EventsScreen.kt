@@ -98,7 +98,7 @@ fun MessagesScreen(
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .background(MindFlowSurfaceHigh, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -240,7 +240,7 @@ private fun MessageCard(
                 Modifier
                     .fillMaxWidth()
                     .background(MindFlowBg, RoundedCornerShape(12.dp))
-                    .padding(11.dp),
+                    .padding(12.dp),
             ) {
                 Text(
                     event.raw ?: event.summary,

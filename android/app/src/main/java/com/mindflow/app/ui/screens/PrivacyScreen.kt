@@ -216,7 +216,7 @@ private fun PermissionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 9.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(icon)
@@ -241,7 +241,7 @@ private fun PermissionRow(
 private fun IconTile(icon: ImageVector) {
     Box(
         Modifier
-            .size(36.dp)
+            .size(40.dp)
             .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {

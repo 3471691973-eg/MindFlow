@@ -208,7 +208,7 @@ fun ProjectEditorSheet(
                         if (repoLinks.size > 1) {
                             IconButton(
                                 onClick = { repoLinks = repoLinks.filterIndexed { i, _ -> i != index } },
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(
                                     Icons.Outlined.Close,

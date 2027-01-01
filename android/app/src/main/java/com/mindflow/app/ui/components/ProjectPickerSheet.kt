@@ -197,7 +197,7 @@ fun ProjectPickerSheet(
                             if (checked) {
                                 IconButton(
                                     onClick = { primaryId = project.id },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(40.dp),
                                 ) {
                                     Icon(
                                         if (isPrimary) Icons.Outlined.Star else Icons.Outlined.StarBorder,
@@ -207,7 +207,7 @@ fun ProjectPickerSheet(
                                     )
                                 }
                             } else {
-                                Spacer(Modifier.size(36.dp))
+                                Spacer(Modifier.size(40.dp))
                             }
                         }
                     }
