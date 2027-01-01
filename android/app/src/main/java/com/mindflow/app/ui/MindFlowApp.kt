@@ -200,7 +200,7 @@ fun MindFlowApp() {
         AnimatedVisibility(
             visible = !splashDone,
             enter = EnterTransition.None,
-            exit = fadeOut(tween(durationMillis = 220)),
+            exit = fadeOut(tween(durationMillis = 200)),
         ) {
             FlowSplash(onFinished = { splashDone = true })
         }

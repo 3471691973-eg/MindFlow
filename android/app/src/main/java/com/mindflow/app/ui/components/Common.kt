@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -173,7 +175,7 @@ fun Chip(
         modifier = modifier
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
             .border(1.dp, color.copy(alpha = 0.26f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
             text = text,
@@ -199,7 +201,8 @@ fun MintFilterChip(
             .background(if (selected) MindFlowMint else GlassFillSoft)
             .border(1.dp, if (selected) MindFlowMint else GlassBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             text = text,
@@ -417,6 +420,7 @@ fun SegmentedTabs(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
+                    .semantics { this.selected = selected }
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (selected) SegmentSelected else Color.Transparent)
                     .border(
