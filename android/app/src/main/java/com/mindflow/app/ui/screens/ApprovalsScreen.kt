@@ -75,7 +75,7 @@ fun ApprovalsScreen(
     var note by remember { mutableStateOf("") }
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -315,13 +315,13 @@ private fun ApprovalCard(
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Button(
                 onClick = onApprove,
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1.4f).height(50.dp), // v6: 主决策按钮更宽更醒目
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowCyan,
                     contentColor = Color.White,
                 ),
             ) { Text("批准方案", fontSize = 14.sp) }
-            GlassOutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) {
+            GlassOutlinedButton(onClick = onReject, modifier = Modifier.weight(1f).height(50.dp)) {
                 Text("打回", fontSize = 14.sp)
             }
         }

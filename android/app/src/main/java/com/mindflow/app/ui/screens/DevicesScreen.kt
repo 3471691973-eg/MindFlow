@@ -89,7 +89,7 @@ fun DevicesScreen(viewModel: MindFlowViewModel) {
     )
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -302,7 +302,7 @@ private fun DeviceCard(device: DeviceInfo) {
         Spacer(Modifier.height(8.dp))
         device.metrics.forEach { metric ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(metric.label, color = MindFlowTextTertiary, fontSize = 9.sp, modifier = Modifier.width(64.dp))
+                Text(metric.label, color = MindFlowTextTertiary, fontSize = 11.sp, modifier = Modifier.width(64.dp))
                 LinearProgressIndicator(
                     progress = { metric.percent / 100f },
                     modifier = Modifier
@@ -316,7 +316,7 @@ private fun DeviceCard(device: DeviceInfo) {
                     trackColor = MindFlowLine,
                 )
                 Spacer(Modifier.width(7.dp))
-                Text(metric.value, color = MindFlowTextSecondary, fontSize = 9.sp)
+                Text(metric.value, color = MindFlowTextSecondary, fontSize = 11.sp)
             }
             Spacer(Modifier.height(4.dp))
         }

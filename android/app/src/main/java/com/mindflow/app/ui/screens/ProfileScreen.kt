@@ -85,7 +85,7 @@ fun ProfileScreen(
                         )
                         Text(
                             user?.let { "个人版 · @${it.username}" } ?: "个人版",
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             color = MindFlowTextTertiary,
                         )
                     }

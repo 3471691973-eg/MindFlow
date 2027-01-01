@@ -19,6 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
@@ -99,8 +105,8 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("我的账号", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
-                        Text("个人版", fontSize = 10.sp, color = MindFlowTextTertiary)
+                        Text("个人中心", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版", fontSize = 11.sp, color = MindFlowTextTertiary)
                     }
                     Text("管理", fontSize = 11.sp, color = MindFlowTextSecondary)
                     Icon(
@@ -130,10 +136,10 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
             }
         }
 
-        item { GroupLabel("连接与通知") }
+        item { GroupLabel("信息采集与连接") }
         item {
             MindFlowCard {
-                MenuRow(Icons.Outlined.Link, "连接管理", "通知授权、钉钉、飞书与同步状态") {
+                MenuRow(Icons.Outlined.Link, "设备与连接", "通知授权、钉钉、飞书与同步状态") {
                     onNavigate(Routes.CONNECTIONS)
                 }
                 MenuDivider()
@@ -147,7 +153,33 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
             }
         }
 
-        item { GroupLabel("关于") }
+
+        item { GroupLabel("运行中心") }
+        item {
+            MindFlowCard {
+                MenuRow(Icons.Outlined.Dashboard, "工作台", "今日概览、待处理与运行状态") {
+                    onNavigate(Routes.WORKBENCH)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.SmartToy, "Agent 中心", "AI 员工、模型与执行能力") {
+                    onNavigate(Routes.AGENT)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.PlayArrow, "执行跟踪", "正在执行的任务与实时进度") {
+                    onNavigate(Routes.EXECUTION)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.CheckCircle, "结果审核", "AI 交付成果，审核后才算完成") {
+                    onNavigate(Routes.DELIVERY)
+                }
+                MenuDivider()
+                MenuRow(Icons.Outlined.ChatBubbleOutline, "消息", "钉钉 / 飞书 / Git 汇入的消息") {
+                    onNavigate(Routes.MESSAGES)
+                }
+            }
+        }
+
+        item { GroupLabel("隐私与关于") }
         item {
             MindFlowCard {
                 InfoRow("版本", version)
@@ -209,7 +241,7 @@ private fun MenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

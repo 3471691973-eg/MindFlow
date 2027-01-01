@@ -73,7 +73,7 @@ import androidx.compose.foundation.clickable
 fun MindFlowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 20.dp,
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // v5 液态玻璃：半透明填充透出薄荷底 + 白色高光描边 + 柔投影
@@ -100,7 +100,7 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         ) {
             Column(
                 Modifier.padding(contentPadding),
@@ -113,7 +113,7 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         ) {
             Column(
                 Modifier.padding(contentPadding),
@@ -563,7 +563,7 @@ fun LogPane(
         Text(
             text = if (live) "● LIVE · 执行设备" else "执行设备 · 执行日志",
             color = if (live) Color(0xFF6EE7D8) else Color(0xFF8FA6B8),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
         )
         Spacer(Modifier.height(8.dp))
@@ -580,7 +580,7 @@ fun LogPane(
                 Text(
                     formatClock(line.time),
                     color = Color(0xFF34445B),
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.width(52.dp),
                 )
@@ -593,7 +593,7 @@ fun LogPane(
                         "cmd" -> Color(0xFF93C5FD)
                         else -> Color(0xFF9DB0C8)
                     },
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                 )
             }
@@ -741,15 +741,15 @@ fun TestResultRow(test: TestResult) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(test.suite, color = MindFlowTextTertiary, fontSize = 9.sp)
+            Text(test.suite, color = MindFlowTextTertiary, fontSize = 11.sp)
             test.note?.let {
-                Text(it, color = MindFlowAmber, fontSize = 9.sp)
+                Text(it, color = MindFlowAmber, fontSize = 11.sp)
             }
         }
         Text(
             if (test.status == "skipped") "skipped" else "%.2fs".format(test.duration),
             color = MindFlowTextTertiary,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
         )
     }
 }

@@ -9,11 +9,11 @@ val MindFlowSurfaceHigh = Color(0xFFECECF0)
 val MindFlowLine = Color(0xFFD2D2D7)
 val MindFlowLineSoft = Color(0xFFE8E8ED)
 val MindFlowText = Color(0xFF1D1D1F)
-val MindFlowTextSecondary = Color(0xFF6E6E73)
+val MindFlowTextSecondary = Color(0xFF5A5A60) // v6: 玻璃底上加深二级文字
 val MindFlowTextTertiary = Color(0xFF5F5F66) // v3: 加深小灰字对比度（验收清单 #6）
 
 // v5 液态玻璃 token：半透明填充透出薄荷渐变底 + 白色高光描边 + 柔投影
-val GlassFill = Color(0xC7FFFFFF)        // 卡片填充 ~78% 白，透出底色
+val GlassFill = Color(0xD6FFFFFF)        // v6: 84% 白，深墨字对比度优先        // 卡片填充 ~78% 白，透出底色
 val GlassFillSoft = Color(0xA6FFFFFF)    // 次级/顶栏填充 ~65% 白
 val GlassFillStrong = Color(0xE6FFFFFF)  // 悬浮底栏/侧边栏 ~90% 白，保证可读
 val GlassBorder = Color(0xD9FFFFFF)      // 白色高光细描边，液态玻璃边缘光
@@ -21,7 +21,7 @@ val GlassBorderSoft = Color(0x99FFFFFF)
 // v5 薄荷绿渐变背景（柔和克制，单色系）
 val MintGradientTop = Color(0xFFF4FBF8)
 val MintGradientMid = Color(0xFFDFF3EC)
-val MintGradientBottom = Color(0xFFC4E9DC)
+val MintGradientBottom = Color(0xFFCFEEE2) // v6: 底部收淡，避免发灰发脏
 // v5 分段 Tab：薄荷玻璃轨道 + 纯白选中块
 val SegmentTrack = Color(0x8CFFFFFF)
 val SegmentSelected = Color(0xFFFFFFFF)

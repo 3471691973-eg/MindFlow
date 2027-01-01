@@ -159,7 +159,6 @@ object Routes {
         TASK_DETAIL,
         PROJECT_DETAIL,
         DWS,
-        SETTINGS,
         PRIVACY,
         PROFILE,
         CONNECTIONS,
@@ -179,28 +178,14 @@ private data class DrawerEntry(
     val icon: ImageVector,
 )
 
-private val drawerGroups = listOf(
-    "工作区" to listOf(
-        DrawerEntry(Routes.ASSISTANT, "AI 助手", Icons.Outlined.AutoAwesome),
-        DrawerEntry(Routes.MESSAGES, "消息", Icons.Outlined.ChatBubbleOutline),
-        DrawerEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
-        DrawerEntry(Routes.PROJECTS, "项目", Icons.Outlined.Folder),
-        DrawerEntry(Routes.WORKBENCH, "工作台", Icons.Outlined.Dashboard),
-    ),
-    "运行与连接" to listOf(
-        DrawerEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
-        DrawerEntry(Routes.AGENT, "Agent 中心", Icons.Outlined.SmartToy),
-        DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
-        DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
-        DrawerEntry(Routes.CONNECTIONS, "设备与连接", Icons.Outlined.Devices),
-        DrawerEntry(Routes.DWS, "钉钉消息采集", Icons.Outlined.Sync),
-    ),
-    // v5：所有功能都在侧边栏，底栏只放重要入口
-    "我的" to listOf(
-        DrawerEntry(Routes.PROFILE, "个人中心", Icons.Outlined.Person),
-        DrawerEntry(Routes.SETTINGS, "设置", Icons.Outlined.Settings),
-        DrawerEntry(Routes.PRIVACY, "隐私与权限", Icons.Outlined.Lock),
-    ),
+// v6：侧边栏只留干净的一级入口，不点开展开；
+// 信息采集/个人中心/隐私/设备/运行中心全部归入设置页面内部。
+private val drawerEntries = listOf(
+    DrawerEntry(Routes.ASSISTANT, "助手", Icons.Outlined.AutoAwesome),
+    DrawerEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
+    DrawerEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
+    DrawerEntry(Routes.PROJECTS, "项目", Icons.Outlined.Folder),
+    DrawerEntry(Routes.SETTINGS, "设置", Icons.Outlined.Settings),
 )
 
 @Composable
@@ -539,14 +524,8 @@ private fun DrawerContent(
             }
             Spacer(Modifier.height(22.dp))
 
-            drawerGroups.forEach { (group, entries) ->
-                Text(
-                    group,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MindFlowTextTertiary,
-                    modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
-                )
-                entries.forEach { entry ->
+            run {
+                drawerEntries.forEach { entry ->
                     val selected = currentRoute == entry.route
                     val itemShape = RoundedCornerShape(999.dp)
                     Row(
@@ -572,20 +551,20 @@ private fun DrawerContent(
                                 },
                             )
                             .clickable { onNavigate(entry.route) }
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             entry.icon,
                             contentDescription = entry.label,
                             tint = if (selected) MindFlowMint else MindFlowTextSecondary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(21.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             entry.label,
                             color = if (selected) MindFlowText else MindFlowTextSecondary,
-                            fontSize = 13.sp,
+                            fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                         if (entry.route == Routes.ASSISTANT) {
@@ -593,13 +572,12 @@ private fun DrawerContent(
                             Text(
                                 "当前",
                                 color = if (selected) MindFlowMint.copy(alpha = 0.85f) else MindFlowTextTertiary,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                             )
                         }
                     }
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(14.dp))
             }
 
             Spacer(Modifier.weight(1f))
@@ -622,7 +600,7 @@ private fun DrawerContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(6.dp).background(MindFlowGreen, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text("设备与连接", color = MindFlowTextTertiary, fontSize = 10.sp)
+                    Text("已登录", color = MindFlowTextTertiary, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -635,7 +613,7 @@ private fun DrawerContent(
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(user.displayName, color = MindFlowText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text("个人版", color = MindFlowTextTertiary, fontSize = 9.sp)
+                        Text("个人版", color = MindFlowTextTertiary, fontSize = 11.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { onNavigate(Routes.SETTINGS) }) {
@@ -741,15 +719,12 @@ private fun MindFlowTopBar(
     }
 }
 
+// v6：底栏只在四个重要一级页出现，二级页全屏沉浸
 private val BOTTOM_ROUTES = setOf(
     Routes.ASSISTANT,
-    Routes.MESSAGES,
     Routes.TASKS,
     Routes.APPROVALS,
-    Routes.PROFILE,
     Routes.PROJECTS,
-    Routes.WORKBENCH,
-    Routes.AGENT,
 )
 
 private data class BottomEntry(val route: String, val label: String, val icon: ImageVector)
@@ -759,7 +734,7 @@ private val bottomEntries = listOf(
     BottomEntry(Routes.ASSISTANT, "助手", Icons.Outlined.AutoAwesome),
     BottomEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
     BottomEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
-    BottomEntry(Routes.PROFILE, "我的", Icons.Outlined.Person),
+    BottomEntry(Routes.PROJECTS, "项目", Icons.Outlined.Folder),
 )
 
 @Composable

@@ -546,7 +546,7 @@ private fun ImpactCount(
 ) {
     Column(modifier) {
         Text(value, color = color, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Text(label, color = MindFlowTextTertiary, fontSize = 10.sp)
+        Text(label, color = MindFlowTextTertiary, fontSize = 11.sp)
     }
 }
 
