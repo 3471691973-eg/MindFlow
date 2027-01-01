@@ -76,10 +76,10 @@ fun MindFlowCard(
     contentPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // v4 克制玻璃：近白半透明填充 + 浅灰细描边，无投影，干净留白
+    // v5 液态玻璃：半透明填充透出薄荷底 + 白色高光描边 + 柔投影
     val colors = CardDefaults.cardColors(containerColor = GlassFill)
     val border = BorderStroke(1.dp, GlassBorder)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val pressed by interactionSource.collectIsPressedAsState()
@@ -100,7 +100,7 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         ) {
             Column(
                 Modifier.padding(contentPadding),
@@ -113,7 +113,7 @@ fun MindFlowCard(
             shape = shape,
             colors = colors,
             border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         ) {
             Column(
                 Modifier.padding(contentPadding),

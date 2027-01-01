@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,9 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -52,9 +57,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -119,6 +122,8 @@ import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
 import com.mindflow.app.ui.theme.GlassFill
 import com.mindflow.app.ui.theme.GlassFillSoft
+import com.mindflow.app.ui.theme.GlassFillStrong
+import com.mindflow.app.ui.theme.GlassBorder
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowMint
@@ -187,6 +192,14 @@ private val drawerGroups = listOf(
         DrawerEntry(Routes.AGENT, "Agent 中心", Icons.Outlined.SmartToy),
         DrawerEntry(Routes.EXECUTION, "执行跟踪", Icons.Outlined.PlayArrow),
         DrawerEntry(Routes.DELIVERY, "结果审核", Icons.Outlined.CheckCircle),
+        DrawerEntry(Routes.CONNECTIONS, "设备与连接", Icons.Outlined.Devices),
+        DrawerEntry(Routes.DWS, "钉钉消息采集", Icons.Outlined.Sync),
+    ),
+    // v5：所有功能都在侧边栏，底栏只放重要入口
+    "我的" to listOf(
+        DrawerEntry(Routes.PROFILE, "个人中心", Icons.Outlined.Person),
+        DrawerEntry(Routes.SETTINGS, "设置", Icons.Outlined.Settings),
+        DrawerEntry(Routes.PRIVACY, "隐私与权限", Icons.Outlined.Lock),
     ),
 )
 
@@ -506,7 +519,8 @@ private fun DrawerContent(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(18.dp),
+                .padding(18.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BrandLogo(Modifier.size(36.dp))
@@ -650,14 +664,28 @@ private fun MindFlowTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(GlassFillSoft)
+            .background(Color.Transparent)
             .statusBarsPadding()
             .height(56.dp)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // v3 验收清单 #3：已有底部导航，顶栏不再放汉堡菜单（低频入口在「我的」里）；
-        // 仅二级页面显示返回键。onMenu 保留参数兼容调用方。
+        // v5：侧边栏收纳全部功能，顶栏左侧液态玻璃圆形菜单键打开侧边栏；
+        // 二级页面显示返回键。
+        if (!showBack) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .shadow(6.dp, CircleShape, ambientColor = Color(0x260E7C72), spotColor = Color(0x260E7C72))
+                    .background(GlassFillStrong, CircleShape)
+                    .border(1.dp, GlassBorder, CircleShape)
+                    .clickable { onMenu() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Menu, contentDescription = "打开侧边栏", tint = MindFlowText, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+        }
         if (showBack) {
             IconButton(onClick = onBack) {
                 Icon(
@@ -666,8 +694,6 @@ private fun MindFlowTopBar(
                     tint = MindFlowTextSecondary,
                 )
             }
-        } else {
-            Spacer(Modifier.width(16.dp))
         }
         if (showBack) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -728,9 +754,9 @@ private val BOTTOM_ROUTES = setOf(
 
 private data class BottomEntry(val route: String, val label: String, val icon: ImageVector)
 
+// v5：底栏只放重要入口，其余全部在侧边栏
 private val bottomEntries = listOf(
     BottomEntry(Routes.ASSISTANT, "助手", Icons.Outlined.AutoAwesome),
-    BottomEntry(Routes.MESSAGES, "消息", Icons.Outlined.ChatBubbleOutline),
     BottomEntry(Routes.TASKS, "任务", Icons.Outlined.Assignment),
     BottomEntry(Routes.APPROVALS, "审批", Icons.Outlined.VerifiedUser),
     BottomEntry(Routes.PROFILE, "我的", Icons.Outlined.Person),
@@ -742,33 +768,68 @@ private fun MindFlowBottomBar(
     pendingDecisionCount: Int,
     onNavigate: (String) -> Unit,
 ) {
-    NavigationBar(
-        containerColor = GlassFill, // v3 毛玻璃底栏，透出环境光
-        tonalElevation = 0.dp,
+    // v5 悬浮液态玻璃胶囊底栏：半透明 + 白色高光描边 + 柔投影，
+    // 选中态为薄荷玻璃高亮块，内容从底栏下方透出。
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        bottomEntries.forEach { entry ->
-            val selected = route == entry.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onNavigate(entry.route) },
-                icon = {
+        Row(
+            modifier = Modifier
+                .shadow(18.dp, RoundedCornerShape(999.dp), ambientColor = Color(0x330E7C72), spotColor = Color(0x330E7C72))
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.88f), Color.White.copy(alpha = 0.66f)),
+                    ),
+                )
+                .border(1.dp, GlassBorder, RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            bottomEntries.forEach { entry ->
+                val selected = route == entry.route
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .then(
+                            if (selected) Modifier
+                                .background(MindFlowMint.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(999.dp))
+                            else Modifier,
+                        )
+                        .clickable { onNavigate(entry.route) }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     if (entry.route == Routes.APPROVALS && pendingDecisionCount > 0) {
                         BadgedBox(badge = { Badge { Text("$pendingDecisionCount") } }) {
-                            Icon(entry.icon, contentDescription = entry.label)
+                            Icon(
+                                entry.icon,
+                                contentDescription = entry.label,
+                                tint = if (selected) MindFlowMint else MindFlowTextTertiary,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     } else {
-                        Icon(entry.icon, contentDescription = entry.label)
+                        Icon(
+                            entry.icon,
+                            contentDescription = entry.label,
+                            tint = if (selected) MindFlowMint else MindFlowTextTertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
-                },
-                label = { Text(entry.label, fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MindFlowMint,
-                    selectedTextColor = MindFlowMint,
-                    indicatorColor = MindFlowMint.copy(alpha = 0.12f),
-                    unselectedIconColor = MindFlowTextTertiary,
-                    unselectedTextColor = MindFlowTextTertiary,
-                ),
-            )
+                    Text(
+                        entry.label,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) MindFlowMint else MindFlowTextTertiary,
+                    )
+                }
+            }
         }
     }
 }
