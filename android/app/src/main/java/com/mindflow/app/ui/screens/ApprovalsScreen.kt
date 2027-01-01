@@ -87,7 +87,7 @@ fun ApprovalsScreen(
                     fontSize = 13.sp,
                     color = MindFlowTextSecondary,
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 FlowSteps(current = 2)
                 Spacer(Modifier.height(16.dp))
                 // 醒目分段 Tab + 数量角标
@@ -190,7 +190,7 @@ fun ApprovalsScreen(
                 Text(if (mode == ApprovalMode.APPROVE) "确认任务计划与权限" else "拒绝授权")
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         task.title,
                         style = MaterialTheme.typography.titleMedium,
@@ -263,7 +263,7 @@ private fun ApprovalCard(
     val grantedLabels = task.permissions.filter { it.granted }.take(4).joinToString("、") { it.label }
     MindFlowCard(onClick = onOpen) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SourceChip(task.source)
@@ -312,7 +312,7 @@ private fun ApprovalCard(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = onApprove,
                 modifier = Modifier.weight(1.4f).height(50.dp), // v6: 主决策按钮更宽更醒目
@@ -355,7 +355,7 @@ private fun ReviewCard(
             color = MindFlowTextTertiary,
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassOutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
                 Text("查看证据", fontSize = 12.sp)
             }

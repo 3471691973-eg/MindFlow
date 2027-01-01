@@ -63,7 +63,7 @@ fun ProjectsScreen(
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +184,7 @@ private fun ProjectCard(
         }
         if (project.keywords.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 project.keywords.take(3).forEach { keyword ->
                     Chip(keyword, MindFlowTextSecondary)
                 }

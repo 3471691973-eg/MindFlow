@@ -210,7 +210,7 @@ fun AssistantScreen(
                 .padding(top = 6.dp, bottom = 8.dp),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
@@ -305,7 +305,7 @@ fun AssistantScreen(
                 .weight(1f)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(displayMessages, key = { _, m -> m.id }) { index, message ->
                 ChatBubble(
@@ -502,7 +502,7 @@ private fun ThinkingBubble(backdrop: Backdrop) {
                 .border(1.dp, Color.White.copy(alpha = 0.65f), bubbleShape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(3) { i ->
                     val wave = sin(phase * 6.2831853 - i * 1.15)
                     val alpha = 0.25f + 0.55f * ((wave + 1.0) / 2.0).toFloat()
@@ -600,7 +600,7 @@ private fun QuickActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
             .heightIn(min = 104.dp)

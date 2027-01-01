@@ -142,7 +142,7 @@ fun TasksScreen(
                 fontSize = 13.sp,
                 color = MindFlowTextSecondary,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             // 醒目分段 Tab：等宽铺满 + 数量角标，一眼看见、一点就切
             SegmentedTabs(
                 labels = TaskFilter.entries.map { it.label },
@@ -211,7 +211,7 @@ fun TasksScreen(
 
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
             if (filtered.isEmpty()) {
