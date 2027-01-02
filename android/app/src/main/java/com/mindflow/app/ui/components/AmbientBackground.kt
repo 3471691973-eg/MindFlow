@@ -11,9 +11,9 @@ import com.mindflow.app.ui.theme.MintGradientMid
 import com.mindflow.app.ui.theme.MintGradientTop
 
 /**
- * v13 背景：薄荷渐变加深 + 三处同色系柔光团（左上白光、右中薄荷、左下深薄荷）。
- * 真机教训：底色太浅太匀，半透明卡片也透不出东西，看起来就是实心白。
- * 底色有明暗与色相变化，液态玻璃的折射感才成立；仍单色系不花哨。
+ * v15 背景：浅薄荷渐变 + 同色系柔光团（左上白光、右中浅薄荷、左下微薄荷）。
+ * 总裁反馈 v13/v14 背景太深：渐变与光团整体调浅、降 alpha，清透高级；
+ * 液态玻璃层次靠卡片边缘高光与柔投影定义，不再靠加深背景衬托。仍单色系不花哨。
  */
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
@@ -37,8 +37,8 @@ fun AmbientBackground(modifier: Modifier = Modifier) {
             )
         }
         blob(size.width * 0.88f, -size.height * 0.04f, size.width * 0.95f, Color.White.copy(alpha = 0.65f))
-        blob(size.width * 1.05f, size.height * 0.42f, size.width * 0.85f, Color(0xFF7FD1B4).copy(alpha = 0.38f))
-        blob(-size.width * 0.15f, size.height * 0.92f, size.width * 0.95f, Color(0xFF3FA98A).copy(alpha = 0.30f))
-        blob(size.width * 0.25f, size.height * 0.18f, size.width * 0.6f, Color(0xFFB9EBD6).copy(alpha = 0.45f))
+        blob(size.width * 1.05f, size.height * 0.42f, size.width * 0.85f, Color(0xFF9ADCC0).copy(alpha = 0.20f))
+        blob(-size.width * 0.15f, size.height * 0.92f, size.width * 0.95f, Color(0xFF7CCDB0).copy(alpha = 0.14f))
+        blob(size.width * 0.25f, size.height * 0.18f, size.width * 0.6f, Color(0xFFCDEEDD).copy(alpha = 0.35f))
     }
 }

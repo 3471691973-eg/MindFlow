@@ -18,10 +18,11 @@ val GlassFillSoft = Color(0x73FFFFFF)    // 次级/顶栏填充 ~65% 白
 val GlassFillStrong = Color(0xD9FFFFFF)  // 悬浮底栏/侧边栏 ~90% 白，保证可读
 val GlassBorder = Color(0xD9FFFFFF)      // 白色高光细描边，液态玻璃边缘光
 val GlassBorderSoft = Color(0x99FFFFFF)
-// v5 薄荷绿渐变背景（柔和克制，单色系）
-val MintGradientTop = Color(0xFFEFF9F4)
-val MintGradientMid = Color(0xFFCDEEE0)
-val MintGradientBottom = Color(0xFFA9DFC9) // v13: 底部加深饱和，玻璃才透得出色
+// v15 薄荷绿渐变背景：总裁反馈 v13/v14 背景太深，整体调浅清透。
+// 玻璃层次改靠卡片边缘高光+柔投影定义（见 Common.kt MindFlowCard），不再靠加深背景衬托。
+val MintGradientTop = Color(0xFFF8FCFA)    // 近白薄荷，顶部透气
+val MintGradientMid = Color(0xFFEAF7F0)    // 浅薄荷
+val MintGradientBottom = Color(0xFFD8F0E4) // 底部仅微染薄荷，不压深
 // v5 分段 Tab：薄荷玻璃轨道 + 纯白选中块
 val SegmentTrack = Color(0x66FFFFFF)
 val SegmentSelected = Color(0xFFFFFFFF)

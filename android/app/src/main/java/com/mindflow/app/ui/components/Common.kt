@@ -101,7 +101,8 @@ fun MindFlowCard(
         .drawBehind {
             // v14 薄荷柔投影：三层递增偏移+递减 alpha 模拟模糊，
             // 替代 v13 单层 10px 硬边矩形（真机像一块实心板垫在卡下）
-            listOf(2.dp to 0.055f, 5.dp to 0.04f, 9.dp to 0.028f).forEach { (dy, a) ->
+            // v15 背景调浅后投影略加强，玻璃层次靠投影+边缘高光定义，不靠深底衬托
+            listOf(2.dp to 0.07f, 5.dp to 0.05f, 9.dp to 0.035f).forEach { (dy, a) ->
                 drawRoundRect(
                     color = Color(0xFF14532D).copy(alpha = a),
                     topLeft = Offset(0f, dy.toPx()),
@@ -124,7 +125,7 @@ fun MindFlowCard(
             // 顶部内高光：光从上沿进入玻璃
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                    listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
                     startY = 0f,
                     endY = size.height * 0.30f,
                 ),
@@ -147,7 +148,7 @@ fun MindFlowCard(
                     listOf(
                         Color.White.copy(alpha = 0.95f),
                         Color.White.copy(alpha = 0.45f),
-                        Color(0xFF8FD8BE).copy(alpha = 0.55f),
+                        Color(0xFF6FC7A8).copy(alpha = 0.65f), // v15 浅底上靠下缘薄荷描边收边
                     ),
                 ),
             ),
