@@ -151,7 +151,7 @@ private fun ProjectCard(
     memoryCount: Int,
     onClick: () -> Unit,
 ) {
-    MindFlowCard(onClick = onClick, contentPadding = 16.dp) // v9: 全站卡片内边距统一 {
+    MindFlowCard(onClick = onClick, contentPadding = 16.dp) { // v9: 全站卡片内边距统一
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
