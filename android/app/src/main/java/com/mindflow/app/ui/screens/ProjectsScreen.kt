@@ -61,7 +61,7 @@ fun ProjectsScreen(
     var showCreate by remember { mutableStateOf(false) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -150,7 +150,7 @@ private fun ProjectCard(
     memoryCount: Int,
     onClick: () -> Unit,
 ) {
-    MindFlowCard(onClick = onClick, contentPadding = 18.dp) // v9: 全站卡片内边距统一 {
+    MindFlowCard(onClick = onClick, contentPadding = 16.dp) // v9: 全站卡片内边距统一 {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier

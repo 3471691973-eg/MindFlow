@@ -75,7 +75,7 @@ fun ExecutionScreen(
     val selected = tasks.firstOrNull { it.id == selectedId } ?: candidates.firstOrNull()
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

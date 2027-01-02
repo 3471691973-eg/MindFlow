@@ -97,7 +97,7 @@ fun ProjectDetailScreen(
     val projectMemories = memories.filter { it.project == project.name }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -320,7 +320,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun ProjectMessageCard(event: EventItem) {
-    MindFlowCard(contentPadding = 18.dp) {
+    MindFlowCard(contentPadding = 16.dp) {
         Text(
             event.title,
             style = MaterialTheme.typography.titleMedium,
@@ -353,7 +353,7 @@ private fun ProjectMessageCard(event: EventItem) {
 
 @Composable
 private fun ProjectMemoryCard(memory: MemoryItem) {
-    MindFlowCard(contentPadding = 18.dp) {
+    MindFlowCard(contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip(memory.kind.label, MindFlowMint)
             Spacer(Modifier.weight(1f))

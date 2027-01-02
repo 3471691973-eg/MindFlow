@@ -35,8 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,8 +87,8 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
 
@@ -105,7 +103,7 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
                 ) {
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .background(MindFlowMint, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -113,10 +111,10 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("个人中心", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
-                        Text("个人版", fontSize = 11.sp, color = MindFlowTextTertiary)
+                        Text("个人中心", fontSize = 15.sp, lineHeight = 20.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版", fontSize = 12.sp, lineHeight = 16.sp, color = MindFlowTextTertiary)
                     }
-                    Text("管理", fontSize = 11.sp, color = MindFlowTextSecondary)
+                    Text("管理", fontSize = 12.sp, color = MindFlowTextSecondary)
                     Icon(
                         Icons.Outlined.ChevronRight,
                         contentDescription = null,
@@ -212,7 +210,7 @@ private fun GroupLabel(text: String) {
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold, // v9: 分组标签升一档层级，扫读先找到域
         color = MindFlowTextSecondary,
-        modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
     )
 }
 
@@ -224,7 +222,8 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        // v14：无图标行文字也从 48dp 起（图标砖36+gap12），与菜单行/分割线同一竖线
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -268,7 +267,7 @@ private fun MenuRow(
             Icons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MindFlowTextTertiary,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -281,8 +280,8 @@ private fun InfoRow(label: String, value: String) {
             .heightIn(min = 56.dp).padding(start = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 11.sp, color = MindFlowTextSecondary)
+        Text(label, fontSize = 15.sp, lineHeight = 20.sp, color = MindFlowText, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 12.sp, color = MindFlowTextSecondary)
     }
 }
 

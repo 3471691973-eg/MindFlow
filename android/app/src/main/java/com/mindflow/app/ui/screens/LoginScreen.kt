@@ -147,7 +147,11 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
         Modifier
             .fillMaxSize()
             .imePadding()
-            .background(Color.White),
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFF3FBF6), Color(0xFFE2F4EA)),
+                ),
+            ),
     ) {
         val heroHeight = maxHeight * 0.36f
         val sheetHeight = maxHeight * 0.68f
@@ -221,15 +225,15 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                     ambientColor = Color(0x14000000),
                     spotColor = Color(0x14000000),
                 )
-                .background(Color(0xFFF3FAF6).copy(alpha = 0.92f), sheetShape)
+                .background(Color(0xFFF3FAF6).copy(alpha = 0.84f), sheetShape)
                 .graphicsLayer {
                     alpha = entrance.value
                     translationY = (1f - entrance.value) * 32f
                 }
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 28.dp)
-                .padding(top = 30.dp, bottom = 20.dp),
+                .padding(horizontal = 24.dp)
+                .padding(top = 32.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
