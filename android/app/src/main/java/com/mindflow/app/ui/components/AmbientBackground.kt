@@ -11,9 +11,9 @@ import com.mindflow.app.ui.theme.MintGradientMid
 import com.mindflow.app.ui.theme.MintGradientTop
 
 /**
- * v5 背景：柔和薄荷绿渐变（总裁要求），单色系不花哨。
- * 近白薄荷 → 浅薄荷 → 稍深薄荷，顶部一处同色系柔光，
- * 让液态玻璃卡片/底栏有可透出的底色与高光。
+ * v15 背景：浅薄荷渐变 + 同色系柔光团（左上白光、右中浅薄荷、左下微薄荷）。
+ * 总裁反馈 v13/v14 背景太深：渐变与光团整体调浅、降 alpha，清透高级；
+ * 液态玻璃层次靠卡片边缘高光与柔投影定义，不再靠加深背景衬托。仍单色系不花哨。
  */
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
@@ -25,15 +25,20 @@ fun AmbientBackground(modifier: Modifier = Modifier) {
                 endY = size.height,
             ),
         )
-        // 顶部同色系柔光（单色，不引入其他颜色）
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(size.width * 0.85f, -size.height * 0.05f),
-                radius = size.width * 0.9f,
-            ),
-            radius = size.width * 0.9f,
-            center = Offset(size.width * 0.85f, -size.height * 0.05f),
-        )
+        fun blob(cx: Float, cy: Float, r: Float, color: Color) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color, Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = r,
+                ),
+                radius = r,
+                center = Offset(cx, cy),
+            )
+        }
+        blob(size.width * 0.88f, -size.height * 0.04f, size.width * 0.95f, Color.White.copy(alpha = 0.65f))
+        blob(size.width * 1.05f, size.height * 0.42f, size.width * 0.85f, Color(0xFF9ADCC0).copy(alpha = 0.20f))
+        blob(-size.width * 0.15f, size.height * 0.92f, size.width * 0.95f, Color(0xFF7CCDB0).copy(alpha = 0.14f))
+        blob(size.width * 0.25f, size.height * 0.18f, size.width * 0.6f, Color(0xFFCDEEDD).copy(alpha = 0.35f))
     }
 }

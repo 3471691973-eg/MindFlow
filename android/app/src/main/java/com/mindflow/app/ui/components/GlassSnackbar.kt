@@ -68,14 +68,14 @@ fun GlassSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifie
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
                 .shadow(18.dp, shape, ambientColor = MindFlowMint.copy(alpha = 0.25f), spotColor = MindFlowMint.copy(alpha = 0.25f))
                 .clip(shape)
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.92f),
-                            MindFlowMintSoft.copy(alpha = 0.88f),
+                            Color.White.copy(alpha = 0.84f),
+                            MindFlowMintSoft.copy(alpha = 0.80f),
                         ),
                     ),
                 )
@@ -98,7 +98,7 @@ fun GlassSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifie
                     modifier = Modifier.size(14.dp),
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 data.visuals.message,
                 color = MindFlowText,

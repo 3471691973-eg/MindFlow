@@ -22,8 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +42,7 @@ import com.mindflow.app.data.model.Project
 import com.mindflow.app.data.remote.dto.MessageInsightDto
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
+import com.mindflow.app.ui.components.MintSwitch
 import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.rememberGlassMessage
@@ -82,7 +81,7 @@ fun DwsSyncScreen(
     var pickerConversation by remember { mutableStateOf<DwsConversation?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -373,7 +372,7 @@ private fun ConversationCard(
     onSync: () -> Unit,
     onEditProjects: () -> Unit,
 ) {
-    MindFlowCard(contentPadding = 18.dp) {
+    MindFlowCard(contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -399,17 +398,7 @@ private fun ConversationCard(
                     color = MindFlowTextTertiary,
                 )
             }
-            Switch(
-                checked = conversation.enabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = MindFlowMint,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = MindFlowLine,
-                    uncheckedBorderColor = Color.Transparent,
-                ),
-            )
+            MintSwitch(checked = conversation.enabled, onCheckedChange = onToggle)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +469,7 @@ private fun InsightCard(
         "project" -> "项目"
         else -> insight.kind
     }
-    MindFlowCard(contentPadding = 18.dp) {
+    MindFlowCard(contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Chip(kindLabel, MindFlowMint)
             Spacer(Modifier.weight(1f))
@@ -519,7 +508,7 @@ private fun InsightCard(
                 onClick = onConfirm,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.height(44.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MindFlowMint,
                     contentColor = Color.White,
@@ -541,7 +530,7 @@ private fun InsightCard(
 
 @Composable
 private fun MessageCard(message: DwsMessage) {
-    MindFlowCard(contentPadding = 18.dp) {
+    MindFlowCard(contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${message.conversationName.ifBlank { message.conversationId }} · " +

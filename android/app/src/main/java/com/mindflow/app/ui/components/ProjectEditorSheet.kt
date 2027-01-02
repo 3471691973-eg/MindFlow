@@ -32,8 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -93,7 +91,7 @@ fun ProjectEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White,
+        containerColor = Color(0xFFF3FAF6),
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
         Column(
@@ -297,17 +295,7 @@ fun ProjectEditorSheet(
                         color = MindFlowTextTertiary,
                     )
                 }
-                Switch(
-                    checked = active,
-                    onCheckedChange = { active = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = MindFlowMint,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = MindFlowLine,
-                        uncheckedBorderColor = Color.Transparent,
-                    ),
-                )
+                MintSwitch(checked = active, onCheckedChange = { active = it })
             }
 
             Spacer(Modifier.height(20.dp))

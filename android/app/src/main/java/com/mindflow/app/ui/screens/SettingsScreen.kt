@@ -2,6 +2,7 @@ package com.mindflow.app.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,8 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mindflow.app.ui.Routes
 import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.components.MintSwitch
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowSurface
@@ -86,7 +87,7 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
@@ -97,23 +98,23 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onNavigate(Routes.PROFILE) }
-                        .padding(vertical = 2.dp),
+                        .heightIn(min = 56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .background(MindFlowMint, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("我", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("个人中心", fontSize = 14.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
-                        Text("个人版", fontSize = 11.sp, color = MindFlowTextTertiary)
+                        Text("个人中心", fontSize = 15.sp, lineHeight = 20.sp, color = MindFlowText, fontWeight = FontWeight.Medium)
+                        Text("个人版", fontSize = 12.sp, lineHeight = 16.sp, color = MindFlowTextTertiary)
                     }
-                    Text("管理", fontSize = 11.sp, color = MindFlowTextSecondary)
+                    Text("管理", fontSize = 12.sp, color = MindFlowTextSecondary)
                     Icon(
                         Icons.Outlined.ChevronRight,
                         contentDescription = null,
@@ -209,7 +210,7 @@ private fun GroupLabel(text: String) {
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold, // v9: 分组标签升一档层级，扫读先找到域
         color = MindFlowTextSecondary,
-        modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
     )
 }
 
@@ -220,22 +221,17 @@ private fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        // v14：无图标行文字也从 48dp 起（图标砖36+gap12），与菜单行/分割线同一竖线
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+            Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = MindFlowText)
+            Text(subtitle, fontSize = 12.sp, lineHeight = 16.sp, color = MindFlowTextTertiary)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = MindFlowMint, // v9: 开关跟薄荷品牌色，不用系统绿
-                uncheckedThumbColor = MindFlowTextTertiary,
-                uncheckedTrackColor = MindFlowSurfaceHigh,
-                uncheckedBorderColor = MindFlowLineSoft,
-            ),
-        )
+        Spacer(Modifier.width(12.dp))
+        MintSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -250,27 +246,28 @@ private fun MenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(40.dp)
-                .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
+                .size(36.dp)
+                .background(MindFlowMint.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
+            Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = MindFlowText)
+            Text(subtitle, fontSize = 12.sp, lineHeight = 16.sp, color = MindFlowTextTertiary)
         }
         Icon(
             Icons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MindFlowTextTertiary,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -280,15 +277,15 @@ private fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 13.dp),
+            .heightIn(min = 56.dp).padding(start = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 13.sp, color = MindFlowText, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 11.sp, color = MindFlowTextSecondary)
+        Text(label, fontSize = 15.sp, lineHeight = 20.sp, color = MindFlowText, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 12.sp, color = MindFlowTextSecondary)
     }
 }
 
 @Composable
 private fun MenuDivider() {
-    HorizontalDivider(color = MindFlowLineSoft.copy(alpha = 0.7f))
+    HorizontalDivider(color = MindFlowMint.copy(alpha = 0.10f), modifier = Modifier.padding(start = 48.dp))
 }

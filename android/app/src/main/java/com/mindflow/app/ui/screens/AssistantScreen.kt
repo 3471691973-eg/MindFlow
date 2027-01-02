@@ -207,7 +207,7 @@ fun AssistantScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 8.dp),
         ) {
             Row(
@@ -239,7 +239,7 @@ fun AssistantScreen(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
                         shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.White.copy(alpha = 0.92f),
+                        containerColor = Color.White.copy(alpha = 0.72f),
                         tonalElevation = 0.dp,
                         shadowElevation = 10.dp,
                         border = BorderStroke(1.dp, Color(0xFFD9E5E1)),
@@ -287,7 +287,7 @@ fun AssistantScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
                 .background(GlassFill, RoundedCornerShape(24.dp))
                 .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
                 // v9: 有待决去审批、只有执行中去任务、什么都没有不设假入口
@@ -332,7 +332,7 @@ fun AssistantScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(displayMessages, key = { _, m -> m.id }) { index, message ->

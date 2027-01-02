@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,56 +75,158 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * v13 液态玻璃卡片（真机修正）：不用 Material Card 的实心填充。
+ * 材质 = 顶部高光渐变填充（白 68%→42%，带薄荷染色）+ 上亮下暗的渐变描边
+ * + 顶部内高光线 + 薄荷色柔投影。底色透出来，卡片才有玻璃的厚度。
+ */
 @Composable
 fun MindFlowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 18.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // v5 液态玻璃：半透明填充透出薄荷底 + 白色高光描边 + 柔投影
-    val colors = CardDefaults.cardColors(containerColor = GlassFill)
-    val border = BorderStroke(1.dp, GlassBorder)
     val shape = RoundedCornerShape(24.dp)
-    if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val pressed by interactionSource.collectIsPressedAsState()
-        val cardScale by animateFloatAsState(
-            targetValue = if (pressed) 0.98f else 1f,
-            animationSpec = tween(durationMillis = 120),
-            label = "cardPress",
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.985f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "cardPress",
+    )
+    var m = modifier
+        .fillMaxWidth()
+        .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+        .drawBehind {
+            // v14 薄荷柔投影：三层递增偏移+递减 alpha 模拟模糊，
+            // 替代 v13 单层 10px 硬边矩形（真机像一块实心板垫在卡下）
+            // v15 背景调浅后投影略加强，玻璃层次靠投影+边缘高光定义，不靠深底衬托
+            listOf(2.dp to 0.07f, 5.dp to 0.05f, 9.dp to 0.035f).forEach { (dy, a) ->
+                drawRoundRect(
+                    color = Color(0xFF14532D).copy(alpha = a),
+                    topLeft = Offset(0f, dy.toPx()),
+                    size = size,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+                )
+            }
+        }
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.66f),
+                    Color(0xFFF2FBF7).copy(alpha = 0.52f),
+                    Color(0xFFDFF5EA).copy(alpha = 0.55f),
+                ),
+            ),
         )
-        Card(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
-                },
-            shape = shape,
-            colors = colors,
-            border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        ) {
-            Column(
-                Modifier.padding(contentPadding),
-                content = content,
+        .drawBehind {
+            // 顶部内高光：光从上沿进入玻璃
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.30f,
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+            )
+            // 左上斜向反光
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width * 0.7f, size.height),
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
             )
         }
-    } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            colors = colors,
-            border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        .border(
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.95f),
+                        Color.White.copy(alpha = 0.45f),
+                        Color(0xFF6FC7A8).copy(alpha = 0.65f), // v15 浅底上靠下缘薄荷描边收边
+                    ),
+                ),
+            ),
+            shape,
+        )
+    if (onClick != null) {
+        m = m.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    }
+    Column(m.padding(contentPadding), content = content)
+}
+
+/**
+ * v13 精致小开关：44×26dp（Material 默认 52×32 太大太重），
+ * 玻璃轨道 + 白滑块柔投影，全 App 统一。
+ */
+@Composable
+fun MintSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val thumbOffset by animateFloatAsState(
+        targetValue = if (checked) 18f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "switchThumb",
+    )
+    // v14：视觉保持 44×26 精致小开关，触控区扩到 48×48（右对齐，
+    // 视觉右缘与行内其他元素对齐，触控向左/上下扩展），读屏报开关角色与状态
+    Box(
+        modifier = modifier
+            .size(width = 48.dp, height = 48.dp)
+            .semantics {
+                role = Role.Switch
+                stateDescription = if (checked) "已开启" else "已关闭"
+                if (!enabled) contentDescription = "已锁定，不可切换"
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+            ) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            Modifier
+                .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+                .size(width = 44.dp, height = 26.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (checked) {
+                        Brush.verticalGradient(listOf(Color(0xFF14A08A), MindFlowMint))
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.55f),
+                                Color(0xFFCFE8DD).copy(alpha = 0.65f),
+                            ),
+                        )
+                    },
+                )
+                .border(
+                    1.dp,
+                    if (checked) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.8f),
+                    RoundedCornerShape(50),
+                )
+                .padding(3.dp),
         ) {
-            Column(
-                Modifier.padding(contentPadding),
-                content = content,
+            Box(
+                Modifier
+                    .offset(x = thumbOffset.dp)
+                    .size(20.dp)
+                    .drawBehind {
+                        drawCircle(Color(0xFF14532D).copy(alpha = 0.18f), radius = size.minDimension / 2f,
+                            center = center + Offset(0f, 2f))
+                    }
+                    .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                    .border(0.5.dp, Color(0xFFD8EDE3), androidx.compose.foundation.shape.CircleShape),
             )
         }
     }
@@ -160,7 +263,7 @@ fun GlassOutlinedButton(
 fun glassTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = MindFlowMint,
     unfocusedBorderColor = MindFlowMint.copy(alpha = 0.40f),
-    focusedContainerColor = Color.White.copy(alpha = 0.85f),
+    focusedContainerColor = Color.White.copy(alpha = 0.72f),
     unfocusedContainerColor = MindFlowSurface.copy(alpha = 0.75f),
     cursorColor = MindFlowMint,
     focusedTextColor = MindFlowText,
@@ -213,8 +316,8 @@ fun MintFilterChip(
             .background(if (selected) MindFlowMint else GlassFillSoft)
             .border(1.dp, if (selected) MindFlowMint else GlassBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             text = text,
@@ -294,30 +397,31 @@ fun StatTile(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = GlassFillSoft),
-        border = BorderStroke(1.dp, GlassBorder),
+    // v14：脱离 Material Card 实心填充，卡内只用薄填充+描边（禁 glass-on-glass）
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+            .border(1.dp, GlassBorder, RoundedCornerShape(20.dp)),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .background(tint, RoundedCornerShape(999.dp)),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MindFlowTextSecondary)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 value,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MindFlowText,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(hint, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
         }
     }
@@ -330,14 +434,14 @@ fun TaskListItem(
 ) {
     // v4 紧凑任务行：任务很多时一屏多看几条。状态色点 + 标题一行 + 元信息一行，
     // 来源/风险降为小字文本，品牌色只点在状态点和下一步上。
-    MindFlowCard(onClick = onClick, contentPadding = 14.dp) {
+    MindFlowCard(onClick = onClick, contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
                     .size(8.dp)
                     .background(statusColor(task.status), RoundedCornerShape(999.dp)),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 task.title,
                 fontSize = 15.sp,
@@ -357,9 +461,9 @@ fun TaskListItem(
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(20.dp))
             Text(
                 listOf(
                     task.source.label,
@@ -379,9 +483,9 @@ fun TaskListItem(
             Text(timeAgo(task.updatedAt), fontSize = 12.sp, color = MindFlowTextTertiary)
         }
         if (task.status == TaskStatus.RUNNING && task.execution != null) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(18.dp))
+                Spacer(Modifier.width(20.dp))
                 LinearProgressIndicator(
                     progress = { task.execution.progress / 100f },
                     modifier = Modifier
@@ -396,9 +500,9 @@ fun TaskListItem(
         }
         // v8：已交付/取消/归档没有下一步，不占一行；失败保留「查看失败原因」入口
         if (task.status !in setOf(TaskStatus.DELIVERED, TaskStatus.CANCELLED, TaskStatus.ARCHIVED)) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(20.dp))
             Text(
                 nextStepText(task.status),
                 fontSize = 12.sp,
@@ -426,8 +530,8 @@ fun SegmentedTabs(
         modifier = modifier
             .fillMaxWidth()
             .background(SegmentTrack, RoundedCornerShape(14.dp))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
@@ -435,7 +539,7 @@ fun SegmentedTabs(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 40.dp)
                     // v10: tab 语义带数量与选中态，队列积压零点击可感知（视觉计数已有，读屏补齐）
                     .semantics {
                         this.selected = selected
@@ -443,7 +547,7 @@ fun SegmentedTabs(
                         contentDescription = "$label，$count 项"
                         stateDescription = if (selected) "已选中" else "未选中"
                     }
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(if (selected) SegmentSelected else Color.Transparent)
                     .border(
                         1.dp,
