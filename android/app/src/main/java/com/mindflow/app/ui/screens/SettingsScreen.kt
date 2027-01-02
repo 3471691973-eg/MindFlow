@@ -69,9 +69,14 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
         }.getOrNull() ?: "0.1.0"
     }
 
-    var autoExtract by remember { mutableStateOf(true) }
-    var useMemory by remember { mutableStateOf(true) }
-    var dailyBrief by remember { mutableStateOf(true) }
+    // v9: 开关持久化到本地（前端层 SharedPreferences，不改后端接口），
+    // 原 remember 离页即重置，等于配置形同虚设。
+    val prefs = remember(context) {
+        context.getSharedPreferences("mindflow_ui_settings", android.content.Context.MODE_PRIVATE)
+    }
+    var autoExtract by remember { mutableStateOf(prefs.getBoolean("auto_extract", true)) }
+    var useMemory by remember { mutableStateOf(prefs.getBoolean("use_memory", true)) }
+    var dailyBrief by remember { mutableStateOf(prefs.getBoolean("daily_brief", true)) }
 
     fun openNotificationSettings() {
         val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
@@ -124,14 +129,17 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
             MindFlowCard {
                 ToggleRow("自动提取任务", "从消息中识别待办，先确认再创建", autoExtract) {
                     autoExtract = it
+                    prefs.edit().putBoolean("auto_extract", it).apply()
                 }
                 MenuDivider()
                 ToggleRow("使用项目记忆", "让 AI 参考历史决策和项目上下文", useMemory) {
                     useMemory = it
+                    prefs.edit().putBoolean("use_memory", it).apply()
                 }
                 MenuDivider()
                 ToggleRow("自动生成每日总结", "每天 21:00 自动生成当天摘要", dailyBrief) {
                     dailyBrief = it
+                    prefs.edit().putBoolean("daily_brief", it).apply()
                 }
             }
         }
@@ -198,8 +206,9 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
 private fun GroupLabel(text: String) {
     Text(
         text,
-        fontSize = 11.sp,
-        color = MindFlowTextTertiary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold, // v9: 分组标签升一档层级，扫读先找到域
+        color = MindFlowTextSecondary,
         modifier = Modifier.padding(start = 6.dp, top = 2.dp),
     )
 }
@@ -221,7 +230,7 @@ private fun ToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF34C759),
+                checkedTrackColor = MindFlowMint, // v9: 开关跟薄荷品牌色，不用系统绿
                 uncheckedThumbColor = MindFlowTextTertiary,
                 uncheckedTrackColor = MindFlowSurfaceHigh,
                 uncheckedBorderColor = MindFlowLineSoft,

@@ -71,6 +71,7 @@ fun ApprovalsScreen(
     var tab by remember { mutableStateOf(ApprovalTab.APPROVE) }
 
     var dialogTask by remember { mutableStateOf<Task?>(null) }
+    var quickPassTask by remember { mutableStateOf<Task?>(null) } // v9: 快速通过也要确认，不绕过审核闸门
     var mode by remember { mutableStateOf(ApprovalMode.APPROVE) }
     var note by remember { mutableStateOf("") }
 
@@ -82,9 +83,11 @@ fun ApprovalsScreen(
             Column {
                 Text("等你拍板", fontSize = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MindFlowText)
                 Spacer(Modifier.height(4.dp))
+                // v8 删减：只留后果句——批准前不执行，审核后才算数，默认不推送
                 Text(
-                    "${approvals.size} 个方案等你批准 · ${reviews.size} 个结果等你审核。批准前 AI 不会执行，执行完也要你审核才算数。",
+                    "批准前 AI 不会执行，执行完也要你审核才算数；默认不提交、不推送。",
                     fontSize = 13.sp,
+                    lineHeight = 19.sp,
                     color = MindFlowTextSecondary,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -97,33 +100,22 @@ fun ApprovalsScreen(
                     selectedIndex = tab.ordinal,
                     onSelect = { tab = ApprovalTab.entries[it] },
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = MindFlowGreen,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "默认不自动提交、推送、合并或部署，需要时单独二次确认。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MindFlowTextTertiary,
-                    )
-                }
             }
         }
         if (tab == ApprovalTab.APPROVE) {
         item {
-            SectionTitle(
-                "待你授权 · ${approvals.size}",
-                "授权只覆盖当前任务，不会扩散到其他仓库或历史任务。",
-            )
+            SectionTitle("待你授权 · ${approvals.size}")
         }
 
         if (approvals.isEmpty()) {
-            item { EmptyHint("没有待授权的任务") }
+            item {
+                EmptyHint(
+                    if (reviews.isNotEmpty()) "没有待批准的方案，还有 ${reviews.size} 个结果等你审核"
+                    else "没有待批准的方案，AI 出了新方案会出现在这里",
+                    actionLabel = if (reviews.isNotEmpty()) "去审核结果" else null,
+                    onAction = if (reviews.isNotEmpty()) ({ tab = ApprovalTab.REVIEW }) else null,
+                )
+            }
         }
 
         items(approvals, key = { it.id }, contentType = { "approval" }) { task ->
@@ -145,34 +137,35 @@ fun ApprovalsScreen(
         }
         if (tab == ApprovalTab.REVIEW) {
         item {
-            SectionTitle(
-                "待你审核 · ${reviews.size}",
-                "测试通过只是验证证据，最终需要你确认差异与业务正确性。",
-            )
+            SectionTitle("待你审核 · ${reviews.size}")
         }
 
         if (reviews.isEmpty()) {
-            item { EmptyHint("没有待审核的结果") }
+            item {
+                EmptyHint(
+                    if (approvals.isNotEmpty()) "没有待审核的结果，还有 ${approvals.size} 个方案等你批准"
+                    else "没有待审核的结果，任务执行完会出现在这里",
+                    actionLabel = if (approvals.isNotEmpty()) "去批准方案" else null,
+                    onAction = if (approvals.isNotEmpty()) ({ tab = ApprovalTab.APPROVE }) else null,
+                )
+            }
         }
 
         items(reviews, key = { it.id }, contentType = { "review" }) { task ->
             ReviewCard(
                 task = task,
                 onOpen = { onOpenTask(task.id) },
-                onQuickApprove = { viewModel.reviewTask(task.id, accept = true) },
+                onQuickApprove = { quickPassTask = task },
             )
         }
 
         }
         if (tab == ApprovalTab.DONE) {
             item {
-                SectionTitle(
-                    "已处理 · ${handled.size}",
-                    "已交付、失败或取消的任务，点开可回看记录。",
-                )
+                SectionTitle("已处理 · ${handled.size}")
             }
             if (handled.isEmpty()) {
-                item { EmptyHint("还没有已处理的任务") }
+                item { EmptyHint("还没有已处理的任务，批准或审核过的会出现在这里") }
             }
             items(handled, key = { it.id }, contentType = { "handled" }) { task ->
                 TaskListItem(task = task, onClick = { onOpenTask(task.id) })
@@ -209,10 +202,18 @@ fun ApprovalsScreen(
                                 fontSize = 12.sp,
                             )
                         }
+                        // v9: 未授权边界也要明示，不能只报喜——开发者要知道 AI 不能碰什么
+                        task.permissions.filter { !it.granted }.forEach { permission ->
+                            Text(
+                                "✕ ${permission.label}（未授权）",
+                                color = MindFlowTextSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
                         Text(
                             "默认不提交、不推送、不部署。影响分析中的推测项需人工判断。",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MindFlowAmber,
+                            color = MindFlowTextSecondary, // v9: 后果句用可读灰，不用警示色小字
                         )
                     } else {
                         OutlinedTextField(
@@ -238,7 +239,7 @@ fun ApprovalsScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (mode == ApprovalMode.APPROVE) MindFlowCyan else MindFlowRed,
-                        contentColor = if (mode == ApprovalMode.APPROVE) MindFlowBg else MindFlowText,
+                        contentColor = Color.White, // v9: 红底配白字，原深字压红底不可读
                     ),
                 ) {
                     Text(if (mode == ApprovalMode.APPROVE) "确认授权" else "确认拒绝")
@@ -246,6 +247,48 @@ fun ApprovalsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { dialogTask = null }) { Text("返回") }
+            },
+            containerColor = MindFlowSurface,
+        )
+    }
+
+    // v9: 快速通过确认——通过即算审核完成，仍要一次明确确认，并提醒先看证据
+    val qp = quickPassTask
+    if (qp != null) {
+        GlassAlertDialog(
+            onDismissRequest = { quickPassTask = null },
+            title = { Text("确认通过审核？") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(qp.title, style = MaterialTheme.typography.titleMedium, color = MindFlowText)
+                    Text(
+                        qp.execution?.stats?.let {
+                            "${it.files} 个文件 · +${it.additions}/-${it.deletions} · ${it.passed}/${it.tests} 项测试通过"
+                        } ?: "证据已回传",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MindFlowTextSecondary,
+                    )
+                    Text(
+                        "通过后即算审核完成；默认仍不提交、不推送。没看过证据建议先点「查看证据」。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MindFlowTextSecondary,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.reviewTask(qp.id, accept = true)
+                        quickPassTask = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MindFlowCyan,
+                        contentColor = Color.White,
+                    ),
+                ) { Text("确认通过") }
+            },
+            dismissButton = {
+                TextButton(onClick = { quickPassTask = null }) { Text("再看看") }
             },
             containerColor = MindFlowSurface,
         )
@@ -277,8 +320,9 @@ private fun ApprovalCard(
         Text(
             task.summary,
             style = MaterialTheme.typography.bodySmall,
-            color = MindFlowTextTertiary,
+            color = MindFlowTextSecondary, // v9: 摘要是决策依据，升到二级灰
             maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
         if (task.plan.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -290,6 +334,7 @@ private fun ApprovalCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MindFlowTextSecondary,
                     maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, // v9: 截断要有省略号
                 )
             }
             if (task.plan.size > 3) {
@@ -357,7 +402,7 @@ private fun ReviewCard(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassOutlinedButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
-                Text("查看证据", fontSize = 12.sp)
+                Text("查看证据", fontSize = 13.sp)
             }
             Button(
                 onClick = onQuickApprove,
@@ -366,7 +411,7 @@ private fun ReviewCard(
                     containerColor = MindFlowCyan,
                     contentColor = Color.White,
                 ),
-            ) { Text("快速通过", fontSize = 11.sp) }
+            ) { Text("快速通过", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) } // v9: 主操作字号不小于次操作
         }
     }
 }

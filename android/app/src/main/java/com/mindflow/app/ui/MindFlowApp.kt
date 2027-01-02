@@ -58,8 +58,10 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
@@ -118,6 +122,8 @@ import com.mindflow.app.ui.screens.AgentCenterScreen
 import com.mindflow.app.ui.screens.WelcomeScreen
 import com.mindflow.app.ui.screens.WorkbenchScreen
 import com.mindflow.app.ui.components.AmbientBackground
+import com.mindflow.app.ui.components.GlassSnackbarHost
+import com.mindflow.app.ui.components.LocalGlassSnackbar
 import com.mindflow.app.ui.components.BrandLogo
 import com.mindflow.app.ui.components.FlowSplash
 import com.mindflow.app.ui.theme.GlassFill
@@ -126,6 +132,7 @@ import com.mindflow.app.ui.theme.GlassFillStrong
 import com.mindflow.app.ui.theme.GlassBorder
 import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
+import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowText
 import com.mindflow.app.ui.theme.MindFlowTextSecondary
@@ -297,6 +304,8 @@ private fun MindFlowContent() {
         return
     }
 
+    val glassSnackbar = remember { SnackbarHostState() }
+
     Box(Modifier.fillMaxSize()) {
         // 页面层：抽屉打开时轻微缩小并右移，形成纵深
         Box(
@@ -313,8 +322,10 @@ private fun MindFlowContent() {
                     clip = p > 0.001f
                 },
         ) {
+        CompositionLocalProvider(LocalGlassSnackbar provides glassSnackbar) {
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { GlassSnackbarHost(glassSnackbar) },
             bottomBar = {
                 if (route in BOTTOM_ROUTES) {
                     MindFlowBottomBar(
@@ -396,6 +407,7 @@ private fun MindFlowContent() {
                     )
                 }
             }
+        }
         }
         }
 
@@ -526,6 +538,17 @@ private fun DrawerContent(
 
             run {
                 drawerEntries.forEach { entry ->
+                    // v10: 工作区（助手/任务/审批/项目）与管理（设置）之间加细分隔，
+                    // 高频与低频入口扫读时先分两组，不再逐行辨认；仍是一级入口、不展开
+                    if (entry.route == Routes.SETTINGS) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .height(1.dp)
+                                .background(MindFlowLineSoft),
+                        )
+                    }
                     val selected = currentRoute == entry.route
                     val itemShape = RoundedCornerShape(999.dp)
                     Row(
@@ -550,6 +573,7 @@ private fun DrawerContent(
                                     Modifier
                                 },
                             )
+                            .semantics { this.selected = selected }
                             .clickable { onNavigate(entry.route) }
                             .padding(horizontal = 14.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -567,7 +591,7 @@ private fun DrawerContent(
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
-                        if (entry.route == Routes.ASSISTANT) {
+                        if (selected) { // v9: 「当前」跟随实际选中页，原硬编码在助手行会说谎
                             Spacer(Modifier.weight(1f))
                             Text(
                                 "当前",
@@ -653,7 +677,7 @@ private fun MindFlowTopBar(
         if (!showBack) {
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(44.dp) // v9: 菜单键补到 44dp 触控基线
                     .shadow(6.dp, CircleShape, ambientColor = Color(0x260E7C72), spotColor = Color(0x260E7C72))
                     .background(GlassFillStrong, CircleShape)
                     .border(1.dp, GlassBorder, CircleShape)
@@ -769,6 +793,8 @@ private fun MindFlowBottomBar(
                 val selected = route == entry.route
                 Column(
                     modifier = Modifier
+                        .weight(1f) // v9: 四项等宽，窄屏不挤、热区均匀
+                        .semantics { this.selected = selected }
                         .clip(RoundedCornerShape(999.dp))
                         .then(
                             if (selected) Modifier
@@ -777,7 +803,7 @@ private fun MindFlowBottomBar(
                             else Modifier,
                         )
                         .clickable { onNavigate(entry.route) }
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp), // v9: 等宽后收窄内边距防溢出
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (entry.route == Routes.APPROVALS && pendingDecisionCount > 0) {

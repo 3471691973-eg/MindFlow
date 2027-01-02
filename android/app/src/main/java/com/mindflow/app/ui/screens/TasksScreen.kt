@@ -1,7 +1,7 @@
 package com.mindflow.app.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Search
@@ -38,8 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,11 +55,14 @@ import com.mindflow.app.data.model.TaskStatus
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.MintFilterChip
+import com.mindflow.app.ui.components.rememberGlassMessage
 import com.mindflow.app.ui.components.SectionTitle
 import com.mindflow.app.ui.components.SegmentedTabs
 import com.mindflow.app.ui.components.TaskEditorSheet
 import com.mindflow.app.ui.components.TaskListItem
-import com.mindflow.app.ui.theme.MindFlowBg
+import com.mindflow.app.ui.theme.GlassBorder
+import com.mindflow.app.ui.theme.GlassFill
+import com.mindflow.app.ui.theme.GlassFillStrong
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowText
@@ -76,7 +84,7 @@ fun TasksScreen(
     viewModel: MindFlowViewModel,
     onOpenTask: (String) -> Unit,
 ) {
-    val context = LocalContext.current
+    val showGlassMessage = rememberGlassMessage()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf(TaskFilter.ALL) }
@@ -109,7 +117,7 @@ fun TasksScreen(
 
     Column(Modifier.fillMaxSize()) {
         // 头部：大标题 + 一行状态，不再套卡片，留白说话
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp)) // v9: 与全站 18dp 边距对齐 {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "任务",
@@ -123,7 +131,7 @@ fun TasksScreen(
                         .clip(RoundedCornerShape(50))
                         .background(MindFlowMint, RoundedCornerShape(50))
                         .clickable { showAddDialog = true }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 14.dp), // v9: 触控高补到 44dp 基线
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -155,8 +163,10 @@ fun TasksScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    // v9: 搜索框回归玻璃系统（半透填充+高光描边），不再纯白一块
+                    .background(GlassFill, RoundedCornerShape(14.dp))
+                    .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -171,13 +181,31 @@ fun TasksScreen(
                     if (query.isEmpty()) {
                         Text("搜索任务、项目…", fontSize = 14.sp, color = MindFlowTextTertiary)
                     }
+                    val focusManager = LocalFocusManager.current
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
+                        // v11: 键盘右下角是「搜索」，按下收起键盘直接看结果；读屏念出用途
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                         textStyle = TextStyle(fontSize = 14.sp, color = MindFlowText),
                         cursorBrush = SolidColor(MindFlowMint),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "搜索任务、项目" },
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    // v9: 有输入给清除键，长列表里不用逐字删
+                    Text(
+                        "清除",
+                        fontSize = 13.sp,
+                        color = MindFlowMint,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { query = "" }
+                            // v10: 清除键触控高补到 44dp 基线，与新建键一致
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -202,23 +230,42 @@ fun TasksScreen(
                     }
             }
             Spacer(Modifier.height(6.dp))
+            // v10: 搜索/筛选时回显条件，开发者一眼确认「是没数据还是条件太严」
             Text(
-                "共 ${filtered.size} 个任务",
+                when {
+                    query.isNotBlank() -> "「$query」找到 ${filtered.size} 个任务"
+                    sourceFilter != null || filter != TaskFilter.ALL ->
+                        "当前筛选下 ${filtered.size} 个任务"
+                    else -> "共 ${filtered.size} 个任务"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MindFlowTextTertiary,
             )
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp), // v9: 与头部对齐
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
             if (filtered.isEmpty()) {
                 item(contentType = "empty") {
                     EmptyHint(
-                        if (query.isNotBlank()) "没有找到「$query」相关的任务，换个关键词试试"
-                        else "没有符合当前筛选的任务",
+                        when {
+                            query.isNotBlank() -> "没有找到「$query」相关的任务"
+                            tasks.isEmpty() -> "还没有任务，消息进来后 AI 会在这里生成方案"
+                            else -> "没有符合当前筛选的任务"
+                        },
+                        actionLabel = if (tasks.isEmpty()) "新建待办" else "清除筛选",
+                        onAction = {
+                            if (tasks.isEmpty()) {
+                                showAddDialog = true
+                            } else {
+                                query = ""
+                                sourceFilter = null
+                                filter = TaskFilter.ALL
+                            }
+                        },
                     )
                 }
             }
@@ -244,8 +291,9 @@ fun TasksScreen(
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(MindFlowBg)
-                                    .padding(vertical = 6.dp),
+                                    // v9: 吸顶头用强玻璃填充透出薄荷底，不再纯灰色带切断渐变
+                                    .background(GlassFillStrong, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
                                 SectionTitle("$title · ${groupTasks.size}")
                             }
@@ -268,7 +316,7 @@ fun TasksScreen(
             projects = projects,
             onDismiss = { showAddDialog = false },
             onSave = { title, description, project, priority, dueAt ->
-                Toast.makeText(context, "待办已创建", Toast.LENGTH_SHORT).show()
+                showGlassMessage("待办已创建")
                 viewModel.addTask(title, description, project, priority, dueAt) { id ->
                     showAddDialog = false
                     onOpenTask(id)

@@ -1,5 +1,7 @@
 package com.mindflow.app.ui.components
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -147,6 +149,8 @@ fun TaskEditorSheet(
                 value = title,
                 onValueChange = { title = it },
                 placeholder = "例如：补充退款接口的兼容性测试",
+                // v11: 单行标题回车收键盘，多行描述保留换行
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             )
 
             Spacer(Modifier.height(16.dp))

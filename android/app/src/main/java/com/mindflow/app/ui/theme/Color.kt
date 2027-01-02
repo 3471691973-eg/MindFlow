@@ -45,5 +45,7 @@ val MindFlowCyan = MindFlowMint
 val MindFlowTeal = MindFlowMint
 val MindFlowBlue = MindFlowWarmGrey
 val MindFlowViolet = MindFlowWarmGrey
-val MindFlowAmber = MindFlowAccent
-val MindFlowRed = Color(0xFFFF6B6B)
+// v9: 警示/失败改深一档——原珊瑚橙/浅红作小字在玻璃浅底上对比不足（<3:1），
+// 深档作文字与白字按钮底均可读；品牌珊瑚点缀仍用 MindFlowAccent 不变。
+val MindFlowAmber = Color(0xFFC2410C)
+val MindFlowRed = Color(0xFFD92D20)

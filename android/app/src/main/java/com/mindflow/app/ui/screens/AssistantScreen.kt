@@ -85,12 +85,10 @@ import com.mindflow.app.ui.Routes
 import com.mindflow.app.ui.components.FriendlyErrorBar
 import com.mindflow.app.ui.components.OrbAvatar
 import com.mindflow.app.ui.components.AmbientBackground
-import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.SourceChip
 import com.mindflow.app.ui.components.StatusChip
 import com.mindflow.app.ui.theme.GlassBorder
 import com.mindflow.app.ui.theme.GlassFill
-import com.mindflow.app.ui.theme.MindFlowBg
 import com.mindflow.app.ui.theme.MindFlowGreen
 import com.mindflow.app.ui.theme.MindFlowInk
 import com.mindflow.app.ui.theme.MindFlowLineSoft
@@ -149,19 +147,22 @@ fun AssistantScreen(
         if (selectedProject == null) memories else memories.filter { it.project == selectedProject }
     }
 
-    val pendingTasks = scopedTasks.filter {
+    // v9: 「等你决定」只算待批准+待审核，执行中不需要拍板，不能混进决策数（数字对不上伤信任）
+    val decisionTasks = scopedTasks.filter {
         it.status == TaskStatus.WAITING_CONFIRMATION ||
-            it.status == TaskStatus.WAITING_REVIEW ||
-            it.status == TaskStatus.RUNNING
+            it.status == TaskStatus.WAITING_REVIEW
     }
+    val runningCount = scopedTasks.count { it.status == TaskStatus.RUNNING }
     val unread = scopedEvents.count { it.status == EventStatus.PENDING }
     val scopePrefix = selectedProject?.let { "在「$it」里，" } ?: ""
-    val taskPart = if (pendingTasks.isEmpty()) {
-        "今天暂时没有待决定的事"
+    val taskPart = if (decisionTasks.isEmpty()) {
+        "今天暂时没有等你决定的事"
     } else {
-        "今天有 ${pendingTasks.size} 件事等你决定：${pendingTasks.take(2).joinToString("、") { it.title }}"
+        "今天有 ${decisionTasks.size} 件事等你决定：${decisionTasks.take(2).joinToString("、") { it.title }}"
     }
-    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。还有 $unread 条重要消息。你想先看任务还是消息？"
+    val runningPart = if (runningCount > 0) "另有 $runningCount 个执行中，不用你操心。" else ""
+    val unreadPart = if (unread > 0) "还有 $unread 条重要消息。" else ""
+    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。$runningPart$unreadPart你想先看任务还是消息？"
 
     val displayMessages = remember(chat, dailyBrief) {
         if (chat.isEmpty()) {
@@ -214,13 +215,26 @@ fun AssistantScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
-                    Chip(
-                        text = (selectedProject ?: "全部项目") + " ▾",
-                        color = MindFlowMint,
+                    // v9: 项目选择是可点控件，独立做 44dp 玻璃胶囊，与不可点的计数文字拉开形态
+                    Row(
                         modifier = Modifier
+                            .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable { projectMenuOpen = true },
-                    )
+                            .background(GlassFill, RoundedCornerShape(999.dp))
+                            .border(1.dp, GlassBorder, RoundedCornerShape(999.dp))
+                            .clickable { projectMenuOpen = true }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            selectedProject ?: "全部项目",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MindFlowMint,
+                            maxLines = 1,
+                        )
+                        Text(" ▾", fontSize = 13.sp, color = MindFlowMint)
+                    }
                     DropdownMenu(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
@@ -257,8 +271,12 @@ fun AssistantScreen(
                         }
                     }
                 }
-                Chip("${scopedMemories.count { it.status == MemoryStatus.ACTIVE }} 条记忆", MindFlowTextSecondary)
-                Chip("${scopedTasks.count { it.status !in DONE_STATUSES }} 个任务", MindFlowTextSecondary)
+                // v9: 计数是纯信息，不做成 chip 形态，避免误以为可点
+                Text(
+                    "${scopedTasks.count { it.status !in DONE_STATUSES }} 个任务",
+                    fontSize = 13.sp,
+                    color = MindFlowTextSecondary,
+                )
             }
         }
 
@@ -270,9 +288,17 @@ fun AssistantScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 4.dp)
-                .background(GlassFill, RoundedCornerShape(20.dp))
+                .background(GlassFill, RoundedCornerShape(24.dp))
                 .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
-                .clickable { onNavigate(Routes.APPROVALS) }
+                // v9: 有待决去审批、只有执行中去任务、什么都没有不设假入口
+                .then(
+                    when {
+                        waitingApproval + waitingReview > 0 ->
+                            Modifier.clickable { onNavigate(Routes.APPROVALS) }
+                        running > 0 -> Modifier.clickable { onNavigate(Routes.TASKS) }
+                        else -> Modifier
+                    },
+                )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -291,12 +317,14 @@ fun AssistantScreen(
                     fontWeight = if (waitingApproval > 0) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
-            Icon(
-                Icons.Outlined.ChevronRight,
-                contentDescription = "去审批",
-                tint = MindFlowTextTertiary,
-                modifier = Modifier.size(20.dp),
-            )
+            if (waitingApproval + waitingReview > 0 || running > 0) {
+                Icon(
+                    Icons.Outlined.ChevronRight,
+                    contentDescription = if (waitingApproval + waitingReview > 0) "去审批" else "去任务",
+                    tint = MindFlowTextTertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         LazyColumn(
@@ -360,7 +388,7 @@ fun AssistantScreen(
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("问 MindFlow…", color = MindFlowTextTertiary, fontSize = 12.sp) },
+                    placeholder = { Text("问 MindFlow…", color = MindFlowTextTertiary, fontSize = 14.sp) }, // v9: 与输入正文同档
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -379,7 +407,7 @@ fun AssistantScreen(
             Spacer(Modifier.width(8.dp))
             IconButton(
                 onClick = { send(input) },
-                enabled = !chatBusy,
+                enabled = !chatBusy && input.isNotBlank(), // v9: 空输入禁用，不做点了没反应的死键
                 modifier = Modifier
                     .size(46.dp)
                     .drawBackdrop(
@@ -396,7 +424,7 @@ fun AssistantScreen(
                 Icon(
                     Icons.Outlined.Send,
                     contentDescription = "发送",
-                    tint = MindFlowMint,
+                    tint = if (input.isNotBlank() && !chatBusy) MindFlowMint else MindFlowTextTertiary.copy(alpha = 0.45f),
                     modifier = Modifier.size(19.dp),
                 )
             }
@@ -603,7 +631,7 @@ private fun QuickActionCard(
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
-            .heightIn(min = 104.dp)
+            .heightIn(min = 84.dp)
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
@@ -636,12 +664,6 @@ private fun QuickActionCard(
             color = MindFlowText,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-        )
-        Text(
-            action.subtitle,
-            color = MindFlowTextTertiary,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
         )
     }
 }

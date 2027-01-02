@@ -39,8 +39,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -171,6 +175,8 @@ fun Chip(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    // v9: 品牌珊瑚只作点缀，作 chip 小字对比不足，文字改深档、底色仍用原色晕染
+    val textColor = if (color == MindFlowAccent) MindFlowAmber else color
     Box(
         modifier = modifier
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
@@ -179,7 +185,7 @@ fun Chip(
     ) {
         Text(
             text = text,
-            color = color,
+            color = textColor,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -197,6 +203,12 @@ fun MintFilterChip(
 ) {
     Box(
         modifier = modifier
+            // v10: 筛选 chip 补选中语义，读屏能报「已选」，不只靠颜色区分
+            .semantics {
+                this.selected = selected
+                role = Role.RadioButton
+                contentDescription = if (selected) "$text，已选" else text
+            }
             .clip(RoundedCornerShape(50))
             .background(if (selected) MindFlowMint else GlassFillSoft)
             .border(1.dp, if (selected) MindFlowMint else GlassBorder, RoundedCornerShape(50))
@@ -382,6 +394,8 @@ fun TaskListItem(
                 Text("${task.execution.progress}%", fontSize = 11.sp, color = MindFlowTextTertiary)
             }
         }
+        // v8：已交付/取消/归档没有下一步，不占一行；失败保留「查看失败原因」入口
+        if (task.status !in setOf(TaskStatus.DELIVERED, TaskStatus.CANCELLED, TaskStatus.ARCHIVED)) {
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(18.dp))
@@ -391,6 +405,7 @@ fun TaskListItem(
                 color = MindFlowMint,
                 fontWeight = FontWeight.Medium,
             )
+        }
         }
     }
 }
@@ -416,11 +431,18 @@ fun SegmentedTabs(
     ) {
         labels.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            val count = counts.getOrElse(index) { 0 }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .semantics { this.selected = selected }
+                    // v10: tab 语义带数量与选中态，队列积压零点击可感知（视觉计数已有，读屏补齐）
+                    .semantics {
+                        this.selected = selected
+                        role = Role.Tab
+                        contentDescription = "$label，$count 项"
+                        stateDescription = if (selected) "已选中" else "未选中"
+                    }
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (selected) SegmentSelected else Color.Transparent)
                     .border(
@@ -583,7 +605,7 @@ fun LogPane(
             Row(Modifier.padding(vertical = 1.dp)) {
                 Text(
                     formatClock(line.time),
-                    color = Color(0xFF34445B),
+                    color = Color(0xFF8FA3BC), // v9: 原深蓝灰在黑底上几乎不可读
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.width(52.dp),
@@ -605,19 +627,47 @@ fun LogPane(
     }
 }
 
+/**
+ * v8 空状态（Ive 删减）：不说「暂时没有内容」这种废话，一句话说清为什么空，
+ * 有下一步就给一个动词+对象的动作按钮，没有就不硬凑。
+ */
 @Composable
-fun EmptyHint(text: String, modifier: Modifier = Modifier) {
+fun EmptyHint(
+    text: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(GlassFill, RoundedCornerShape(20.dp))
             .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("暂时没有内容", color = MindFlowText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(text, color = MindFlowTextTertiary, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text,
+            color = MindFlowTextSecondary,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MindFlowMint, RoundedCornerShape(999.dp))
+                    .semantics { contentDescription = actionLabel }
+                    .clickable(onClick = onAction)
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(actionLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -725,7 +775,11 @@ fun TestResultRow(test: TestResult) {
                 "failed" -> Icons.Outlined.ErrorOutline
                 else -> Icons.Outlined.Info
             },
-            contentDescription = null,
+            contentDescription = when (test.status) {
+                "passed" -> "测试通过"
+                "failed" -> "测试失败"
+                else -> "测试信息"
+            },
             tint = when (test.status) {
                 "passed" -> MindFlowGreen
                 "failed" -> MindFlowRed
@@ -781,7 +835,7 @@ fun statusColor(status: TaskStatus): Color = when (status) {
 }
 
 fun priorityColor(priority: Priority): Color = when (priority) {
-    Priority.P0 -> MindFlowAccent
+    Priority.P0 -> MindFlowAmber // v9: 小字用深档
     Priority.P1 -> MindFlowTextSecondary
     Priority.P2 -> MindFlowTextTertiary
 }
@@ -789,7 +843,7 @@ fun priorityColor(priority: Priority): Color = when (priority) {
 fun riskColor(risk: RiskLevel): Color = when (risk) {
     RiskLevel.LOW -> MindFlowMint
     RiskLevel.MEDIUM -> MindFlowTextSecondary
-    RiskLevel.HIGH -> MindFlowAccent
+    RiskLevel.HIGH -> MindFlowAmber // v9: 小字用深档
 }
 
 fun sourceColor(source: SourceType): Color = when (source) {

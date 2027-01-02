@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
@@ -51,6 +53,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -266,6 +270,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                     value = phone,
                     onValueChange = { phone = it },
                     placeholder = "手机号 / 用户名",
+                    imeAction = ImeAction.Next,
                     leading = { FieldIcon(Icons.Outlined.Phone) },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -273,6 +278,9 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                     value = password,
                     onValueChange = { password = it },
                     placeholder = if (registerMode) "设置密码（至少 8 位）" else "密码",
+                    // v11: 登录模式回车直接提交（忙碌时守卫防重复），注册模式继续下一步
+                    imeAction = if (registerMode) ImeAction.Next else ImeAction.Done,
+                    onImeDone = { if (!authBusy) submit() },
                     password = true,
                     leading = { FieldIcon(Icons.Outlined.Lock) },
                 )
@@ -283,6 +291,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                         value = passwordConfirm,
                         onValueChange = { passwordConfirm = it },
                         placeholder = "确认密码",
+                        imeAction = ImeAction.Next,
                         password = true,
                         leading = { FieldIcon(Icons.Outlined.Lock) },
                     )
@@ -291,6 +300,8 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                         value = displayName,
                         onValueChange = { displayName = it },
                         placeholder = "昵称（可选）",
+                        imeAction = ImeAction.Done,
+                        onImeDone = { if (!authBusy) submit() },
                     )
                 }
 
@@ -401,6 +412,8 @@ private fun AuthField(
     placeholder: String,
     password: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    imeAction: ImeAction = ImeAction.Default,
+    onImeDone: (() -> Unit)? = null,
 ) {
     var revealed by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -409,6 +422,13 @@ private fun AuthField(
         modifier = Modifier.fillMaxWidth(),
         placeholder = { Text(placeholder, color = MindFlowTextTertiary, fontSize = 13.sp) },
         singleLine = true,
+        // v11: 密码框弹密码键盘、账号框关自动纠错，键盘右下角动作与流程一致
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
+            autoCorrectEnabled = !password,
+            imeAction = imeAction,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onImeDone?.invoke() }),
         leadingIcon = leading,
         visualTransformation = if (password && !revealed) {
             PasswordVisualTransformation()

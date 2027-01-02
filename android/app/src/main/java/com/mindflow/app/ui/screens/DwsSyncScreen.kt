@@ -1,6 +1,5 @@
 package com.mindflow.app.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +46,7 @@ import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
 import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.GlassOutlinedButton
+import com.mindflow.app.ui.components.rememberGlassMessage
 import com.mindflow.app.ui.components.MindFlowCard
 import com.mindflow.app.ui.components.ProjectPickerSheet
 import com.mindflow.app.ui.theme.MindFlowLine
@@ -69,7 +68,7 @@ fun DwsSyncScreen(
     viewModel: MindFlowViewModel,
     onBack: () -> Unit = {},
 ) {
-    val context = LocalContext.current
+    val showGlassMessage = rememberGlassMessage()
     val state by viewModel.dwsState.collectAsStateWithLifecycle()
     val conversations by viewModel.dwsConversations.collectAsStateWithLifecycle(initialValue = emptyList())
     val messages by viewModel.dwsRecentMessages.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -122,11 +121,9 @@ fun DwsSyncScreen(
                     primaryProjectId = binding?.primaryProjectId,
                     onToggle = { enabled ->
                         viewModel.setDwsConversationEnabled(conversation.id, enabled)
-                        Toast.makeText(
-                            context,
+                        showGlassMessage(
                             if (enabled) "已开启采集：${conversation.name}" else "已关闭采集：${conversation.name}",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        )
                     },
                     onSync = { viewModel.syncDwsHistory(conversation.id) },
                     onEditProjects = { pickerConversation = conversation },
@@ -179,12 +176,10 @@ fun DwsSyncScreen(
             onDismiss = { pickerConversation = null },
             onSave = { projectIds, primaryId ->
                 viewModel.setConversationProjects(conversation.id, projectIds, primaryId)
-                Toast.makeText(
-                    context,
+                showGlassMessage(
                     if (projectIds.isEmpty()) "已取消关联项目"
                     else "已为「${conversation.name}」关联 ${projectIds.size} 个项目",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                )
             },
         )
     }
