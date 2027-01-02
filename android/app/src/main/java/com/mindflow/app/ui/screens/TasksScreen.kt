@@ -117,7 +117,7 @@ fun TasksScreen(
 
     Column(Modifier.fillMaxSize()) {
         // 头部：大标题 + 一行状态，不再套卡片，留白说话
-        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp)) // v9: 与全站 18dp 边距对齐 {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp)) { // v9: 与全站 18dp 边距对齐
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "任务",

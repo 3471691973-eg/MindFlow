@@ -67,7 +67,8 @@ fun ProjectsScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("项目", fontSize = 28.sp, // v9: 与任务/审批大标题同档 fontWeight = FontWeight.Bold, color = MindFlowText)
+                    // v9: 与任务/审批大标题同档
+                    Text("项目", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MindFlowText)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "共 ${projects.size} 个项目 · ${tasks.count { it.status == com.mindflow.app.data.model.TaskStatus.WAITING_CONFIRMATION }} 个方案等你批准",
@@ -150,7 +151,7 @@ private fun ProjectCard(
     memoryCount: Int,
     onClick: () -> Unit,
 ) {
-    MindFlowCard(onClick = onClick, contentPadding = 18.dp) // v9: 全站卡片内边距统一 {
+    MindFlowCard(onClick = onClick, contentPadding = 18.dp) { // v9: 全站卡片内边距统一
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier

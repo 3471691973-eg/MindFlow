@@ -162,7 +162,7 @@ fun AssistantScreen(
     }
     val runningPart = if (runningCount > 0) "另有 $runningCount 个执行中，不用你操心。" else ""
     val unreadPart = if (unread > 0) "还有 $unread 条重要消息。" else ""
-    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。$runningPart$unreadPart你想先看任务还是消息？"
+    val dailyBrief = "你好，${userName.ifBlank { "你" }}。$scopePrefix$taskPart。$runningPart${unreadPart}你想先看任务还是消息？"
 
     val displayMessages = remember(chat, dailyBrief) {
         if (chat.isEmpty()) {
