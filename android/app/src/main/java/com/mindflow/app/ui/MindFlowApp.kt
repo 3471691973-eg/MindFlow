@@ -828,19 +828,24 @@ private fun MindFlowBottomBar(
 
 
 // v16: 助手图标 = AI 形象（一个圆 + 两个长胶囊眼睛），其余入口用线性图标
+// v17: 总裁反馈图标里面不要灰——选中深薄荷圆+白眼睛，未选中浅薄荷圆+深薄荷眼睛，全程无灰
 @Composable
 private fun BottomEntryIcon(entry: BottomEntry, selected: Boolean) {
     val tint = if (selected) MindFlowMint else MindFlowTextTertiary
     if (entry.route == Routes.ASSISTANT) {
         Canvas(Modifier.size(24.dp)) {
             val r = size.minDimension / 2f
-            drawCircle(color = tint, radius = r, center = center)
+            drawCircle(
+                color = if (selected) MindFlowMint else Color(0xFFCDEEE0),
+                radius = r,
+                center = center,
+            )
             val ew = size.width * 0.11f
             val eh = size.height * 0.42f
             val dx = size.width * 0.16f
             listOf(center.x - dx, center.x + dx).forEach { x ->
                 drawRoundRect(
-                    color = Color.White,
+                    color = if (selected) Color.White else MindFlowMint,
                     topLeft = Offset(x - ew / 2f, center.y - eh / 2f),
                     size = Size(ew, eh),
                     cornerRadius = CornerRadius(ew / 2f, ew / 2f),
