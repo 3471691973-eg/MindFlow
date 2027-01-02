@@ -208,15 +208,8 @@ fun AssistantScreen(
                 .layerBackdrop(backdrop),
         )
 
-        // v16: 项目菜单打开时全屏遮罩，压暗下方内容、点空白关闭，菜单层级在遮罩之上
-        if (projectMenuOpen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF0B2E2A).copy(alpha = 0.18f))
-                    .clickable { projectMenuOpen = false },
-            )
-        }
+        // v17: 总裁反馈点下拉框背景不要变黑——去掉全屏遮罩压暗，背景保持原样；
+        // 菜单本身不透明，点外部关闭由 DropdownMenu 的 onDismissRequest 处理。
 
         Column(modifier = Modifier.fillMaxSize()) {
         Column(
