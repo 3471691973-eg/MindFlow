@@ -403,7 +403,8 @@ fun AssistantScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(999.dp),
                 trailingIcon = {
-                    AnimatedVisibility(
+                    // v16 fix: 显式调用顶层 AnimatedVisibility，避免解析到 ColumnScope 扩展
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = input.isNotBlank(),
                         enter = fadeIn() + scaleIn(initialScale = 0.8f),
                         exit = fadeOut() + scaleOut(targetScale = 0.8f),
