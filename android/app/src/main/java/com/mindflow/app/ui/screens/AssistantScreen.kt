@@ -47,6 +47,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -203,6 +208,16 @@ fun AssistantScreen(
                 .layerBackdrop(backdrop),
         )
 
+        // v16: 项目菜单打开时全屏遮罩，压暗下方内容、点空白关闭，菜单层级在遮罩之上
+        if (projectMenuOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B2E2A).copy(alpha = 0.18f))
+                    .clickable { projectMenuOpen = false },
+            )
+        }
+
         Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -239,9 +254,9 @@ fun AssistantScreen(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
                         shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.White.copy(alpha = 0.72f),
+                        containerColor = Color(0xFFFBFEFD), // v16: 不透明，修真机透字重叠
                         tonalElevation = 0.dp,
-                        shadowElevation = 10.dp,
+                        shadowElevation = 16.dp,
                         border = BorderStroke(1.dp, Color(0xFFD9E5E1)),
                         modifier = Modifier.widthIn(min = 190.dp),
                     ) {
@@ -364,70 +379,63 @@ fun AssistantScreen(
             item { Spacer(Modifier.height(8.dp)) }
         }
 
-        Row(
+        // v16: 对话框与下方导航栏同宽同边距（20dp）；发送按钮在框内、缩小、输入后才出现
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { RoundedCornerShape(999.dp) },
+                    effects = {
+                        vibrancy()
+                        blur(10.dp.toPx())
+                    },
+                    onDrawSurface = { drawRect(Color.White.copy(alpha = 0.32f)) },
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(999.dp)),
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { RoundedCornerShape(20.dp) },
-                        effects = {
-                            vibrancy()
-                            blur(10.dp.toPx())
-                        },
-                        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.32f)) },
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("问 MindFlow…", color = MindFlowTextTertiary, fontSize = 14.sp) }, // v9: 与输入正文同档
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        cursorColor = MindFlowMint,
-                        focusedTextColor = MindFlowText,
-                        unfocusedTextColor = MindFlowText,
-                        focusedPlaceholderColor = MindFlowTextTertiary,
-                        unfocusedPlaceholderColor = MindFlowTextTertiary,
-                    ),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            IconButton(
-                onClick = { send(input) },
-                enabled = !chatBusy && input.isNotBlank(), // v9: 空输入禁用，不做点了没反应的死键
-                modifier = Modifier
-                    .size(46.dp)
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { CircleShape },
-                        effects = {
-                            vibrancy()
-                            blur(14.dp.toPx())
-                        },
-                        onDrawSurface = { drawRect(MindFlowMint.copy(alpha = 0.30f)) },
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.70f), CircleShape),
-            ) {
-                Icon(
-                    Icons.Outlined.Send,
-                    contentDescription = "发送",
-                    tint = if (input.isNotBlank() && !chatBusy) MindFlowMint else MindFlowTextTertiary.copy(alpha = 0.45f),
-                    modifier = Modifier.size(19.dp),
-                )
-            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("问 MindFlow…", color = MindFlowTextTertiary, fontSize = 14.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(999.dp),
+                trailingIcon = {
+                    AnimatedVisibility(
+                        visible = input.isNotBlank(),
+                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                    ) {
+                        IconButton(
+                            onClick = { send(input) },
+                            enabled = !chatBusy,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(MindFlowMint, CircleShape),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Send,
+                                contentDescription = "发送",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    cursorColor = MindFlowMint,
+                    focusedTextColor = MindFlowText,
+                    unfocusedTextColor = MindFlowText,
+                    focusedPlaceholderColor = MindFlowTextTertiary,
+                    unfocusedPlaceholderColor = MindFlowTextTertiary,
+                ),
+            )
         }
         }
     }

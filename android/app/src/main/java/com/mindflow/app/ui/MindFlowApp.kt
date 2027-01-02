@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,6 +73,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
@@ -773,7 +778,7 @@ private fun MindFlowBottomBar(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp), // v16: 与对话框同边距20dp、收窄
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -786,7 +791,7 @@ private fun MindFlowBottomBar(
                     ),
                 )
                 .border(1.dp, GlassBorder, RoundedCornerShape(999.dp))
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             bottomEntries.forEach { entry ->
@@ -803,35 +808,47 @@ private fun MindFlowBottomBar(
                             else Modifier,
                         )
                         .clickable { onNavigate(entry.route) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp), // v9: 等宽后收窄内边距防溢出
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp), // v16: 只图标、收窄
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     if (entry.route == Routes.APPROVALS && pendingDecisionCount > 0) {
                         BadgedBox(badge = { Badge { Text("$pendingDecisionCount") } }) {
-                            Icon(
-                                entry.icon,
-                                contentDescription = entry.label,
-                                tint = if (selected) MindFlowMint else MindFlowTextTertiary,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            BottomEntryIcon(entry, selected)
                         }
                     } else {
-                        Icon(
-                            entry.icon,
-                            contentDescription = entry.label,
-                            tint = if (selected) MindFlowMint else MindFlowTextTertiary,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        BottomEntryIcon(entry, selected)
                     }
-                    Text(
-                        entry.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) MindFlowMint else MindFlowTextTertiary,
-                    )
                 }
             }
         }
+    }
+}
+
+
+// v16: 助手图标 = AI 形象（一个圆 + 两个长胶囊眼睛），其余入口用线性图标
+@Composable
+private fun BottomEntryIcon(entry: BottomEntry, selected: Boolean) {
+    val tint = if (selected) MindFlowMint else MindFlowTextTertiary
+    if (entry.route == Routes.ASSISTANT) {
+        Canvas(Modifier.size(24.dp)) {
+            val r = size.minDimension / 2f
+            drawCircle(color = tint, radius = r, center = center)
+            val ew = size.width * 0.11f
+            val eh = size.height * 0.42f
+            val dx = size.width * 0.16f
+            listOf(center.x - dx, center.x + dx).forEach { x ->
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(x - ew / 2f, center.y - eh / 2f),
+                    size = Size(ew, eh),
+                    cornerRadius = CornerRadius(ew / 2f, ew / 2f),
+                )
+            }
+        }
+    } else {
+        Icon(entry.icon, contentDescription = entry.label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 

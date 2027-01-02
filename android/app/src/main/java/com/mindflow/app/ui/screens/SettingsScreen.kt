@@ -31,6 +31,10 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Summarize
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -128,17 +132,17 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
         item { GroupLabel("AI 与对话") }
         item {
             MindFlowCard {
-                ToggleRow("自动提取任务", "从消息中识别待办，先确认再创建", autoExtract) {
+                ToggleRow(Icons.Outlined.Assignment, "自动提取任务", "从消息中识别待办，先确认再创建", autoExtract) {
                     autoExtract = it
                     prefs.edit().putBoolean("auto_extract", it).apply()
                 }
                 MenuDivider()
-                ToggleRow("使用项目记忆", "让 AI 参考历史决策和项目上下文", useMemory) {
+                ToggleRow(Icons.Outlined.Memory, "使用项目记忆", "让 AI 参考历史决策和项目上下文", useMemory) {
                     useMemory = it
                     prefs.edit().putBoolean("use_memory", it).apply()
                 }
                 MenuDivider()
-                ToggleRow("自动生成每日总结", "每天 21:00 自动生成当天摘要", dailyBrief) {
+                ToggleRow(Icons.Outlined.Summarize, "自动生成每日总结", "每天 21:00 自动生成当天摘要", dailyBrief) {
                     dailyBrief = it
                     prefs.edit().putBoolean("daily_brief", it).apply()
                 }
@@ -191,7 +195,7 @@ fun SettingsScreen(onNavigate: (String) -> Unit) {
         item { GroupLabel("隐私与关于") }
         item {
             MindFlowCard {
-                InfoRow("版本", version)
+                InfoRow(Icons.Outlined.Info, "版本", version)
                 MenuDivider()
                 MenuRow(Icons.Outlined.Lock, "隐私与权限", "数据管理、系统权限与授权") {
                     onNavigate(Routes.PRIVACY)
@@ -216,16 +220,18 @@ private fun GroupLabel(text: String) {
 
 @Composable
 private fun ToggleRow(
+    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        // v14：无图标行文字也从 48dp 起（图标砖36+gap12），与菜单行/分割线同一竖线
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingsIconTile(icon)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = MindFlowText)
             Text(subtitle, fontSize = 12.sp, lineHeight = 16.sp, color = MindFlowTextTertiary)
@@ -273,13 +279,15 @@ private fun MenuRow(
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(icon: ImageVector, label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp).padding(start = 48.dp),
+            .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingsIconTile(icon)
+        Spacer(Modifier.width(12.dp))
         Text(label, fontSize = 15.sp, lineHeight = 20.sp, color = MindFlowText, modifier = Modifier.weight(1f))
         Text(value, fontSize = 12.sp, color = MindFlowTextSecondary)
     }
@@ -288,4 +296,18 @@ private fun InfoRow(label: String, value: String) {
 @Composable
 private fun MenuDivider() {
     HorizontalDivider(color = MindFlowMint.copy(alpha = 0.10f), modifier = Modifier.padding(start = 48.dp))
+}
+
+// v16: 设置图标砖统一风格（36dp 薄荷底 + 18dp 线性图标）
+@Composable
+private fun SettingsIconTile(icon: ImageVector) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .background(MindFlowMint.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(11.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))
+    }
 }
