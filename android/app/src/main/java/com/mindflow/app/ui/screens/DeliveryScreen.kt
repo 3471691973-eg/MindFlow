@@ -120,7 +120,7 @@ fun DeliveryScreen(
                             selectedContainerColor = MindFlowCyan.copy(alpha = 0.16f),
                             selectedLabelColor = MindFlowCyan,
                             labelColor = MindFlowTextTertiary,
-                            containerColor = MindFlowSurface,
+                            containerColor = Color(0xFFF3FAF6),
                         ),
                     )
                 }
@@ -172,7 +172,7 @@ fun DeliveryScreen(
                 ) { Text("确认交付") }
             },
             dismissButton = { TextButton(onClick = { confirmAccept = false }) { Text("再看看") } },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 
@@ -207,7 +207,7 @@ fun DeliveryScreen(
                 ) { Text("确认驳回") }
             },
             dismissButton = { TextButton(onClick = { rejectOpen = false }) { Text("返回") } },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 }

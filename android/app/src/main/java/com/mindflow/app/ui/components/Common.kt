@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,58 +75,143 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * v13 液态玻璃卡片（真机修正）：不用 Material Card 的实心填充。
+ * 材质 = 顶部高光渐变填充（白 68%→42%，带薄荷染色）+ 上亮下暗的渐变描边
+ * + 顶部内高光线 + 薄荷色柔投影。底色透出来，卡片才有玻璃的厚度。
+ */
 @Composable
 fun MindFlowCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 18.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // v5 液态玻璃：半透明填充透出薄荷底 + 白色高光描边 + 柔投影
-    val colors = CardDefaults.cardColors(containerColor = GlassFill)
-    val border = BorderStroke(1.dp, GlassBorder)
     val shape = RoundedCornerShape(24.dp)
-    if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val pressed by interactionSource.collectIsPressedAsState()
-        val cardScale by animateFloatAsState(
-            targetValue = if (pressed) 0.98f else 1f,
-            animationSpec = tween(durationMillis = 120),
-            label = "cardPress",
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.985f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "cardPress",
+    )
+    var m = modifier
+        .fillMaxWidth()
+        .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+        .drawBehind {
+            // 薄荷色柔投影：比黑影干净，不发脏
+            drawRoundRect(
+                color = Color(0xFF14532D).copy(alpha = 0.10f),
+                topLeft = Offset(0f, 10f),
+                size = size,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+            )
+        }
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.72f),
+                    Color(0xFFF2FBF7).copy(alpha = 0.52f),
+                    Color(0xFFDFF5EA).copy(alpha = 0.55f),
+                ),
+            ),
         )
-        Card(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
+        .drawBehind {
+            // 顶部内高光：光从上沿进入玻璃
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                    startY = 0f,
+                    endY = size.height * 0.42f,
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+            )
+            // 左上斜向反光
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width * 0.7f, size.height),
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+            )
+        }
+        .border(
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.95f),
+                        Color.White.copy(alpha = 0.45f),
+                        Color(0xFF8FD8BE).copy(alpha = 0.55f),
+                    ),
+                ),
+            ),
+            shape,
+        )
+    if (onClick != null) {
+        m = m.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    }
+    Column(m.padding(contentPadding), content = content)
+}
+
+/**
+ * v13 精致小开关：44×26dp（Material 默认 52×32 太大太重），
+ * 玻璃轨道 + 白滑块柔投影，全 App 统一。
+ */
+@Composable
+fun MintSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val thumbOffset by animateFloatAsState(
+        targetValue = if (checked) 18f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "switchThumb",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .size(width = 44.dp, height = 26.dp)
+            .semantics {
+                role = Role.Switch
+                stateDescription = if (checked) "已开启" else "已关闭"
+            }
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (checked) {
+                    Brush.verticalGradient(listOf(Color(0xFF14A08A), MindFlowMint))
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.55f),
+                            Color(0xFFCFE8DD).copy(alpha = 0.65f),
+                        ),
+                    )
                 },
-            shape = shape,
-            colors = colors,
-            border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        ) {
-            Column(
-                Modifier.padding(contentPadding),
-                content = content,
             )
-        }
-    } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            colors = colors,
-            border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        ) {
-            Column(
-                Modifier.padding(contentPadding),
-                content = content,
+            .border(
+                1.dp,
+                if (checked) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.8f),
+                RoundedCornerShape(50),
             )
-        }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(3.dp),
+    ) {
+        Box(
+            Modifier
+                .offset(x = thumbOffset.dp)
+                .size(20.dp)
+                .drawBehind {
+                    drawCircle(Color(0xFF14532D).copy(alpha = 0.18f), radius = size.minDimension / 2f,
+                        center = center + Offset(0f, 2f))
+                }
+                .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                .border(0.5.dp, Color(0xFFD8EDE3), androidx.compose.foundation.shape.CircleShape),
+        )
     }
 }
 
@@ -297,7 +383,7 @@ fun StatTile(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = GlassFillSoft),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.45f)),
         border = BorderStroke(1.dp, GlassBorder),
     ) {
         Column(Modifier.padding(14.dp)) {

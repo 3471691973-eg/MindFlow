@@ -241,7 +241,7 @@ private fun MenuRow(
         Box(
             Modifier
                 .size(40.dp)
-                .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
+                .background(MindFlowMint.copy(alpha = 0.12f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

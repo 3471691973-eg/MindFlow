@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mindflow.app.ui.Routes
 import com.mindflow.app.ui.components.MindFlowCard
+import com.mindflow.app.ui.components.MintSwitch
 import com.mindflow.app.ui.theme.MindFlowLineSoft
 import com.mindflow.app.ui.theme.MindFlowMint
 import com.mindflow.app.ui.theme.MindFlowSurfaceHigh
@@ -163,17 +164,7 @@ private fun ToggleRow(
             Text(title, style = MaterialTheme.typography.bodyMedium, color = MindFlowText)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF34C759),
-                uncheckedThumbColor = MindFlowTextTertiary,
-                uncheckedTrackColor = MindFlowSurfaceHigh,
-                uncheckedBorderColor = MindFlowLineSoft,
-            ),
-        )
+        MintSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -242,7 +233,7 @@ private fun IconTile(icon: ImageVector) {
     Box(
         Modifier
             .size(40.dp)
-            .background(MindFlowSurfaceHigh, RoundedCornerShape(11.dp)),
+            .background(MindFlowMint.copy(alpha = 0.12f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = MindFlowMint, modifier = Modifier.size(18.dp))

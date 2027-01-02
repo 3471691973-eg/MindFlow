@@ -221,7 +221,7 @@ fun LoginScreen(viewModel: MindFlowViewModel) {
                     ambientColor = Color(0x14000000),
                     spotColor = Color(0x14000000),
                 )
-                .background(Color.White, sheetShape)
+                .background(Color(0xFFF3FAF6).copy(alpha = 0.92f), sheetShape)
                 .graphicsLayer {
                     alpha = entrance.value
                     translationY = (1f - entrance.value) * 32f

@@ -170,7 +170,7 @@ private fun messageChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MindFlowMint,
     selectedLabelColor = Color.White,
     labelColor = MindFlowTextTertiary,
-    containerColor = MindFlowSurface,
+    containerColor = Color(0xFFF3FAF6),
 )
 
 @Composable

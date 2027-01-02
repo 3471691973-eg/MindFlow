@@ -257,7 +257,7 @@ fun TaskDetailScreen(
             dismissButton = {
                 TextButton(onClick = { dialog = null }) { Text("返回") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
 
         TaskDialog.REJECT, TaskDialog.REVIEW_REJECT -> GlassAlertDialog(
@@ -302,7 +302,7 @@ fun TaskDetailScreen(
             dismissButton = {
                 TextButton(onClick = { dialog = null }) { Text("返回") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
 
         TaskDialog.CANCEL -> GlassAlertDialog(
@@ -327,7 +327,7 @@ fun TaskDetailScreen(
             dismissButton = {
                 TextButton(onClick = { dialog = null }) { Text("返回") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
 
         TaskDialog.REVIEW_ACCEPT -> GlassAlertDialog(
@@ -355,7 +355,7 @@ fun TaskDetailScreen(
             dismissButton = {
                 TextButton(onClick = { dialog = null }) { Text("再看看") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
 
         null -> Unit

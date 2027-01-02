@@ -51,6 +51,7 @@ import com.mindflow.app.data.model.DeviceStatus
 import com.mindflow.app.service.MindFlowNotificationListener
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.GlassOutlinedButton
+import com.mindflow.app.ui.components.MintSwitch
 import com.mindflow.app.ui.components.*
 import com.mindflow.app.ui.theme.*
 import com.mindflow.app.util.formatDateTime
@@ -169,7 +170,7 @@ fun DevicesScreen(viewModel: MindFlowViewModel) {
                                 color = MindFlowTextTertiary,
                             )
                         }
-                        Switch(
+                        MintSwitch(
                             checked = enabled && collectionEnabled,
                             enabled = collectionEnabled,
                             onCheckedChange = { checked ->
@@ -352,7 +353,7 @@ private fun SecurityRow(
             }
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MindFlowTextTertiary)
         }
-        Switch(
+        MintSwitch(
             checked = checked,
             enabled = !locked,
             onCheckedChange = onToggle,

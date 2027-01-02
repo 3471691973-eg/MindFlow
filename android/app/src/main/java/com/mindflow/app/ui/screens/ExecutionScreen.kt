@@ -159,7 +159,7 @@ fun ExecutionScreen(
                             selectedContainerColor = MindFlowCyan.copy(alpha = 0.16f),
                             selectedLabelColor = MindFlowCyan,
                             labelColor = MindFlowTextTertiary,
-                            containerColor = MindFlowSurface,
+                            containerColor = Color(0xFFF3FAF6),
                         ),
                     )
                 }

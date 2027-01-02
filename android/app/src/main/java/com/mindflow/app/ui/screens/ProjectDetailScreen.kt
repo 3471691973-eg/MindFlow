@@ -303,7 +303,7 @@ fun ProjectDetailScreen(
                     Text("取消", color = MindFlowTextTertiary)
                 }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 }

@@ -126,7 +126,7 @@ fun DeleteAccountScreen() {
                     Text("取消", color = MindFlowTextSecondary)
                 }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 }

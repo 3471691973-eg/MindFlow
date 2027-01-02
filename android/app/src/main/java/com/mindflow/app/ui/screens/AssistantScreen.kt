@@ -239,7 +239,7 @@ fun AssistantScreen(
                         expanded = projectMenuOpen,
                         onDismissRequest = { projectMenuOpen = false },
                         shape = RoundedCornerShape(18.dp),
-                        containerColor = Color.White.copy(alpha = 0.92f),
+                        containerColor = Color.White.copy(alpha = 0.72f),
                         tonalElevation = 0.dp,
                         shadowElevation = 10.dp,
                         border = BorderStroke(1.dp, Color(0xFFD9E5E1)),

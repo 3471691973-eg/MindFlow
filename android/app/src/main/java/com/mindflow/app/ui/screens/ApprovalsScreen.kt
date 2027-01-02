@@ -248,7 +248,7 @@ fun ApprovalsScreen(
             dismissButton = {
                 TextButton(onClick = { dialogTask = null }) { Text("返回") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 
@@ -290,7 +290,7 @@ fun ApprovalsScreen(
             dismissButton = {
                 TextButton(onClick = { quickPassTask = null }) { Text("再看看") }
             },
-            containerColor = MindFlowSurface,
+            containerColor = Color(0xFFF3FAF6),
         )
     }
 }

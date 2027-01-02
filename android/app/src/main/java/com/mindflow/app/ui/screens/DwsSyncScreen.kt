@@ -44,6 +44,7 @@ import com.mindflow.app.data.model.Project
 import com.mindflow.app.data.remote.dto.MessageInsightDto
 import com.mindflow.app.ui.MindFlowViewModel
 import com.mindflow.app.ui.components.Chip
+import com.mindflow.app.ui.components.MintSwitch
 import com.mindflow.app.ui.components.EmptyHint
 import com.mindflow.app.ui.components.GlassOutlinedButton
 import com.mindflow.app.ui.components.rememberGlassMessage
@@ -399,17 +400,7 @@ private fun ConversationCard(
                     color = MindFlowTextTertiary,
                 )
             }
-            Switch(
-                checked = conversation.enabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = MindFlowMint,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = MindFlowLine,
-                    uncheckedBorderColor = Color.Transparent,
-                ),
-            )
+            MintSwitch(checked = conversation.enabled, onCheckedChange = onToggle)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
